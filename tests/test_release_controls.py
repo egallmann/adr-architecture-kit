@@ -828,5 +828,5 @@ def test_pr_feedback_runner_enforces_disjoint_semantic_qualification(
         assert "--require-pr-qualification" in command
         return subprocess.CompletedProcess(command, 0)
 
-    monkeypatch.setattr(run_pr_feedback.subprocess, "run", run)
+    monkeypatch.setattr(subprocess, "run", run)
     assert run_pr_feedback.main([]) == 0

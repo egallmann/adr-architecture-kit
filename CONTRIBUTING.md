@@ -127,22 +127,36 @@ python -m pytest --durations=30
 # Full suite with canonical coverage gate
 python -m pytest --durations=30 --cov=adr_kit --cov-report=term-missing --cov-fail-under=80
 
-# PR fast/TDD plus semantic/source collections
+# Both PR Python selections, or inspect the semantic selection
 python -m pytest -m fast --durations=10
 python scripts/run_pr_feedback.py
+python scripts/run_pr_feedback.py --collect-only
 
 # Governance pytest assertions and repository-state checks
 python -m pytest -m governance --durations=30
 adr governance-checks --skip-tests
 ```
 
-Pytest registers `fast`, `integration`, `governance`, `crosshost`, and
-`benchmark` assurance layers. Tests without an explicit layer remain in the
-complete suite as `integration`; accidental multiple-layer classification fails
-collection. Use `-m fast` only for the TDD loop, not as a replacement for the
-complete suite or lifecycle gates. PR Feedback reports the fast suite's count,
-slowest tests, and duration separately. CI reports test counts and slowest tests;
-workflow job durations provide the lane-level timing record.
+Choose one assurance layer. Use `fast` for isolated developer feedback,
+`integration` for component, repository and candidate-authority behavior,
+`governance` for repository-state checks, `crosshost` for peer-host behavior,
+and `benchmark` for performance or determinism checks. Unmarked tests default to
+`integration`. Use a module marker for a uniform file and case markers for mixed
+responsibilities. Collection rejects multiple layers.
+
+PR membership is separate from the assurance layer. Keep new semantic and
+public-contract cases in the owning PR module, or add a new module or focused
+case to `SEMANTIC_TESTS` in `scripts/run_pr_feedback.py`. The fast pass already
+runs every `fast` case. The semantic runner checks its remaining selection for
+required qualification families and overlaps. Repository-wide naming runs in
+PR governance and in the integration governance collection.
+
+Native Rust owns semantic implementation behavior. The Python and Node
+bindings each qualify host behavior with shared vectors. Python-only corpus
+checks belong to the Python lane. Keep the Node tests that compare real Python
+and Node behavior, and keep browser checks in the Node lane. The source/SDK
+compatibility harness exercises installation modes in an external project.
+Release certification separately verifies installed retained packages.
 
 ---
 

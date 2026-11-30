@@ -50,13 +50,11 @@ jobs:
           cache: pip
       - name: Record interpreter
         run: python --version
-      - name: Enforce capability-based repository naming
-        run: python scripts/check_repository_naming.py
       - run: python -m pip install --upgrade pip
       - run: python -m pip install .[dev]
       - name: Run the developer/TDD fast suite
         run: python -m pytest -m fast --durations=10
-      - name: Run explicit semantic/source test collection
+      - name: Run remaining semantic/source qualification
         env:
           GH_TOKEN: ${{ github.token }}
         run: python scripts/run_pr_feedback.py
@@ -102,8 +100,6 @@ jobs:
         working-directory: packages/node
       - run: npm test
         working-directory: packages/node
-      - name: Consumer binding contract conformance
-        run: python -m pytest -q tests/test_consumer_binding_conformance.py tests/test_consumer_binding_vocabulary_versions.py
       - run: npm run browser:check
         working-directory: packages/node
 

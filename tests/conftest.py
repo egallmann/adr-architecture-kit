@@ -1,4 +1,6 @@
-"""Shared pytest fixtures for adr_kit tests."""
+"""Shared pytest fixtures and collection checks."""
+
+from __future__ import annotations
 
 import os
 import re
@@ -11,7 +13,42 @@ import pytest
 
 _ASSURANCE_LAYERS = {"fast", "integration", "governance", "crosshost", "benchmark"}
 
+# Representative behaviors from required PR qualification families.
+_REQUIRED_PR_CHECKS = {
+    "test_acc11_binds_exact_ai12_and_full_immutable_dependency_closures": "construction compatibility",
+    "test_validate_architecture_cross_references_delegate_to_shared_core": "Python SDK adaptation",
+    "test_current_canonical_inputs_reproduce_their_qualified_definition": "active candidates",
+    "test_active_qualification_rejects_invalid_historical_snapshot": "historical integrity",
+    "test_repository_design_is_bound_and_authenticates_before_activation": "architectural acceptance",
+    "test_actual_authority_cohort_and_owner_environment_path": "packaged authority",
+    "test_normalized_model_fixture_is_schema_valid_and_semantically_preserved": "consumer corpus",
+    "test_attribution_vocabulary_is_selected_by_evidence_version": "consumer vocabulary",
+    "test_current_outputs_are_fresh_and_deterministic": "generated output",
+}
 
+
+def pytest_addoption(parser: pytest.Parser) -> None:
+    parser.addoption(
+        "--require-pr-qualification",
+        action="store_true",
+        help="require the PR semantic qualification families without repeating the fast suite",
+    )
+
+
+def pytest_collection_finish(session: pytest.Session) -> None:
+    if not session.config.getoption("--require-pr-qualification"):
+        return
+    if not session.items:
+        raise pytest.UsageError("PR semantic qualification collected no tests")
+    if any(item.get_closest_marker("fast") is not None for item in session.items):
+        raise pytest.UsageError("PR semantic qualification repeats developer fast tests")
+    selected = {item.name.partition("[")[0] for item in session.items}
+    missing = sorted(label for name, label in _REQUIRED_PR_CHECKS.items() if name not in selected)
+    if missing:
+        raise pytest.UsageError(f"PR semantic qualification is missing: {', '.join(missing)}")
+
+
+@pytest.hookimpl(tryfirst=True)
 def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
     """Give every test one lifecycle layer; new tests default to full integration."""
 

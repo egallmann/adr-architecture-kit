@@ -54,6 +54,14 @@ def test_identity_inventory_is_explicitly_non_authoritative_and_unique() -> None
 
     assert fixture["classification"] == "NON-AUTHORITATIVE VERIFICATION SNAPSHOT"
     assert fixture["governing_adr"] == "ADR-L-0022"
+    assert fixture["baseline_sha"] == "9bce83c"
+    graph = fixture["architecture_graph"]
+    assert graph["baseline_identity_evidence"] == {
+        "uuidv7_nodes": graph["node_count"],
+        "nodes_with_alias_envelope": 0,
+        "uuidv7_edges": 0,
+        "edges_with_alias_envelope": 0,
+    }
     locations = [
         (item["path"], item["pointer"]) for item in fixture["graph_eligible_corpus_records"]
     ]

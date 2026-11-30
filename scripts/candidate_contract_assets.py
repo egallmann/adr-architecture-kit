@@ -24,6 +24,22 @@ from scripts.generate_semantic_contract_assets import (
 )
 
 
+class PublicationError(ValueError):
+    """A successor publication prerequisite could not be established."""
+
+
+def pointer(document: Any, selector: str) -> Any:
+    if selector and not selector.startswith("/"):
+        raise PublicationError("invalid_schema_selector")
+    try:
+        for token in selector.split("/")[1:] if selector else []:
+            token = token.replace("~1", "/").replace("~0", "~")
+            document = document[int(token)] if isinstance(document, list) else document[token]
+    except (KeyError, IndexError, ValueError, TypeError) as exc:
+        raise PublicationError("unresolved_schema_selector") from exc
+    return document
+
+
 def _load(path: Path) -> Any:
     def unique(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
         result: dict[str, Any] = {}

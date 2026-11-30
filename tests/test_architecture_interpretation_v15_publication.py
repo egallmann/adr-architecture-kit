@@ -472,18 +472,19 @@ def test_candidate_authority_is_unavailable_from_installed_wheel(tmp_path: Path)
 import pathlib,sys
 sys.path.insert(0,sys.argv[1])
 import adr_kit
-from adr_kit.semantic_contract import get_semantic_contract,load_semantic_resource,validate_semantic_resource_closure
+from adr_kit.semantic_contract import get_semantic_contract,load_semantic_resource
 assert pathlib.Path(adr_kit.__file__).is_relative_to(sys.argv[1])
-for load in (
-    lambda: get_semantic_contract('architecture-interpretation','1.5'),
-    lambda: load_semantic_resource('architecture-interpretation/1.5/contract'),
-):
-    try:
-        load()
-    except LookupError:
-        pass
-    else:
-        raise AssertionError('unreleased authority is available from the installed wheel')
+for version in ('1.3', '1.4', '1.5'):
+    for load in (
+        lambda: get_semantic_contract('architecture-interpretation', version),
+        lambda: load_semantic_resource(f'architecture-interpretation/{version}/contract'),
+    ):
+        try:
+            load()
+        except LookupError:
+            pass
+        else:
+            raise AssertionError(f'unreleased architecture-interpretation/{version} is available from the installed wheel')
 """
     checked = subprocess.run(
         [sys.executable, "-I", "-c", code, str(installed), SCF],

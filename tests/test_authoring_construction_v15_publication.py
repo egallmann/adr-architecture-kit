@@ -26,7 +26,7 @@ from tests.candidate_authority_source import (
 )
 from scripts import qualify_acc15_publication as publication
 from scripts.generate_semantic_contract_assets import definition, digest, discovered_dependencies
-from tests.test_authoring_construction_v13_publication import request as historical_request
+from tests.test_authoring_construction_v11_contract import _minimal_acc11_request
 
 ROOT = Path(__file__).resolve().parents[1]
 P = publication.PREFIX
@@ -71,8 +71,21 @@ def validator() -> Callable[[str], Draft202012Validator]:
 
 
 def request() -> dict[str, Any]:
-    # A new successor schema fixture, not a runtime predecessor adapter.
-    value = historical_request()
+    value = _minimal_acc11_request()
+    historical = publication.historical_resource(ROOT, "authoring-construction/1.3/schema")
+    for target, selector in (
+        ("normalized_model", "exact_nm25_closure"),
+        ("authoring", "exact_authoring17_closure"),
+    ):
+        properties = historical["$defs"][selector]["properties"]
+        value["basis"][target] = {
+            "family": properties["family"]["const"],
+            "version": properties["version"]["const"],
+            "resources": properties["resources"]["items"]["enum"],
+        }
+    value["basis"]["normalized_model"]["semantic_contract_fingerprint"] = (
+        publication.selected_nm_fingerprint(ROOT)
+    )
     value["contract_version"] = "1.5"
     value["basis"]["acc"].update(version="1.5", semantic_contract_fingerprint=SCF)
     ai = get_semantic_contract("architecture-interpretation", "1.5")
@@ -935,18 +948,19 @@ def test_candidate_authority_is_unavailable_from_installed_wheel(tmp_path: Path)
 import sys,pathlib
 sys.path.insert(0,sys.argv[1])
 import adr_kit
-from adr_kit.semantic_contract import get_semantic_contract,load_semantic_resource,validate_semantic_resource_closure
+from adr_kit.semantic_contract import get_semantic_contract,load_semantic_resource
 assert pathlib.Path(adr_kit.__file__).is_relative_to(sys.argv[1])
-for load in (
-    lambda: get_semantic_contract('authoring-construction','1.5'),
-    lambda: load_semantic_resource('authoring-construction/1.5/contract'),
-):
-    try:
-        load()
-    except LookupError:
-        pass
-    else:
-        raise AssertionError('unreleased authority is available from the installed wheel')
+for version in ('1.3', '1.4', '1.5'):
+    for load in (
+        lambda: get_semantic_contract('authoring-construction', version),
+        lambda: load_semantic_resource(f'authoring-construction/{version}/contract'),
+    ):
+        try:
+            load()
+        except LookupError:
+            pass
+        else:
+            raise AssertionError(f'unreleased authoring-construction/{version} is available from the installed wheel')
 """
     result = subprocess.run(
         [sys.executable, "-I", "-c", code, str(installed), SCF],

@@ -81,16 +81,12 @@ A successor catalog may close a blocker only through exact existing authority or
 - Generated URI/time/fingerprint/envelope recipes remain BLOCKED where exact forward authority does not select a unique operation. Historical fallback implementations are not authority.
 - Complete NM entity/record validation, sealed source verification, interpretation and whole-ledger equality remain future execution obligations.
 
-## Qualification and regeneration
+## Historical qualification
 
-```powershell
-python -m scripts.qualify_ai14_publication
-python scripts/generate_semantic_contract_assets.py --publish-ai14-only
-python -m pytest tests/test_architecture_interpretation_v14_publication.py
-python scripts/run_pr_feedback.py
-```
-
-The isolated generator verifies historical closures before assembling this successor. It writes only AI 1.4 definition/resource mirrors. Python exact lookup and Node packaged lookup expose authority without altering the selected SCS or capability handshake. Publication tests include installed-wheel discovery, mutation failures, deterministic regeneration and historical Git preservation. No frozen authority or runtime resource is regenerated.
+AI 1.4 is retained as historical development evidence. AI 1.5 qualification
+checks the recorded Git definition and resource closure and independently
+verifies inherited output accounting and rule identity. The original standalone
+publication commands belong to the completed AI 1.4 checkpoint.
 
 ## Next boundary
 

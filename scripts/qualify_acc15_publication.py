@@ -24,10 +24,11 @@ from scripts.generate_semantic_contract_assets import (
     discovered_dependencies,
     relative_resource_key,
 )
-from scripts.qualify_ai13_publication import PublicationError, pointer
 from scripts.qualify_ai15_publication import qualify as qualify_ai15
 from scripts.qualify_ai15_publication import selected_nm_fingerprint, read as selected_read
 from scripts.candidate_contract_assets import (
+    PublicationError,
+    pointer,
     canonical_resource,
     historical_resource,
     dependency_closure,

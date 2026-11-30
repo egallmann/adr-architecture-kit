@@ -26,8 +26,9 @@ from scripts.generate_semantic_contract_assets import (
     discovered_dependencies,
     relative_resource_key,
 )
-from scripts.qualify_ai13_publication import PublicationError, pointer
 from scripts.candidate_contract_assets import (
+    PublicationError,
+    pointer,
     canonical_resource,
     HISTORICAL_REVISION,
     historical_resource,

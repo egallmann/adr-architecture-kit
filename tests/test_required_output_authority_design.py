@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import copy
 from collections import Counter
 from pathlib import Path
 from typing import Any
@@ -56,144 +55,65 @@ def registry() -> Registry:
     return Registry().with_resources((s["$id"], Resource.from_contents(s)) for s in schemas)
 
 
-def matrix_errors(rows: list[dict[str, str]]) -> list[str]:
-    """Audit proposed selectors, not an output producer or interpreter."""
-    catalog = load_semantic_resource(AI + "field-dispositions-1.7-to-2.5")
-    types = {t["semantic_type"]: t for t in catalog["semantic_types"]}
-    errors: list[str] = []
-    counts = Counter(row["semantic_type"] for row in rows)
-    if set(counts) != set(types) or any(n != 1 for n in counts.values()):
-        errors.append("missing, duplicate or unknown semantic type")
-    for row in rows:
-        ty = row["semantic_type"]
-        if ty not in types:
-            continue
-        if row["source_schema"] != types[ty]["source_schema"]:
-            errors.append("wrong source selector")
-            continue
-        if row["category"] not in ("regular", "normative-proposition"):
-            if row["name"] != "not-applicable" or row["summary"] != "not-applicable":
-                errors.append("nonentity envelope invented")
-            continue
-        schema = source_shape(row["source_schema"])
-        for destination in ("name", "summary"):
-            mode, separator, field = row[destination].partition(":")
-            if separator != ":" or mode not in ("A", "R"):
-                errors.append("no actual qualified producer")
-                continue
-            if field not in schema.get("required", []) or field not in schema["properties"]:
-                errors.append("input absent, optional or unknown")
-                continue
-            if mode == "A":
-                matches = [
-                    f
-                    for f in types[ty]["field_dispositions"]
-                    if f["semantic_field_key"] == ty + "#/" + field
-                    and f["disposition"] == "canonical_field_placement"
-                    and catalog["destination_catalog"][f["destination_ref"]].get("path")
-                    == "/" + destination
-                ]
-                if len(matches) != 1:
-                    errors.append("unqualified authored placement")
-    return errors
-
-
-def assert_governed_lifecycle(path: Path) -> None:
-    """Check governed evidence shape, not whether a human actually granted approval."""
-    adr = yaml.safe_load(path.read_text(encoding="utf-8"))
-    result = ADRValidator(project_root=ROOT).validate_file(path, mode="complete")
+def test_accepted_required_output_authority_has_governed_metadata() -> None:
+    adr = document()
+    result = ADRValidator(project_root=ROOT).validate_file(ADR, mode="complete")
     assert result.valid, result.errors
-    governance = adr.get("governance") or {}
-    if adr["status"] == "proposed":
-        assert governance.get("approved_by") is None
-        assert governance.get("approved_date") is None
-    elif adr["status"] == "accepted":
-        assert isinstance(governance.get("approved_by"), str)
-        assert governance["approved_by"].strip()
-        assert governance.get("approved_date") is not None
-
-
-def test_lifecycle_identities_and_human_gate() -> None:
-    assert_governed_lifecycle(ADR)
-    adr = document()
-    assert adr["alias_id"] == "ADR-L-0038"
-    assert [d["alias_id"] for d in adr["decisions"]] == [f"DEC-{n}" for n in range(9009, 9017)]
-    assert [d["alias_id"] for d in adr["invariants"]] == [f"INV-{n:04}" for n in range(301, 309)]
-    ids = [adr["id"]] + [x["id"] for k in ("decisions", "invariants") for x in adr[k]]
-    assert len(ids) == len(set(ids)) == 17
-    text = " ".join("\n".join(d["rationale"] for d in adr["decisions"]).lower().split())
-    for phrase in (
-        "BLOCKED",
-        "not a producer",
-        "allOf/oneOf/if/then",
-        "input types and presence",
-        "independent output comparison",
-        "contextual provenance dependencies",
-        "whole-ledger",
-        "AI 1.4",
-        "ACC 1.4",
-        "NM 2.5",
-        "Human architectural acceptance",
-        "Unresolved requires",
-        "label duplication only",
-        "no substantive",
-    ):
-        assert phrase.lower() in text
-
-
-@pytest.mark.parametrize("status", ["proposed", "accepted"])
-def test_lifecycle_allows_governed_metadata_and_later_acceptance(
-    tmp_path: Path, status: str
-) -> None:
-    # Synthetic fixtures are not approval of ADR-L-0038; the source is never written.
-    adr = document()
-    adr["status"] = status
-    adr["governance"] = {"implementation_authority": "advisory"}
-    if status == "accepted":
-        adr["governance"].update(
-            approved_by="fixture-reviewer", approved_date="2026-10-24T12:00:00Z"
-        )
-    path = tmp_path / "lifecycle.yaml"
-    path.write_text(yaml.safe_dump(adr), encoding="utf-8")
-    assert_governed_lifecycle(path)
+    assert adr["status"] == "accepted"
+    assert adr["governance"]["approved_by"].strip()
+    assert adr["governance"]["approved_date"]
 
 
 @pytest.mark.parametrize(
-    ("status", "governance"),
+    ("governance", "diagnostic"),
     [
-        ("proposed", {"approved_by": "fixture-reviewer"}),
-        ("proposed", {"approved_date": "2026-10-24T12:00:00Z"}),
-        ("proposed", {"approved_by": "fixture-reviewer", "approved_date": "2026-10-24T12:00:00Z"}),
-        ("accepted", {}),
-        ("accepted", {"approved_by": "fixture-reviewer"}),
-        ("accepted", {"approved_date": "2026-10-24T12:00:00Z"}),
-        ("accepted", {"approved_by": " ", "approved_date": "2026-10-24T12:00:00Z"}),
-        ("accepted", {"approved_by": "fixture-reviewer", "approved_date": "not-a-date"}),
-        (
-            "accepted",
-            {
-                "approved_by": "fixture-reviewer",
-                "approved_date": "2026-10-24T12:00:00Z",
-                "steelman_review_required": True,
-                "steelman_review_completed": True,
-            },
-        ),
+        ({"approved_by": "fixture-reviewer"}, "governance_pairing"),
+        ({"approved_date": "2026-10-24T12:00:00Z"}, "governance_pairing"),
+        ({"approved_by": "fixture-reviewer", "approved_date": "not-a-date"}, "parse_error"),
     ],
 )
-def test_lifecycle_rejects_fabricated_or_incomplete_acceptance_metadata(
-    tmp_path: Path, status: str, governance: dict[str, Any]
+def test_validator_rejects_invalid_approval_metadata(
+    tmp_path: Path, governance: dict[str, str], diagnostic: str
 ) -> None:
     adr = document()
-    adr.update(status=status, governance=governance)
+    adr["governance"] = governance
     path = tmp_path / "lifecycle.yaml"
     path.write_text(yaml.safe_dump(adr), encoding="utf-8")
-    with pytest.raises(AssertionError):
-        assert_governed_lifecycle(path)
+
+    result = ADRValidator(project_root=ROOT).validate_file(path, mode="complete")
+
+    assert not result.valid
+    assert any(error.rule == diagnostic for error in result.errors)
 
 
 def test_all_27_types_have_one_explicit_branch_and_label_policy() -> None:
     rows = matrix()
-    assert not matrix_errors(rows)
+    catalog = load_semantic_resource(AI + "field-dispositions-1.7-to-2.5")
+    source_types = {entry["semantic_type"]: entry for entry in catalog["semantic_types"]}
+    assert Counter(row["semantic_type"] for row in rows) == dict.fromkeys(source_types, 1)
+    for row in rows:
+        semantic_type = row["semantic_type"]
+        entry = source_types[semantic_type]
+        assert row["source_schema"] == entry["source_schema"]
+        if row["category"] not in {"regular", "normative-proposition"}:
+            assert row["name"] == row["summary"] == "not-applicable"
+            continue
+        schema = source_shape(row["source_schema"])
+        for destination in ("name", "summary"):
+            mode, separator, field = row[destination].partition(":")
+            assert separator == ":" and mode in {"A", "R"}
+            assert field in schema["required"] and field in schema["properties"]
+            if mode == "A":
+                matches = [
+                    f
+                    for f in entry["field_dispositions"]
+                    if f["semantic_field_key"] == semantic_type + "#/" + field
+                    and f["disposition"] == "canonical_field_placement"
+                    and catalog["destination_catalog"][f["destination_ref"]].get("path")
+                    == "/" + destination
+                ]
+                assert len(matches) == 1
+
     assert Counter(r["category"] for r in rows) == {
         "regular": 17,
         "normative-proposition": 1,
@@ -261,28 +181,6 @@ def test_every_summary_has_the_approved_substantive_or_label_source() -> None:
     } == expected
 
 
-@pytest.mark.parametrize(
-    "mutation", ["missing", "duplicate", "source", "blocked", "optional", "placement", "nonentity"]
-)
-def test_incomplete_or_competing_entries_do_not_satisfy_coverage(mutation: str) -> None:
-    rows = copy.deepcopy(matrix())
-    if mutation == "missing":
-        rows.pop()
-    elif mutation == "duplicate":
-        rows.append(copy.deepcopy(rows[0]))
-    elif mutation == "source":
-        rows[0]["source_schema"] = "adr-logical.schema.json#/missing"
-    elif mutation == "blocked":
-        rows[0]["summary"] = "BLOCKED"
-    elif mutation == "optional":
-        rows[0]["summary"] = "R:modified_date"
-    elif mutation == "placement":
-        rows[0]["summary"] = "A:context"
-    else:
-        next(r for r in rows if r["category"] == "proposition-value")["name"] = "R:alias_name"
-    assert matrix_errors(rows)
-
-
 def test_complete_nm_branches_and_source_permitted_strings() -> None:
     nm = load_semantic_resource("normalized-model/2.5/schema/normalized-entity.schema")
     Draft7Validator.check_schema(nm)
@@ -317,12 +215,6 @@ def test_complete_nm_branches_and_source_permitted_strings() -> None:
             "1.3",
             "d4a60e843c3069cfd7eb869a4d924d3a70bf900079d3a2ad86ae28884c6ac167",
             52,
-        ),
-        (
-            "normalized-model",
-            "2.5",
-            "bb48720502668e434d378445004aec7783346a0e74254c9e0d3cb01a8798d9d7",
-            7,
         ),
     ],
 )

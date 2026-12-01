@@ -86,6 +86,7 @@ SEMANTIC_TESTS: tuple[str, ...] = (
     "tests/test_canonical_id_normalizer.py",
     "tests/golden/test_current_outputs.py::test_current_outputs_are_fresh_and_deterministic",
     "tests/test_release_controls.py",
+    "tests/test_pr_qualification.py",
 )
 
 

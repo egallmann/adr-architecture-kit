@@ -12,7 +12,40 @@ env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
 jobs:
+  classify:
+    name: Classify the exact PR source
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      profile: ${{ steps.classify.outputs.profile }}
+      source_commit: ${{ steps.classify.outputs.source_commit }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: classify
+        shell: bash
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          SOURCE: ${{ github.sha }}
+        run: |
+          [[ "$SOURCE" =~ ^[0-9a-f]{40}$ ]]
+          test "$(git rev-parse --verify HEAD)" = "$SOURCE"
+          profile=full
+          # Use the admitted base policy. An unavailable policy selects full.
+          if [[ "$BASE" =~ ^[0-9a-f]{40}$ ]] &&
+             policy=$(git show "$BASE:scripts/classify_pr_feedback.py" 2>/dev/null); then
+            profile=$(printf '%s\n' "$policy" | python - "$BASE" "$HEAD_SHA" "$SOURCE") || profile=full
+          fi
+          printf 'PR qualification profile: %s (%s)\n' "$profile" "$SOURCE"
+          printf 'profile=%s\nsource_commit=%s\n' "$profile" "$SOURCE" >> "$GITHUB_OUTPUT"
+
   native-rust:
+    needs: classify
+    if: ${{ needs.classify.outputs.profile == 'full' }}
     uses: ./.github/workflows/semantic-core-native.yml
     with:
       source_ref: ${{ github.sha }}
@@ -23,12 +56,13 @@ jobs:
       source_ref: ${{ github.sha }}
 
   python-semantic:
+    if: ${{ needs.classify.outputs.profile == 'full' }}
     name: Python semantic/source contracts
     permissions:
       contents: read
       pull-requests: read
       actions: read
-    needs: semantic-core-wasm
+    needs: [classify, semantic-core-wasm]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -62,10 +96,11 @@ jobs:
         run: python scripts/run_source_compat.py
 
   python-acc:
+    if: ${{ needs.classify.outputs.profile == 'full' }}
     name: ACC 1.5 publication qualification
     permissions:
       contents: read
-    needs: semantic-core-wasm
+    needs: [classify, semantic-core-wasm]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -91,8 +126,9 @@ jobs:
         run: python scripts/run_pr_feedback.py --selection acc
 
   typescript-consumer:
+    if: ${{ needs.classify.outputs.profile == 'full' }}
     name: TypeScript consumer binding
-    needs: semantic-core-wasm
+    needs: [classify, semantic-core-wasm]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -172,6 +208,8 @@ jobs:
       - run: adr validate-system-overview
 
   quality-ratchets:
+    needs: classify
+    if: ${{ needs.classify.outputs.profile == 'full' }}
     name: Ruff / mypy / Black no-regression ratchets
     runs-on: ubuntu-latest
     steps:
@@ -189,24 +227,39 @@ jobs:
   assurance:
     name: Required assurance results
     if: ${{ always() }}
-    needs: [native-rust, semantic-core-wasm, python-semantic, python-acc, typescript-consumer, governance, quality-ratchets]
+    needs: [classify, native-rust, semantic-core-wasm, python-semantic, python-acc, typescript-consumer, governance, quality-ratchets]
     runs-on: ubuntu-latest
     permissions: {}
     steps:
       - name: Require successful qualification of the exact source
         shell: bash
         env:
-          REQUIRED_SUCCEEDED: >-
+          PROFILE: ${{ needs.classify.outputs.profile }}
+          CLASSIFIED: >-
+            ${{ needs.classify.result == 'success'
+                && needs.classify.outputs.source_commit == github.sha }}
+          SHARED_SUCCEEDED: >-
+            ${{ needs.semantic-core-wasm.result == 'success'
+                && needs.semantic-core-wasm.outputs.source_commit == github.sha
+                && needs.governance.result == 'success' }}
+          FULL_SUCCEEDED: >-
             ${{ needs.native-rust.result == 'success'
-                && needs.semantic-core-wasm.result == 'success'
+                && needs.native-rust.outputs.source_commit == github.sha
                 && needs.python-semantic.result == 'success'
                 && needs.python-acc.result == 'success'
                 && needs.typescript-consumer.result == 'success'
-                && needs.governance.result == 'success'
                 && needs.quality-ratchets.result == 'success' }}
-          SOURCE_MATCH: >-
-            ${{ needs.native-rust.outputs.source_commit == github.sha
-                && needs.semantic-core-wasm.outputs.source_commit == github.sha }}
+          FULL_SKIPPED: >-
+            ${{ needs.native-rust.result == 'skipped'
+                && needs.python-semantic.result == 'skipped'
+                && needs.python-acc.result == 'skipped'
+                && needs.typescript-consumer.result == 'skipped'
+                && needs.quality-ratchets.result == 'skipped' }}
         run: |
-          test "$REQUIRED_SUCCEEDED" = true
-          test "$SOURCE_MATCH" = true
+          test "$CLASSIFIED" = true || exit 1
+          test "$SHARED_SUCCEEDED" = true || exit 1
+          case "$PROFILE" in
+            full) test "$FULL_SUCCEEDED" = true ;;
+            documentation) test "$FULL_SKIPPED" = true ;;
+            *) exit 1 ;;
+          esac

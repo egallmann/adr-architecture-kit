@@ -289,8 +289,11 @@ def _workflow_trigger(workflow: dict[str, Any]) -> dict[str, Any]:
     return trigger
 
 
-def _required(item: dict[str, Any]) -> None:
-    assert item.get("if") in (None, "success()", "${{ success() }}")
+def _required(item: dict[str, Any], *, when: str | None = None) -> None:
+    if when is None:
+        assert item.get("if") in (None, "success()", "${{ success() }}")
+    else:
+        assert item.get("if") == when
     assert item.get("continue-on-error", False) is False
 
 
@@ -460,6 +463,7 @@ WASM_WORKFLOW = "./.github/workflows/semantic-core-wasm.yml"
 INTEGRATION_WORKFLOW = "./.github/workflows/integration-assurance.yml"
 PORTABILITY_OS = {"windows-latest", "macos-latest"}
 EVENT_SHA = "${{ github.sha }}"
+PR_FULL_PROFILE = "${{ needs.classify.outputs.profile == 'full' }}"
 GOVERNANCE_COMMANDS = (
     "adr repair-canonical-ids --check",
     "adr governance-checks",
@@ -491,13 +495,18 @@ def _artifact_consumer(job: dict[str, Any], source: str) -> None:
 
 
 def _core_calls(
-    jobs: dict[str, Any], source: str, *, prerequisites: frozenset[str] = frozenset()
+    jobs: dict[str, Any],
+    source: str,
+    *,
+    prerequisites: frozenset[str] = frozenset(),
+    pr_profiles: bool = False,
 ) -> None:
     for name, workflow in (("native-rust", NATIVE_WORKFLOW), ("semantic-core-wasm", WASM_WORKFLOW)):
         job = jobs[name]
-        _required(job)
+        full_only = pr_profiles and name == "native-rust"
+        _required(job, when=PR_FULL_PROFILE if full_only else None)
         assert job["uses"] == workflow
-        assert _needs(job) == prerequisites
+        assert _needs(job) == ({"classify"} if full_only else prerequisites)
         assert job["with"]["source_ref"] == source
 
 
@@ -532,6 +541,40 @@ def _assurance_gate(
         _command_step(job, 'test "$PORTABILITY_SUCCEEDED" = true')
 
 
+def _pr_assurance_gate(job: dict[str, Any], full_jobs: set[str]) -> None:
+    assert job["if"] == "${{ always() }}"
+    assert job.get("continue-on-error", False) is False
+    assert _needs(job) == {"classify", "semantic-core-wasm", "governance"} | full_jobs
+    step = _command_step(job, 'case "$PROFILE" in')
+    assert step["shell"] == "bash"
+    env = step["env"]
+    assert env["PROFILE"] == "${{ needs.classify.outputs.profile }}"
+    assert _and_terms(env["CLASSIFIED"]) == {
+        "needs.classify.result == 'success'",
+        "needs.classify.outputs.source_commit == github.sha",
+    }
+    assert _and_terms(env["SHARED_SUCCEEDED"]) == {
+        "needs.semantic-core-wasm.result == 'success'",
+        "needs.semantic-core-wasm.outputs.source_commit == github.sha",
+        "needs.governance.result == 'success'",
+    }
+    assert _and_terms(env["FULL_SUCCEEDED"]) == {
+        *(f"needs.{name}.result == 'success'" for name in full_jobs),
+        "needs.native-rust.outputs.source_commit == github.sha",
+    }
+    assert _and_terms(env["FULL_SKIPPED"]) == {
+        f"needs.{name}.result == 'skipped'" for name in full_jobs
+    }
+    commands = {" ".join(line.split()) for line in step["run"].splitlines()}
+    assert {
+        'test "$CLASSIFIED" = true || exit 1',
+        'test "$SHARED_SUCCEEDED" = true || exit 1',
+        'full) test "$FULL_SUCCEEDED" = true ;;',
+        'documentation) test "$FULL_SKIPPED" = true ;;',
+        "*) exit 1 ;;",
+    } <= commands
+
+
 def test_pr_and_integration_require_native_rust_and_source_built_wasm() -> None:
     for filename, consumers in (
         ("pr-feedback.yml", ("python-semantic", "python-acc", "typescript-consumer", "governance")),
@@ -541,13 +584,19 @@ def test_pr_and_integration_require_native_rust_and_source_built_wasm() -> None:
         ),
     ):
         jobs = _load_workflow(filename)["jobs"]
-        _core_calls(jobs, EVENT_SHA)
+        pr_profiles = filename == "pr-feedback.yml"
+        _core_calls(jobs, EVENT_SHA, pr_profiles=pr_profiles)
         for name in consumers:
             job = jobs[name]
-            _required(job)
-            assert _needs(job) == {"semantic-core-wasm"}
+            full_only = pr_profiles and name != "governance"
+            _required(job, when=PR_FULL_PROFILE if full_only else None)
+            assert _needs(job) == (
+                {"semantic-core-wasm", "classify"} if full_only else {"semantic-core-wasm"}
+            )
             _artifact_consumer(job, EVENT_SHA)
-        _required(jobs["quality-ratchets"])
+        _required(jobs["quality-ratchets"], when=PR_FULL_PROFILE if pr_profiles else None)
+        if pr_profiles:
+            assert _needs(jobs["quality-ratchets"]) == {"classify"}
         _command_step(jobs["quality-ratchets"], "scripts/check_quality_ratchets.py")
         node = jobs["typescript-consumer"]
         for command in ("npm run build", "npm run typecheck", "npm test", "npm run browser:check"):
@@ -560,11 +609,12 @@ def test_pr_and_integration_require_native_rust_and_source_built_wasm() -> None:
             for step in _actions(job, "actions/upload-artifact")
         )
         required = {*consumers, "native-rust", "semantic-core-wasm", "quality-ratchets"}
-        optional_os = filename == "integration-assurance.yml"
-        if optional_os:
+        if pr_profiles:
+            _pr_assurance_gate(jobs["assurance"], required - {"semantic-core-wasm", "governance"})
+        else:
             required.add("dependency-audit")
             assert _needs(jobs["os-portability"]) == {"semantic-core-wasm"}
-        _assurance_gate(jobs["assurance"], required, "github.sha", optional_os=optional_os)
+            _assurance_gate(jobs["assurance"], required, "github.sha", optional_os=True)
 
 
 def test_core_reusables_validate_exact_source_and_preserve_native_and_wasm_guards() -> None:
@@ -639,7 +689,33 @@ def test_core_reusables_validate_exact_source_and_preserve_native_and_wasm_guard
 
 def test_pr_feedback_exercises_fast_semantic_and_source_contracts() -> None:
     workflow = _load_workflow("pr-feedback.yml")
-    assert set(_workflow_trigger(workflow)["pull_request"]["branches"]) == {"main", "develop"}
+    triggers = _workflow_trigger(workflow)
+    assert "pull_request_target" not in triggers
+    pr = triggers["pull_request"]
+    assert set(pr["branches"]) == {"main", "develop"}
+    assert not {"paths", "paths-ignore"} & pr.keys()
+    classifier = workflow["jobs"]["classify"]
+    _required(classifier)
+    assert not _needs(classifier)
+    assert classifier["permissions"] == {"contents": "read"}
+    (checkout,) = _actions(classifier, "actions/checkout")
+    _required(checkout)
+    assert checkout["with"]["fetch-depth"] == 0
+    assert checkout["with"]["persist-credentials"] is False
+    assert checkout["with"].get("ref", EVENT_SHA) == EVENT_SHA
+    decision = _command_step(classifier, "git rev-parse --verify HEAD")
+    assert decision["env"] == {
+        "BASE": "${{ github.event.pull_request.base.sha }}",
+        "HEAD_SHA": "${{ github.event.pull_request.head.sha }}",
+        "SOURCE": EVENT_SHA,
+    }
+    assert 'test "$(git rev-parse --verify HEAD)" = "$SOURCE"' in decision["run"]
+    assert 'git show "$BASE:scripts/classify_pr_feedback.py"' in decision["run"]
+    assert 'python - "$BASE" "$HEAD_SHA" "$SOURCE"' in decision["run"]
+    assert classifier["outputs"] == {
+        key: f"${{{{ steps.{decision['id']}.outputs.{key} }}}}"
+        for key in ("profile", "source_commit")
+    }
     python = workflow["jobs"]["python-semantic"]
     fast = _command_step(python, "pytest")
     args = shlex.split(fast["run"])

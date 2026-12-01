@@ -549,8 +549,10 @@ def test_pr_and_integration_require_native_rust_and_source_built_wasm() -> None:
             _artifact_consumer(job, EVENT_SHA)
         _required(jobs["quality-ratchets"])
         _command_step(jobs["quality-ratchets"], "scripts/check_quality_ratchets.py")
+        node = jobs["typescript-consumer"]
         for command in ("npm run build", "npm run typecheck", "npm test", "npm run browser:check"):
-            _command_step(jobs["typescript-consumer"], command)
+            _command_step(node, command)
+        assert all("pytest" not in shlex.split(step.get("run", "")) for step in node["steps"])
         assert not any(
             step.get("with", {}).get("name") == "release-bundle"
             for job in jobs.values()
@@ -643,10 +645,25 @@ def test_pr_feedback_exercises_fast_semantic_and_source_contracts() -> None:
     args = shlex.split(fast["run"])
     args = args[args.index("pytest") + 1 :]
     assert "-m" in args and args[args.index("-m") + 1] == "fast"
-    for command in ("scripts/run_pr_feedback.py", "scripts/run_source_compat.py"):
-        _command_step(python, command)
+    semantic = _command_step(python, "scripts/run_pr_feedback.py")
+    assert semantic["env"]["GH_TOKEN"] == "${{ github.token }}"
+    assert "GH_TOKEN" not in workflow.get("env", {}) | python.get("env", {})
+    assert all(
+        "GH_TOKEN" not in step.get("env", {}) for step in python["steps"] if step is not semantic
+    )
+    assert python["permissions"] == {
+        "contents": "read",
+        "pull-requests": "read",
+        "actions": "read",
+    }
+    _command_step(python, "scripts/run_source_compat.py")
+    governance = workflow["jobs"]["governance"]
+    _command_step(governance, "scripts/check_repository_naming.py")
+    assert all(
+        "scripts/check_repository_naming.py" not in step.get("run", "") for step in python["steps"]
+    )
     for command in GOVERNANCE_COMMANDS:
-        _command_step(workflow["jobs"]["governance"], command)
+        _command_step(governance, command)
 
 
 def test_develop_assurance_requires_integration_and_branch_synchronization() -> None:
@@ -665,9 +682,22 @@ def test_develop_assurance_requires_integration_and_branch_synchronization() -> 
     args = shlex.split(coverage["run"])
     args = args[args.index("pytest") + 1 :]
     assert {"--cov=adr_kit", "--cov-fail-under=80"} <= set(args)
-    assert "-m" not in args or args[args.index("-m") + 1] == "not governance"
+    assert "-m" in args and args[args.index("-m") + 1] == "not governance"
     _command_step(integration["source-compatibility"], "scripts/run_source_compat.py")
-    _command_step(integration["governance"], "pytest -m governance")
+
+    governance = _command_step(integration["governance"], "pytest")
+    args = shlex.split(governance["run"])
+    args = args[args.index("pytest") + 1 :]
+    assert "-m" in args and args[args.index("-m") + 1] == "governance"
+    from tests.test_repository_naming import test_tracked_repository_naming_passes
+
+    marks = getattr(test_tracked_repository_naming_passes, "pytestmark", ())
+    assert any(mark.name == "governance" for mark in marks)
+    assert all(
+        "scripts/check_repository_naming.py" not in step.get("run", "")
+        for job in integration.values()
+        for step in job.get("steps", [])
+    )
     for command in GOVERNANCE_COMMANDS:
         _command_step(integration["governance"], command)
     _required(integration["dependency-audit"])
@@ -786,11 +816,17 @@ def test_local_pre_push_checks_include_v15_attribution_invariants() -> None:
         assert path in script
 
 
-def test_pr_feedback_runner_includes_current_output_freshness_and_determinism() -> None:
-    from scripts.run_pr_feedback import SEMANTIC_TESTS
+def test_pr_feedback_runner_enforces_disjoint_semantic_qualification(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from scripts import run_pr_feedback
 
-    assert "tests/test_authoring_construction_v11_contract.py" in SEMANTIC_TESTS
-    assert (
-        "tests/golden/test_current_outputs.py::test_current_outputs_are_fresh_and_deterministic"
-        in SEMANTIC_TESTS
-    )
+    def run(command: list[str], *, cwd: Path) -> subprocess.CompletedProcess[bytes]:
+        assert cwd == ROOT
+        args = command[command.index("pytest") + 1 :]
+        assert "-m" in args and args[args.index("-m") + 1] == "not fast"
+        assert "--require-pr-qualification" in command
+        return subprocess.CompletedProcess(command, 0)
+
+    monkeypatch.setattr(subprocess, "run", run)
+    assert run_pr_feedback.main([]) == 0

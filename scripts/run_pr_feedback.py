@@ -1,4 +1,4 @@
-"""Run the explicit PR semantic/source cases assigned to the Python lane.
+"""Run the explicit PR semantic/source cases assigned to Python qualification.
 
 This collection is intentionally maintained by semantic responsibility rather
 than by a broad filename exclusion.  It exercises the Python public surface,
@@ -16,6 +16,8 @@ from collections.abc import Sequence
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
+ACC_TEST_MODULE = "tests/test_authoring_construction_v15_publication.py"
+PR_SELECTIONS = ("complete", "acc", "remaining")
 
 # Keep this list explicit.  A new public or contract-facing subsystem must be
 # added here deliberately; silently relying on a naming convention would make
@@ -26,7 +28,7 @@ SEMANTIC_TESTS: tuple[str, ...] = (
     "tests/test_candidate_schema_selectors.py",
     "tests/test_candidate_lineage_selection.py",
     "tests/test_current_candidate_assets.py",
-    "tests/test_authoring_construction_v15_publication.py",
+    ACC_TEST_MODULE,
     "tests/test_release_authority_enforcement.py",
     "tests/test_semantic_contract_lifecycle_design.py",
     "tests/test_architecture_interpretation_v15_publication.py",
@@ -90,15 +92,31 @@ SEMANTIC_TESTS: tuple[str, ...] = (
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--collect-only", action="store_true", help="show the selected test cases")
+    parser.add_argument(
+        "--selection",
+        choices=PR_SELECTIONS,
+        default="complete",
+        help="choose a PR qualification lane",
+    )
     args = parser.parse_args(argv)
+    if SEMANTIC_TESTS.count(ACC_TEST_MODULE) != 1:
+        parser.error("SEMANTIC_TESTS must include the intact ACC 1.5 publication module once")
+    selected = SEMANTIC_TESTS
+    if args.selection == "acc":
+        selected = (ACC_TEST_MODULE,)
+    elif args.selection == "remaining":
+        selected = tuple(test for test in SEMANTIC_TESTS if test != ACC_TEST_MODULE)
+    if not selected:
+        parser.error(f"PR semantic qualification selection is empty: {args.selection}")
     command = [
         sys.executable,
         "-m",
         "pytest",
-        *SEMANTIC_TESTS,
+        *selected,
         "-m",
         "not fast",
         "--require-pr-qualification",
+        args.selection,
         "--durations=30",
         "-q",
     ]

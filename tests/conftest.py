@@ -11,6 +11,8 @@ from pathlib import Path
 
 import pytest
 
+from scripts.run_pr_feedback import ACC_TEST_MODULE, PR_SELECTIONS
+
 _ASSURANCE_LAYERS = {"fast", "integration", "governance", "crosshost", "benchmark"}
 
 # Representative behaviors from required PR qualification families.
@@ -24,24 +26,40 @@ _REQUIRED_PR_CHECKS = {
     "test_normalized_model_fixture_is_schema_valid_and_semantically_preserved": "consumer corpus",
     "test_attribution_vocabulary_is_selected_by_evidence_version": "consumer vocabulary",
     "test_current_outputs_are_fresh_and_deterministic": "generated output",
+    "test_pr_and_integration_require_native_rust_and_source_built_wasm": "workflow assurance",
 }
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
     parser.addoption(
         "--require-pr-qualification",
-        action="store_true",
-        help="require the PR semantic qualification families without repeating the fast suite",
+        choices=PR_SELECTIONS,
+        help="require the selected PR qualification families without repeating the fast suite",
     )
 
 
 def pytest_collection_finish(session: pytest.Session) -> None:
-    if not session.config.getoption("--require-pr-qualification"):
+    selection = session.config.getoption("--require-pr-qualification")
+    if selection is None:
         return
     if not session.items:
         raise pytest.UsageError("PR semantic qualification collected no tests")
     if any(item.get_closest_marker("fast") is not None for item in session.items):
         raise pytest.UsageError("PR semantic qualification repeats developer fast tests")
+    acc_items = [
+        item for item in session.items if item.nodeid.partition("::")[0] == ACC_TEST_MODULE
+    ]
+    if selection == "remaining" and acc_items:
+        raise pytest.UsageError("remaining PR qualification repeats ACC 1.5 publication tests")
+    if selection != "remaining" and not any(
+        item.name == "test_exact_authority_and_independently_derived_inventory"
+        for item in acc_items
+    ):
+        raise pytest.UsageError("PR semantic qualification is missing: ACC 1.5 publication")
+    if selection == "acc":
+        if len(acc_items) != len(session.items):
+            raise pytest.UsageError("ACC 1.5 PR qualification includes tests outside its module")
+        return
     selected = {item.name.partition("[")[0] for item in session.items}
     missing = sorted(label for name, label in _REQUIRED_PR_CHECKS.items() if name not in selected)
     if missing:

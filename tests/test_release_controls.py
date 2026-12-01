@@ -534,7 +534,7 @@ def _assurance_gate(
 
 def test_pr_and_integration_require_native_rust_and_source_built_wasm() -> None:
     for filename, consumers in (
-        ("pr-feedback.yml", ("python-semantic", "typescript-consumer", "governance")),
+        ("pr-feedback.yml", ("python-semantic", "python-acc", "typescript-consumer", "governance")),
         (
             "integration-assurance.yml",
             ("source-compatibility", "typescript-consumer", "governance", "full-python-coverage"),
@@ -645,6 +645,13 @@ def test_pr_feedback_exercises_fast_semantic_and_source_contracts() -> None:
     args = shlex.split(fast["run"])
     args = args[args.index("pytest") + 1 :]
     assert "-m" in args and args[args.index("-m") + 1] == "fast"
+    acc = workflow["jobs"]["python-acc"]
+    for job, selection in ((python, "remaining"), (acc, "acc")):
+        qualification = _command_step(job, "scripts/run_pr_feedback.py")
+        args = shlex.split(qualification["run"])
+        assert args[args.index("--selection") + 1] == selection
+        verify = _command_step(job, "scripts/verify_semantic_core_artifact.py")
+        assert job["steps"].index(verify) < job["steps"].index(qualification)
     semantic = _command_step(python, "scripts/run_pr_feedback.py")
     assert semantic["env"]["GH_TOKEN"] == "${{ github.token }}"
     assert "GH_TOKEN" not in workflow.get("env", {}) | python.get("env", {})
@@ -657,6 +664,15 @@ def test_pr_feedback_exercises_fast_semantic_and_source_contracts() -> None:
         "actions": "read",
     }
     _command_step(python, "scripts/run_source_compat.py")
+    assert acc["permissions"] == {"contents": "read"}
+    (checkout,) = _actions(acc, "actions/checkout")
+    assert checkout["with"]["persist-credentials"] is False
+    for item in (workflow, acc, *acc["steps"]):
+        assert not {"GH_TOKEN", "GITHUB_TOKEN"} & item.get("env", {}).keys()
+    assert all(
+        not {"pytest", "scripts/run_source_compat.py"} & set(shlex.split(step.get("run", "")))
+        for step in acc["steps"]
+    )
     governance = workflow["jobs"]["governance"]
     _command_step(governance, "scripts/check_repository_naming.py")
     assert all(
@@ -821,12 +837,24 @@ def test_pr_feedback_runner_enforces_disjoint_semantic_qualification(
 ) -> None:
     from scripts import run_pr_feedback
 
+    selections: dict[str, set[str]] = {}
+
     def run(command: list[str], *, cwd: Path) -> subprocess.CompletedProcess[bytes]:
         assert cwd == ROOT
         args = command[command.index("pytest") + 1 :]
         assert "-m" in args and args[args.index("-m") + 1] == "not fast"
-        assert "--require-pr-qualification" in command
+        guard = args[args.index("--require-pr-qualification") + 1]
+        paths = args[: args.index("-m")]
+        assert len(paths) == len(set(paths))
+        selections[guard] = set(paths)
         return subprocess.CompletedProcess(command, 0)
 
     monkeypatch.setattr(subprocess, "run", run)
     assert run_pr_feedback.main([]) == 0
+    assert run_pr_feedback.main(["--selection", "acc"]) == 0
+    assert run_pr_feedback.main(["--selection", "remaining"]) == 0
+    assert selections["complete"] == set(run_pr_feedback.SEMANTIC_TESTS)
+    assert selections["acc"] == {run_pr_feedback.ACC_TEST_MODULE}
+    assert selections["remaining"]
+    assert selections["acc"].isdisjoint(selections["remaining"])
+    assert selections["acc"] | selections["remaining"] == selections["complete"]

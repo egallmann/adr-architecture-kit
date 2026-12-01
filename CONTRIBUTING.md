@@ -147,8 +147,11 @@ responsibilities. Collection rejects multiple layers.
 PR membership is separate from the assurance layer. Keep new semantic and
 public-contract cases in the owning PR module, or add a new module or focused
 case to `SEMANTIC_TESTS` in `scripts/run_pr_feedback.py`. The fast pass already
-runs every `fast` case. The semantic runner checks its remaining selection for
-required qualification families and overlaps. Repository-wide naming runs in
+runs every `fast` case. PR Feedback runs ACC 1.5 publication as one module
+alongside the remaining semantic tests. The local runner defaults to both.
+Add `--selection acc` or `--selection remaining` to run or collect either job's
+selection. Each selection checks for its required qualification families.
+Repository-wide naming runs in
 PR governance and in the integration governance collection.
 
 Native Rust owns semantic implementation behavior. The Python and Node

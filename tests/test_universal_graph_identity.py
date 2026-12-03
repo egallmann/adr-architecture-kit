@@ -12,6 +12,21 @@ import yaml
 UUIDV7_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
 FIXTURE_PATH = Path(__file__).parent / "fixtures" / "universal-graph-identity-baseline.json"
 ADR_L0042_PATH = "adrs/logical/ADR-L-0042-release-version-and-semantic-capability-milestones.yaml"
+ADR_L0044_PATH = "adrs/logical/ADR-L-0044-curated-architectural-intent.yaml"
+AMENDED_DECISIONS = {
+    "DEC-0073": (
+        "ADR-L-0016-deterministic-corpus-query-and-authoring-orientation.yaml",
+        "Make forward-authoring type-prefixed ADR alias_id allocation monotonic and non-reusable",
+    ),
+    "DEC-0075": (
+        "ADR-L-0016-deterministic-corpus-query-and-authoring-orientation.yaml",
+        "Exclude reserved ADR alias IDs 9000-9999 from standard forward alias allocation",
+    ),
+    "DEC-0074": (
+        "ADR-L-0017-forward-authoring-ergonomics-for-split-physical-adr-types.yaml",
+        "Reserve ADR IDs 9000-9999 for exceptional allocation and exclude that range from normal forward allocation",
+    ),
+}
 
 
 def _repo_root() -> Path:
@@ -49,6 +64,16 @@ def _uuid_errors(record: dict[str, Any], location: str) -> list[str]:
     return errors
 
 
+def _expected_adr_nodes(adr: dict[str, Any]) -> dict[str, tuple[str, str]]:
+    return {
+        adr["id"]: ("adr", adr["title"]),
+        **{decision["id"]: ("decision", decision["summary"]) for decision in adr["decisions"]},
+        **{
+            invariant["id"]: ("invariant", invariant["alias_id"]) for invariant in adr["invariants"]
+        },
+    }
+
+
 def test_identity_inventory_is_explicitly_non_authoritative_and_unique() -> None:
     fixture = _fixture()
 
@@ -76,24 +101,14 @@ def test_architecture_graph_preserves_baseline_semantics_and_uses_entity_identit
     edges = graph["edges"]
 
     adr_l0042 = yaml.safe_load((_repo_root() / ADR_L0042_PATH).read_text(encoding="utf-8"))
-    expected_additions = {
-        adr_l0042["id"]: ("adr", adr_l0042["title"]),
-        **{
-            decision["id"]: ("decision", decision["summary"]) for decision in adr_l0042["decisions"]
-        },
-        **{
-            invariant["id"]: ("invariant", invariant["alias_id"])
-            for invariant in adr_l0042["invariants"]
-        },
-    }
-    added_nodes = [
-        node
-        for node in nodes
-        if (node.get("canonical_source") or {}).get("artifact_path") == ADR_L0042_PATH
-    ]
-    assert {
-        node["id"]: (node["entity_type"], node["name"]) for node in added_nodes
-    } == expected_additions
+    curated_adr = yaml.safe_load((_repo_root() / ADR_L0044_PATH).read_text(encoding="utf-8"))
+    expected_additions = _expected_adr_nodes(adr_l0042) | _expected_adr_nodes(curated_adr)
+    for path, adr in ((ADR_L0042_PATH, adr_l0042), (ADR_L0044_PATH, curated_adr)):
+        assert {
+            node["id"]: (node["entity_type"], node["name"])
+            for node in nodes
+            if (node.get("canonical_source") or {}).get("artifact_path") == path
+        } == _expected_adr_nodes(adr)
 
     added_ids = set(expected_additions)
     baseline_nodes = [node for node in nodes if node["id"] not in added_ids]
@@ -113,6 +128,14 @@ def test_architecture_graph_preserves_baseline_semantics_and_uses_entity_identit
         {key: node.get(key) for key in ("id", "entity_type", "name", "canonical_source")}
         for node in baseline_nodes
     ]
+    by_id = {node["id"]: node for node in node_semantics}
+    for alias, (filename, historical_name) in AMENDED_DECISIONS.items():
+        path = _repo_root() / "adrs" / "logical" / filename
+        adr = yaml.safe_load(path.read_text(encoding="utf-8"))
+        (decision,) = (item for item in adr["decisions"] if item["alias_id"] == alias)
+        node = by_id[decision["id"]]
+        assert node["name"] == decision["summary"]
+        node["name"] = historical_name
     edge_semantics = [
         {
             key: edge.get(key)
@@ -132,7 +155,7 @@ def test_architecture_graph_preserves_baseline_semantics_and_uses_entity_identit
     ]
 
     # The identity snapshot remains sealed to ADR-L-0022's historical checkpoint.
-    # Verify that checkpoint as a subset, then admit only this ADR's exact additive graph.
+    # Verify the sealed checkpoint after accounting for the three reviewed name changes.
     assert len(baseline_nodes) == fixture["node_count"]
     assert len(baseline_edges) == fixture["edge_count"]
     assert Counter(node["entity_type"] for node in baseline_nodes) == fixture["node_types"]
@@ -141,15 +164,28 @@ def test_architecture_graph_preserves_baseline_semantics_and_uses_entity_identit
     assert _semantic_sha256(edge_semantics) == fixture["edge_semantic_sha256"]
 
     assert len(nodes) == fixture["node_count"] + len(expected_additions)
-    assert len(edges) == fixture["edge_count"] + 24
-    assert Counter(edge["relationship_type"] for edge in added_edges) == {
+    milestone_edges = [
+        edge for edge in added_edges if edge["canonical_source_ref"].startswith(adr_l0042["id"])
+    ]
+    curated_edges = [
+        edge for edge in added_edges if edge["canonical_source_ref"].startswith(curated_adr["id"])
+    ]
+    assert len(added_edges) == len(milestone_edges) + len(curated_edges)
+    assert Counter(edge["relationship_type"] for edge in milestone_edges) == {
         "declared_in": 8,
         "references": 4,
         "refines": 12,
     }
-    assert all(
-        edge.get("canonical_source_ref", "").startswith(adr_l0042["id"]) for edge in added_edges
-    )
+    root_id = curated_adr["id"]
+    expected_curated_edges = {
+        ("declared_in", item["id"], root_id)
+        for item in curated_adr["decisions"] + curated_adr["invariants"]
+    } | {("references", root_id, target) for target in curated_adr["related_adrs"]}
+    assert len(curated_edges) == len(expected_curated_edges)
+    assert {
+        (edge["relationship_type"], edge["source_entity_id"], edge["target_entity_id"])
+        for edge in curated_edges
+    } == expected_curated_edges
 
     errors: list[str] = []
     for index, node in enumerate(nodes):

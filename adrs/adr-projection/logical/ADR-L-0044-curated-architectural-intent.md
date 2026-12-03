@@ -5,8 +5,8 @@ artifact_kind: rendered_adr_markdown
 generator_id: adr-projection-markdown
 generator_version: 3
 hash_algorithm: sha256
-source_hash: 42ccbc9ce70105bd07753aed5048f6461ab1efd4f8b2cb6c2f43b08836026abe
-rendered_hash: 763ff6256abb9304c973104d9509ad8331b65a422e5e09c215355a04ed756a0e
+source_hash: 3342e3d35955a34df5b18d5a3b01c7cf0111f3fe28dec9d3e049712aee26f4ff
+rendered_hash: aa48806cb2973a278f1cdbaf3a145c525d61f813d950937aeba3d78d04c96d2a
 -->
 
 # ADR-L-0044: Curated Architectural Intent
@@ -14,7 +14,7 @@ rendered_hash: 763ff6256abb9304c973104d9509ad8331b65a422e5e09c215355a04ed756a0e
 ## Identity / Status
 
 **Type:** logical<br>
-**Status:** proposed<br>
+**Status:** accepted<br>
 **Alias:** ADR-L-0044<br>
 **Authoring contract:** authoring v1.5<br>
 **Created:** 2026-12-02<br>
@@ -25,7 +25,7 @@ rendered_hash: 763ff6256abb9304c973104d9509ad8331b65a422e5e09c215355a04ed756a0e
 | | |
 | --- | --- |
 | Logical authority | ADR-L-0044 |
-| Status | proposed |
+| Status | accepted |
 | Decisions | 4 |
 | Invariants | 2 |
 
@@ -119,6 +119,13 @@ Candidate persistence must preserve authority, unrelated intent, and reference i
 
 
 
+## Governance / Bindings / Evidence
+
+### Governance
+
+**Approved by:** egallmann
+**Approved date:** 2026-12-03 17:13:32+00:00
+
 
 ## Lifecycle / Related Architecture
 
@@ -135,6 +142,17 @@ Candidate persistence must preserve authority, unrelated intent, and reference i
 
 
 
+
+## Notes
+
+The owner approved the architectural revisions in PR #217 at exact reviewed
+head 18ea872363a4408b89ca6f897f3be2937147938b. That approval covers this ADR
+and the amendments to ADR-L-0016, ADR-L-0017, ADR-L-0019, ADR-L-0027 and
+ADR-L-0037 at that revision. Source: authenticated Codex conversation
+codex://threads/01a2378d-5d44-74e2-b50a-e7e129134807, owner message
+01a23ce5-a65f-7401-b67f-4091d0542bea. The repository's required approver is
+egallmann. This records architectural admission. Executable authority
+promotion and release qualification require their own evidence.
 
 
 ---

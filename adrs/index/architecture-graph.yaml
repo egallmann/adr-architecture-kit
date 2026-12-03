@@ -4,7 +4,7 @@
 # generator_id: adr-architecture-graph
 # generator_version: 1
 # hash_algorithm: sha256
-# source_hash: 7aa19ec4a34a748d7d64305e26f4c51325dad4bb84b55852f3b0fdb8ef9694aa
+# source_hash: eb2498a728834336d1c34dc5fe0a0fc6af699118dfa11da0a590598e044d53f4
 # rendered_hash: b4da1026a171ca6345ab4014367717629b9e00748a61f4bc3b10a29f7b431f42
 
 schema_version: '1.0'

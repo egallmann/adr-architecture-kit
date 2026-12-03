@@ -4,7 +4,7 @@ id: 01a237fd-7d4d-77a7-842c-96810e560311
 alias_id: ADR-L-0044
 alias_name: curated-architectural-intent
 title: Curated Architectural Intent
-status: proposed
+status: accepted
 created_date: '2026-12-02'
 authors: [ADR-Kit design draft]
 related_adrs:
@@ -83,3 +83,15 @@ invariants:
     verification_method: automated
     rationale: Candidate persistence must preserve authority, unrelated intent, and reference integrity during failures and retries.
     upheld_by_decisions: [01a237fd-7d4d-77a7-842c-968371003658, 01a237fd-7d4d-77a7-842c-96845876d11d]
+notes: |-
+  The owner approved the architectural revisions in PR #217 at exact reviewed
+  head 18ea872363a4408b89ca6f897f3be2937147938b. That approval covers this ADR
+  and the amendments to ADR-L-0016, ADR-L-0017, ADR-L-0019, ADR-L-0027 and
+  ADR-L-0037 at that revision. Source: authenticated Codex conversation
+  codex://threads/01a2378d-5d44-74e2-b50a-e7e129134807, owner message
+  01a23ce5-a65f-7401-b67f-4091d0542bea. The repository's required approver is
+  egallmann. This records architectural admission. Executable authority
+  promotion and release qualification require their own evidence.
+governance:
+  approved_by: egallmann
+  approved_date: '2026-12-03T17:13:32Z'

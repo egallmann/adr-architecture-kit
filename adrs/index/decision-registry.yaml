@@ -20526,7 +20526,7 @@ entities:
   uri: adr://adr-architecture-kit/entities/01a237fd-7d4d-77a7-842c-9682a338d987
   created_at: '2026-12-02T18:21:29.293Z'
   entity_fingerprint: sha256:340ff8a78485fe7e3fcf7f189fb01c5f40dc0d8b100abf9cad6ccc5507d8c5cf
-  lifecycle_stage: proposed
+  lifecycle_stage: active
   canonical_source:
     source_type: logical_adr
     source_ref: 01a237fd-7d4d-77a7-842c-96810e560311#01a237fd-7d4d-77a7-842c-9682a338d987
@@ -20591,7 +20591,7 @@ entities:
   uri: adr://adr-architecture-kit/entities/01a237fd-7d4d-77a7-842c-968371003658
   created_at: '2026-12-02T18:21:29.293Z'
   entity_fingerprint: sha256:9402da05526063a03ab7a443bc9a19a0ac15ed43734fce5262fdddc88a620bf7
-  lifecycle_stage: proposed
+  lifecycle_stage: active
   canonical_source:
     source_type: logical_adr
     source_ref: 01a237fd-7d4d-77a7-842c-96810e560311#01a237fd-7d4d-77a7-842c-968371003658
@@ -20656,7 +20656,7 @@ entities:
   uri: adr://adr-architecture-kit/entities/01a237fd-7d4d-77a7-842c-96845876d11d
   created_at: '2026-12-02T18:21:29.293Z'
   entity_fingerprint: sha256:7491337b3e67b71bfb1cbc8fa56b7ce03451d83678723d5024e1e28e978cfd88
-  lifecycle_stage: proposed
+  lifecycle_stage: active
   canonical_source:
     source_type: logical_adr
     source_ref: 01a237fd-7d4d-77a7-842c-96810e560311#01a237fd-7d4d-77a7-842c-96845876d11d
@@ -20721,7 +20721,7 @@ entities:
   uri: adr://adr-architecture-kit/entities/01a237fd-7d4d-77a7-842c-96856bb12acd
   created_at: '2026-12-02T18:21:29.293Z'
   entity_fingerprint: sha256:e19bd30d93b8003fa82540bd7c526e821847e7933de69c331df1558be69ab870
-  lifecycle_stage: proposed
+  lifecycle_stage: active
   canonical_source:
     source_type: logical_adr
     source_ref: 01a237fd-7d4d-77a7-842c-96810e560311#01a237fd-7d4d-77a7-842c-96856bb12acd

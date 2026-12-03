@@ -20202,7 +20202,7 @@ entities:
   uri: adr://adr-architecture-kit/entities/01a237fd-7d4d-77a7-842c-9686ed8afd3a
   created_at: '2026-12-02T18:21:29.293Z'
   entity_fingerprint: sha256:c1fe6ddf2e150ff0ad4d628789bee35ae688ae0ac22ade72a1f856b8d05e5bc7
-  lifecycle_stage: proposed
+  lifecycle_stage: active
   canonical_source:
     source_type: logical_adr
     source_ref: 01a237fd-7d4d-77a7-842c-96810e560311#01a237fd-7d4d-77a7-842c-9686ed8afd3a
@@ -20269,7 +20269,7 @@ entities:
   uri: adr://adr-architecture-kit/entities/01a237fd-7d4d-77a7-842c-9687ad2ee330
   created_at: '2026-12-02T18:21:29.293Z'
   entity_fingerprint: sha256:681ec9fd09b79cc71b1f8dc8a9ea0e673e36675404c0364fada8820a0b8630f6
-  lifecycle_stage: proposed
+  lifecycle_stage: active
   canonical_source:
     source_type: logical_adr
     source_ref: 01a237fd-7d4d-77a7-842c-96810e560311#01a237fd-7d4d-77a7-842c-9687ad2ee330

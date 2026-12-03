@@ -257,7 +257,7 @@ struct SchemaCatalog {
     resources: BTreeMap<&'static str, OrderedValue>,
 }
 
-const AUTHORING_SCHEMA_ASSETS: [(&str, &str); 12] = [
+const AUTHORING_SCHEMA_ASSETS: &[(&str, &str)] = &[
     (
         "authoring/1.7/schema/adr-common.schema",
         authoring_construction::AUTHORING_COMMON_SCHEMA,
@@ -282,26 +282,34 @@ const AUTHORING_SCHEMA_ASSETS: [(&str, &str); 12] = [
         "authoring/1.7/schema/types.schema",
         authoring_construction::AUTHORING_TYPES_SCHEMA,
     ),
+    // Expanded Authoring is a native development candidate. Packaged WASM
+    // continues to carry only supported authoring resources.
+    #[cfg(not(target_arch = "wasm32"))]
     (
         "authoring/1.8/schema/adr-common.schema",
         include_str!("../../schema/authoring/v1.8/adr-common.schema.json"),
     ),
+    #[cfg(not(target_arch = "wasm32"))]
     (
         "authoring/1.8/schema/adr-logical.schema",
         include_str!("../../schema/authoring/v1.8/adr-logical.schema.json"),
     ),
+    #[cfg(not(target_arch = "wasm32"))]
     (
         "authoring/1.8/schema/adr-physical-base.schema",
         include_str!("../../schema/authoring/v1.8/adr-physical-base.schema.json"),
     ),
+    #[cfg(not(target_arch = "wasm32"))]
     (
         "authoring/1.8/schema/adr-physical-component.schema",
         include_str!("../../schema/authoring/v1.8/adr-physical-component.schema.json"),
     ),
+    #[cfg(not(target_arch = "wasm32"))]
     (
         "authoring/1.8/schema/adr-physical-system.schema",
         include_str!("../../schema/authoring/v1.8/adr-physical-system.schema.json"),
     ),
+    #[cfg(not(target_arch = "wasm32"))]
     (
         "authoring/1.8/schema/types.schema",
         include_str!("../../schema/authoring/v1.8/types.schema.json"),
@@ -311,7 +319,8 @@ const AUTHORING_SCHEMA_ASSETS: [(&str, &str); 12] = [
 impl SchemaCatalog {
     fn load() -> Result<Self, String> {
         let resources = AUTHORING_SCHEMA_ASSETS
-            .into_iter()
+            .iter()
+            .copied()
             .map(|(key, source)| OrderedJsonParser::parse(source).map(|value| (key, value)))
             .collect::<Result<BTreeMap<_, _>, _>>()?;
         Ok(Self { resources })
@@ -966,7 +975,8 @@ pub(crate) fn authoring_schema_resources_for(
 ) -> Result<BTreeMap<String, Json>, String> {
     let prefix = format!("authoring/{version}/schema/");
     AUTHORING_SCHEMA_ASSETS
-        .into_iter()
+        .iter()
+        .copied()
         .filter(|(key, _)| key.starts_with(&prefix))
         .map(|(key, source)| {
             serde_json::from_str::<Json>(source)

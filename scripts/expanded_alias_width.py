@@ -1,6 +1,7 @@
 """Exact schema deltas for the v0.14 expanded-alias candidate."""
 
 from copy import deepcopy
+from typing import Any
 
 MAXIMUM = "9007199254740991"
 PATHS = {
@@ -42,7 +43,7 @@ AUTHORING_ALIASES = {
 }
 
 
-def decimal_pattern():
+def decimal_pattern() -> str:
     alternatives = [r"000[1-9]", r"00[1-9][0-9]", r"0[1-9][0-9]{2}", r"[1-9][0-9]{3,14}"]
     for index, char in enumerate(MAXIMUM):
         upper = int(char) - 1
@@ -56,29 +57,29 @@ def decimal_pattern():
     return "(?:" + "|".join([*alternatives, MAXIMUM]) + ")"
 
 
-def widen_alias_pattern(value):
+def widen_alias_pattern(value: str) -> str:
     if not value.endswith("[0-9]{4}$"):
         raise ValueError("The historical alias constraint differs from the qualified width delta")
     return value[:-9] + decimal_pattern() + "$"
 
 
-def normalized_width_candidate(key, historical):
+def normalized_width_candidate(key: str, historical: dict[str, Any]) -> dict[str, Any]:
     data = deepcopy(historical)
     for selector in PATHS.get(key.rsplit("/", 1)[-1], ()):
-        node = data
+        node: Any = data
         for step in selector[:-1]:
             node = node[step]
         node["pattern"] = widen_alias_pattern(node["pattern"])
     return data
 
 
-def authoring_width_candidate(name, historical):
+def authoring_width_candidate(name: str, historical: dict[str, Any]) -> dict[str, Any]:
     data = deepcopy(historical)
     data["$id"] = data["$id"].replace("/authoring/v1.7/", "/authoring/v1.8/")
     if "schema_version" in data.get("properties", {}):
         data["properties"]["schema_version"]["const"] = "1.8"
     for selector in AUTHORING_ALIASES[name]:
-        node = data
+        node: Any = data
         for step in selector[:-1]:
             node = node[step]
         node["pattern"] = widen_alias_pattern(node["pattern"])

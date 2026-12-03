@@ -113,9 +113,9 @@ def test_predecessor_or_unselected_schema_cannot_supply_the_local_fragment(versi
 def test_rehashed_weakened_local_schema_does_not_qualify(monkeypatch: pytest.MonkeyPatch) -> None:
     values = {ai.PREFIX + n: v for n, v in raw_schemas().items()}
     key = ai.PREFIX + ai.CATALOG + ".schema"
-    values[key]["$defs"]["qualified_resource"]["properties"]["content_digest"]["pattern"] = (
-        "^sha256:.+$"
-    )
+    values[key]["$defs"]["qualified_resource"]["properties"]["content_digest"][
+        "pattern"
+    ] = "^sha256:.+$"
     original_read = ai.read
     monkeypatch.setattr(
         ai, "read", lambda root, k: values[k] if k in values else original_read(root, k)
@@ -169,9 +169,9 @@ def nm_candidate(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path,
         for m in original["resourceManifest"]
     }
     # Test-only annotation; no maintained NM source or schema meaning changes.
-    contents["normalized-model/2.5/schema/normalized-entity.schema"]["description"] = (
-        "Same-version qualified candidate revision."
-    )
+    contents["normalized-model/2.5/schema/normalized-entity.schema"][
+        "description"
+    ] = "Same-version qualified candidate revision."
     for key, value in contents.items():
         name = key.removeprefix("normalized-model/2.5/")
         path = tmp_path / (

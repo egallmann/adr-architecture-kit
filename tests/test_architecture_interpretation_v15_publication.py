@@ -101,6 +101,8 @@ TYPES = [t["semantic_type"] for t in resource(publication.CATALOG)["types"]]
 def test_every_inherited_declaration_and_type_is_preserved(semantic_type: str) -> None:
     previous = load_semantic_resource(B + publication.CATALOG)
     old = next(t for t in previous["types"] if t["semantic_type"] == semantic_type)
+    # The qualified same-version NM revision refreshes exact selector digests.
+    old = publication.current_nm_qualifications(ROOT, old)
     current = next(
         t for t in resource(publication.CATALOG)["types"] if t["semantic_type"] == semantic_type
     )

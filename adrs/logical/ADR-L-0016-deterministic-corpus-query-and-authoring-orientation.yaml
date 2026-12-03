@@ -71,33 +71,30 @@ decisions:
   alias_id: DEC-0070
   alias_name: expose-corpus-summary-and-relationships-through-supported-cli-commands
 - id: 019fee89-e617-797f-9e3e-50212acb0456
-  summary: Make forward-authoring type-prefixed ADR alias_id allocation monotonic
-    and non-reusable
-  rationale: 'Forward type-prefixed ADR IDs are governed alias_id allocation handles
-    for human recognition, not canonical machine identity. UUID remains canonical
-    entity identity. Alias allocation stays monotonic and non-reusable and must never
-    replace UUIDs or rewrite UUID references.
-
-    '
-  consequences:
-    positive:
-    - Historical traceability is preserved
-    - Allocation remains deterministic without gap filling
-    - Deleted artifacts cannot silently reactivate old identities
+  summary: >-
+    Reconcile forward numeric aliases per consumer-qualified family
+  rationale: >-
+    Under the qualified successor, inventory is the default. Set the watermark to
+    the greater of the valid retained watermark and highest valid observed alias.
+    Honor deliberately advanced retained watermarks. An expressly selected observed
+    policy uses the highest valid observed alias alone. Reconstruct an absent register
+    from valid observed occupancy under either policy, using zero for an empty family.
+    Issue the next positive value above the watermark. Report the selected policy and
+    whether recovery relied on observed state alone. The register retains allocation
+    watermarks. Recovery needs no historical traversal solely to restore missing state.
   alias_id: DEC-0073
   alias_name: make-forward-authoring-type-prefixed-adr-alias-id-allocation-monotonic-and-non-reusable
 - id: 019fee89-e617-7686-bc3f-536f1b00edfa
-  summary: Exclude reserved ADR alias IDs 9000-9999 from standard forward alias allocation
-  rationale: 'The reserved 9000-9999 range preserves governed alias allocation history
-    for exceptional records. It is not a UUID identity range and must not be treated
-    as canonical machine-identity allocation.
-
-    '
-  consequences:
-    positive:
-    - Standard allocation remains predictable below 9000
-    - Brownfield or imported records have a governed preserved-identity range
-    - Reserved-range artifacts do not pollute the normal forward sequence
+  summary: >-
+    Use one expandable numeric sequence per supported alias family
+  rationale: >-
+    Under the qualified successor, order numerically and render each positive
+    value as ASCII decimal with minimum width four and only the leading zeros needed
+    to reach that width. Reject new allocation above 9,007,199,254,740,991, the common
+    exact integer bound for the peer hosts. Former exceptional bands have no special
+    allocation treatment. Keep valid existing aliases, including former band values.
+    Symbolic identifiers and canonical type and UUID rules remain independently governed.
+    Released allocation and pinned historical schema and migration behavior remain fixed.
   alias_id: DEC-0075
   alias_name: exclude-reserved-adr-alias-ids-9000-9999-from-standard-forward-alias-allocation
 capabilities:
@@ -111,42 +108,37 @@ capabilities:
   acceptance_criteria:
   - Entity-reference lookup returns UUID as the canonical result
   - Explicit UUID, alias_id, alias_ref, and URI resolve paths are available
-  - Normal-band alias_id values allocate monotonically and are never reused
+  - Numeric aliases advance according to the selected qualified allocation policy
   - Alias allocation never replaces UUIDs or rewrites UUID references
   alias_id: CAP-0045
   alias_name: deterministic-corpus-orientation-surface
 invariants:
 - id: 019fee89-e617-77bc-8d3f-07c5c91bb5bb
-  statement: 'Forward-authoring governed alias_id allocation MUST be monotonic and
-    non-reusable. Previously allocated aliases and historical gaps remain consumed
-    history and MUST NOT be reissued or used to replace UUID identity.
-
-    '
+  statement: >-
+    Successor allocation MUST advance above the selected reconciled watermark and
+    MUST NOT issue an alias already occupied in the qualified local scope. Inventory's
+    historical non-reuse guarantee is bounded by valid retained information and observed
+    ownership. Observed policy and recovery without a register do not guarantee non-reuse
+    of deleted, unobservable aliases. Reconciliation MUST preserve UUIDs and UUID endpoints.
   scope: global
   enforcement_level: must
   enforcement_mechanism: design
   verification_method: automated
-  rationale: 'Reusing ADR identities corrupts provenance, historical references, and
-
-    deterministic traceability.
-
-    '
+  rationale: >-
+    The reachable evidence sets the strength of the historical guarantee.
   alias_id: INV-0069
   alias_name: inv-0069
 - id: 019fee89-e617-79c9-ad2a-7a26923d678d
-  statement: 'Reserved ADR alias IDs `9000-9999` MUST NOT participate in standard
-    forward alias allocation and MUST NOT be treated as UUID machine-identity allocation.
-
-    '
+  statement: >-
+    Successor allocation MUST progress across former numeric band boundaries without
+    gap filling, compacting, or cosmetically renumbering valid aliases. It MUST preserve
+    pinned historical allocation, schema and migration behavior.
   scope: global
   enforcement_level: must
   enforcement_mechanism: design
   verification_method: automated
-  rationale: 'Exceptional identities need a governed range that does not distort the
-
-    normal forward allocation sequence.
-
-    '
+  rationale: >-
+    One sequence preserves stable identifiers while allowing growth past the former bands.
   alias_id: INV-0071
   alias_name: inv-0071
 related_adrs:

@@ -9342,6 +9342,84 @@ relationships:
   confidence: 1.0
   metadata: {}
 - record_kind: compatibility
+  relationship_id: declared_in:01a237fd-7d4d-77a7-842c-9682a338d987:01a237fd-7d4d-77a7-842c-96810e560311
+  assertion_id: asrt-b44a0802ab7320d43e34087545fa23b8d559b52b70a91a3663a5c58f15f73d8a
+  relationship_type: declared_in
+  from_entity_id: 01a237fd-7d4d-77a7-842c-9682a338d987
+  to_entity_id: 01a237fd-7d4d-77a7-842c-96810e560311
+  source_owner_id: 01a237fd-7d4d-77a7-842c-96810e560311
+  provenance_classification: explicit
+  evidence:
+  - 01a237fd-7d4d-77a7-842c-96810e560311#01a237fd-7d4d-77a7-842c-9682a338d987
+  canonical_source_ref: 01a237fd-7d4d-77a7-842c-96810e560311#01a237fd-7d4d-77a7-842c-9682a338d987
+  confidence: 1.0
+  metadata: {}
+- record_kind: compatibility
+  relationship_id: declared_in:01a237fd-7d4d-77a7-842c-968371003658:01a237fd-7d4d-77a7-842c-96810e560311
+  assertion_id: asrt-54b2e018eb8728c19c08b4e4cea62622bb86b84fb6f65b824b76deaba8eb9337
+  relationship_type: declared_in
+  from_entity_id: 01a237fd-7d4d-77a7-842c-968371003658
+  to_entity_id: 01a237fd-7d4d-77a7-842c-96810e560311
+  source_owner_id: 01a237fd-7d4d-77a7-842c-96810e560311
+  provenance_classification: explicit
+  evidence:
+  - 01a237fd-7d4d-77a7-842c-96810e560311#01a237fd-7d4d-77a7-842c-968371003658
+  canonical_source_ref: 01a237fd-7d4d-77a7-842c-96810e560311#01a237fd-7d4d-77a7-842c-968371003658
+  confidence: 1.0
+  metadata: {}
+- record_kind: compatibility
+  relationship_id: declared_in:01a237fd-7d4d-77a7-842c-96845876d11d:01a237fd-7d4d-77a7-842c-96810e560311
+  assertion_id: asrt-5c6463b731e10de9460661018fd32214aad3667562089b14a341c2bebaaa24b4
+  relationship_type: declared_in
+  from_entity_id: 01a237fd-7d4d-77a7-842c-96845876d11d
+  to_entity_id: 01a237fd-7d4d-77a7-842c-96810e560311
+  source_owner_id: 01a237fd-7d4d-77a7-842c-96810e560311
+  provenance_classification: explicit
+  evidence:
+  - 01a237fd-7d4d-77a7-842c-96810e560311#01a237fd-7d4d-77a7-842c-96845876d11d
+  canonical_source_ref: 01a237fd-7d4d-77a7-842c-96810e560311#01a237fd-7d4d-77a7-842c-96845876d11d
+  confidence: 1.0
+  metadata: {}
+- record_kind: compatibility
+  relationship_id: declared_in:01a237fd-7d4d-77a7-842c-96856bb12acd:01a237fd-7d4d-77a7-842c-96810e560311
+  assertion_id: asrt-fe9707d4405fd0bdb58f94697ad47b42cf027220cdfa083d0ef46caa44b8de23
+  relationship_type: declared_in
+  from_entity_id: 01a237fd-7d4d-77a7-842c-96856bb12acd
+  to_entity_id: 01a237fd-7d4d-77a7-842c-96810e560311
+  source_owner_id: 01a237fd-7d4d-77a7-842c-96810e560311
+  provenance_classification: explicit
+  evidence:
+  - 01a237fd-7d4d-77a7-842c-96810e560311#01a237fd-7d4d-77a7-842c-96856bb12acd
+  canonical_source_ref: 01a237fd-7d4d-77a7-842c-96810e560311#01a237fd-7d4d-77a7-842c-96856bb12acd
+  confidence: 1.0
+  metadata: {}
+- record_kind: compatibility
+  relationship_id: declared_in:01a237fd-7d4d-77a7-842c-9686ed8afd3a:01a237fd-7d4d-77a7-842c-96810e560311
+  assertion_id: asrt-5c5e6d973fef7b8b3ae9c56ca7eec2c008f67fd674613d2643fbeb4a755b1853
+  relationship_type: declared_in
+  from_entity_id: 01a237fd-7d4d-77a7-842c-9686ed8afd3a
+  to_entity_id: 01a237fd-7d4d-77a7-842c-96810e560311
+  source_owner_id: 01a237fd-7d4d-77a7-842c-96810e560311
+  provenance_classification: explicit
+  evidence:
+  - 01a237fd-7d4d-77a7-842c-96810e560311#01a237fd-7d4d-77a7-842c-9686ed8afd3a
+  canonical_source_ref: 01a237fd-7d4d-77a7-842c-96810e560311#01a237fd-7d4d-77a7-842c-9686ed8afd3a
+  confidence: 1.0
+  metadata: {}
+- record_kind: compatibility
+  relationship_id: declared_in:01a237fd-7d4d-77a7-842c-9687ad2ee330:01a237fd-7d4d-77a7-842c-96810e560311
+  assertion_id: asrt-f6a27920c50d100cbe89a702830e3a944fd482f1c20daa269170c47368f4b338
+  relationship_type: declared_in
+  from_entity_id: 01a237fd-7d4d-77a7-842c-9687ad2ee330
+  to_entity_id: 01a237fd-7d4d-77a7-842c-96810e560311
+  source_owner_id: 01a237fd-7d4d-77a7-842c-96810e560311
+  provenance_classification: explicit
+  evidence:
+  - 01a237fd-7d4d-77a7-842c-96810e560311#01a237fd-7d4d-77a7-842c-9687ad2ee330
+  canonical_source_ref: 01a237fd-7d4d-77a7-842c-96810e560311#01a237fd-7d4d-77a7-842c-9687ad2ee330
+  confidence: 1.0
+  metadata: {}
+- record_kind: compatibility
   relationship_id: depends_on:019fee89-e617-7060-8f3f-4ecd46a719da:01a10e4c-9ea8-76a2-93f7-8fbfd4c11741
   assertion_id: asrt-081c53293c2421242e2cb6404598edcfbbe4c53c33c6381fbec7c6f9ab2eaf11
   relationship_type: depends_on
@@ -13963,6 +14041,45 @@ relationships:
   evidence:
   - 01a1e61a-6a95-773d-a36e-019e51b9a8e1
   canonical_source_ref: 01a1e61a-6a95-773d-a36e-019e51b9a8e1
+  confidence: 1.0
+  metadata: {}
+- record_kind: compatibility
+  relationship_id: references:01a237fd-7d4d-77a7-842c-96810e560311:019fee89-e615-7b9c-8e3f-32ceeda01491
+  assertion_id: asrt-95b5ce626fe95e09f5a308bd0194019268ab73f8bb2e7359925d2a650fbded3f
+  relationship_type: references
+  from_entity_id: 01a237fd-7d4d-77a7-842c-96810e560311
+  to_entity_id: 019fee89-e615-7b9c-8e3f-32ceeda01491
+  source_owner_id: 01a237fd-7d4d-77a7-842c-96810e560311
+  provenance_classification: explicit
+  evidence:
+  - 01a237fd-7d4d-77a7-842c-96810e560311
+  canonical_source_ref: 01a237fd-7d4d-77a7-842c-96810e560311
+  confidence: 1.0
+  metadata: {}
+- record_kind: compatibility
+  relationship_id: references:01a237fd-7d4d-77a7-842c-96810e560311:019fee89-e617-78d9-ba3b-b7e3e6db1b12
+  assertion_id: asrt-c0f614fbfcec172c796c82a850b2893d7c041dbf46ee1fbd19fc298322fc5e6f
+  relationship_type: references
+  from_entity_id: 01a237fd-7d4d-77a7-842c-96810e560311
+  to_entity_id: 019fee89-e617-78d9-ba3b-b7e3e6db1b12
+  source_owner_id: 01a237fd-7d4d-77a7-842c-96810e560311
+  provenance_classification: explicit
+  evidence:
+  - 01a237fd-7d4d-77a7-842c-96810e560311
+  canonical_source_ref: 01a237fd-7d4d-77a7-842c-96810e560311
+  confidence: 1.0
+  metadata: {}
+- record_kind: compatibility
+  relationship_id: references:01a237fd-7d4d-77a7-842c-96810e560311:01a09938-a15b-75ed-8326-212e21bd3cfe
+  assertion_id: asrt-7d186c581474d07920da91be993ce9e1a2d0e166b2f0b0e847c1a89abd4856c2
+  relationship_type: references
+  from_entity_id: 01a237fd-7d4d-77a7-842c-96810e560311
+  to_entity_id: 01a09938-a15b-75ed-8326-212e21bd3cfe
+  source_owner_id: 01a237fd-7d4d-77a7-842c-96810e560311
+  provenance_classification: explicit
+  evidence:
+  - 01a237fd-7d4d-77a7-842c-96810e560311
+  canonical_source_ref: 01a237fd-7d4d-77a7-842c-96810e560311
   confidence: 1.0
   metadata: {}
 - record_kind: compatibility

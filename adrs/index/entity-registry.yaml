@@ -14775,9 +14775,8 @@ entities:
   alias_ref: INV-0070:inv-0070
   entity_type: invariant
   name: INV-0070
-  summary: ADR IDs `9000-9999` MUST be treated as a reserved exceptional allocation
-    range for cases such as brownfield imports, retained legacy artifacts pending
-    migration, and other imported records requiring preserved identity. S
+  summary: Successor allocation for supported split ADR types MUST follow the numeric
+    progression and preservation rules of ADR-L-0016 INV-0071.
   uri: adr://adr-architecture-kit/entities/019fee89-e617-723f-aa1f-e1c5b7f3a3e5
   created_at: '2026-08-11T01:57:22.583Z'
   entity_fingerprint: sha256:b5ae08536400d95f747139edb33f005399997108c57d7f74e2a87e19b0a4e3fb
@@ -14791,15 +14790,8 @@ entities:
     adr_id: 019fee89-e617-7ff5-863b-1eef71637b0f
     adr_alias_id: ADR-L-0017
     scope: global
-    statement: 'ADR IDs `9000-9999` MUST be treated as a reserved exceptional allocation
-
-      range for cases such as brownfield imports, retained legacy artifacts
-
-      pending migration, and other imported records requiring preserved
-
-      identity. Standard forward authoring allocation MUST exclude that range.
-
-      '
+    statement: Successor allocation for supported split ADR types MUST follow the
+      numeric progression and preservation rules of ADR-L-0016 INV-0071.
     enforcement_level: must
     declaration_mode: local
     upheld_by_decisions: []
@@ -15568,9 +15560,9 @@ entities:
   alias_ref: DEC-0102:distinct-entities-claiming-one-uuid-fail-closed-as-integrity-corruption
   entity_type: decision
   name: Distinct entities claiming one UUID fail closed as integrity corruption
-  summary: Distinct entities claiming one UUID fail closed as integrity corruption;
-    distinct UUIDs contesting one local alias preserve an admitted incumbent or otherwise
-    fail pending explicit reviewed allocation, never reuse histor
+  summary: Distinct entities claiming the same canonical identity within its namespace
+    are an integrity failure. For a local alias conflict, preserve a demonstrable
+    admitted incumbent and reallocate the unadmitted claimant only whe
   uri: adr://adr-architecture-kit/entities/019fee89-e617-74e8-862b-b5a6013a306e
   created_at: '2026-08-11T01:57:22.583Z'
   entity_fingerprint: sha256:79e24d00f16533355f9a55bc1197918b31aeb6f3ff4e55667f1b006d57586eb1
@@ -15965,13 +15957,13 @@ entities:
   alias_name: exclude-reserved-adr-alias-ids-9000-9999-from-standard-forward-alias-allocation
   alias_ref: DEC-0075:exclude-reserved-adr-alias-ids-9000-9999-from-standard-forward-alias-allocation
   entity_type: decision
-  name: Exclude reserved ADR alias IDs 9000-9999 from standard forward alias allocation
-  summary: The reserved 9000-9999 range preserves governed alias allocation history
-    for exceptional records. It is not a UUID identity range and must not be treated
-    as canonical machine-identity allocation.
+  name: Use one expandable numeric sequence per supported alias family
+  summary: Under the qualified successor, order numerically and render each positive
+    value as ASCII decimal with minimum width four and only the leading zeros needed
+    to reach that width. Reject new allocation above 9,007,199,254,74
   uri: adr://adr-architecture-kit/entities/019fee89-e617-7686-bc3f-536f1b00edfa
   created_at: '2026-08-11T01:57:22.583Z'
-  entity_fingerprint: sha256:3e5ba65ac04b209326d6266210dad0c15d58b5063d2e8c2f6f6fe06622ffb07c
+  entity_fingerprint: sha256:a436d2cb50a516ee2c4479bd07f362bb99cb6e6a917512235440712d67632cf5
   lifecycle_stage: active
   canonical_source:
     source_type: logical_adr
@@ -16848,9 +16840,9 @@ entities:
   alias_ref: INV-0069:inv-0069
   entity_type: invariant
   name: INV-0069
-  summary: Forward-authoring governed alias_id allocation MUST be monotonic and non-reusable.
-    Previously allocated aliases and historical gaps remain consumed history and MUST
-    NOT be reissued or used to replace UUID identity.
+  summary: Successor allocation MUST advance above the selected reconciled watermark
+    and MUST NOT issue an alias already occupied in the qualified local scope. Inventory's
+    historical non-reuse guarantee is bounded by valid retained
   uri: adr://adr-architecture-kit/entities/019fee89-e617-77bc-8d3f-07c5c91bb5bb
   created_at: '2026-08-11T01:57:22.583Z'
   entity_fingerprint: sha256:b378455bf1e8260e2b07aeeab552ffd09ea6a6a6f9adf775cc7eb2122c1a83e7
@@ -16864,11 +16856,12 @@ entities:
     adr_id: 019fee89-e617-7fe1-8d2c-cc2745c31674
     adr_alias_id: ADR-L-0016
     scope: global
-    statement: 'Forward-authoring governed alias_id allocation MUST be monotonic and
-      non-reusable. Previously allocated aliases and historical gaps remain consumed
-      history and MUST NOT be reissued or used to replace UUID identity.
-
-      '
+    statement: Successor allocation MUST advance above the selected reconciled watermark
+      and MUST NOT issue an alias already occupied in the qualified local scope. Inventory's
+      historical non-reuse guarantee is bounded by valid retained information and
+      observed ownership. Observed policy and recovery without a register do not guarantee
+      non-reuse of deleted, unobservable aliases. Reconciliation MUST preserve UUIDs
+      and UUID endpoints.
     enforcement_level: must
     declaration_mode: local
     upheld_by_decisions: []
@@ -17305,14 +17298,13 @@ entities:
   alias_name: make-forward-authoring-type-prefixed-adr-alias-id-allocation-monotonic-and-non-reusable
   alias_ref: DEC-0073:make-forward-authoring-type-prefixed-adr-alias-id-allocation-monotonic-and-non-reusable
   entity_type: decision
-  name: Make forward-authoring type-prefixed ADR alias_id allocation monotonic and
-    non-reusable
-  summary: 'Forward type-prefixed ADR IDs are governed alias_id allocation handles
-    for human recognition, not canonical machine identity. UUID remains canonical
-    entity identity. Alias allocation stays monotonic and non-reusable and '
+  name: Reconcile forward numeric aliases per consumer-qualified family
+  summary: Under the qualified successor, inventory is the default. Set the watermark
+    to the greater of the valid retained watermark and highest valid observed alias.
+    Honor deliberately advanced retained watermarks. An expressly se
   uri: adr://adr-architecture-kit/entities/019fee89-e617-797f-9e3e-50212acb0456
   created_at: '2026-08-11T01:57:22.583Z'
-  entity_fingerprint: sha256:3c4f6dede87d38ab36bf36cd0315937b974b3ee9d5eef3974c6fe306ab6f695a
+  entity_fingerprint: sha256:26feb1aa59b85f8d791bf40411de5b11df996ac5e39645e6a8a15c5ff007ab62
   lifecycle_stage: active
   canonical_source:
     source_type: logical_adr
@@ -17439,8 +17431,9 @@ entities:
   alias_ref: INV-0071:inv-0071
   entity_type: invariant
   name: INV-0071
-  summary: Reserved ADR alias IDs `9000-9999` MUST NOT participate in standard forward
-    alias allocation and MUST NOT be treated as UUID machine-identity allocation.
+  summary: Successor allocation MUST progress across former numeric band boundaries
+    without gap filling, compacting, or cosmetically renumbering valid aliases. It
+    MUST preserve pinned historical allocation, schema and migration beh
   uri: adr://adr-architecture-kit/entities/019fee89-e617-79c9-ad2a-7a26923d678d
   created_at: '2026-08-11T01:57:22.583Z'
   entity_fingerprint: sha256:cb7e02f108f7d98daa93dced1bc3cdebf05e9064be460b8d7ea11c08360b8f51
@@ -17454,10 +17447,9 @@ entities:
     adr_id: 019fee89-e617-7fe1-8d2c-cc2745c31674
     adr_alias_id: ADR-L-0016
     scope: global
-    statement: 'Reserved ADR alias IDs `9000-9999` MUST NOT participate in standard
-      forward alias allocation and MUST NOT be treated as UUID machine-identity allocation.
-
-      '
+    statement: Successor allocation MUST progress across former numeric band boundaries
+      without gap filling, compacting, or cosmetically renumbering valid aliases.
+      It MUST preserve pinned historical allocation, schema and migration behavior.
     enforcement_level: must
     declaration_mode: local
     upheld_by_decisions: []
@@ -17570,14 +17562,13 @@ entities:
   alias_name: dec-0074-decision-migrated
   alias_ref: DEC-0074:dec-0074-decision-migrated
   entity_type: decision
-  name: Reserve ADR IDs 9000-9999 for exceptional allocation and exclude that range
-    from normal forward allocation
-  summary: The high ADR ID range is needed for exceptional cases such as brownfield
-    imports, retained legacy artifacts pending migration, and other imported records
-    whose identity must be preserved. Normal authoring allocation shou
+  name: Use the general numeric allocation sequence for split ADRs
+  summary: Apply ADR-L-0016 DEC-0075 to successor authoring for logical, physical-system
+    and physical-component ADRs. Existing exceptional-band aliases remain valid under
+    their applicable authority. Historical allocation retains it
   uri: adr://adr-architecture-kit/entities/019fee89-e617-7a09-bc37-afd7ae0f2927
   created_at: '2026-08-11T01:57:22.583Z'
-  entity_fingerprint: sha256:affe5be3d2000beb01a0815af976e6dc8d4ff05df3f4541f758edd88d42f78f9
+  entity_fingerprint: sha256:b132f1b53157d3e437fc592197832450b872a4242055e0e52775e0f301eb9d2d
   lifecycle_stage: active
   canonical_source:
     source_type: logical_adr
@@ -17638,9 +17629,9 @@ entities:
   entity_type: decision
   name: Migration preserves the existing type-prefixed identifier as repository-local
     governed `alias_id`
-  summary: Migration preserves the existing type-prefixed identifier as repository-local
-    governed `alias_id`; admitted aliases are unique, stable by default, changed only
-    by recorded review, never reused after retirement, and never
+  summary: Migration preserves existing repository-local governed aliases and its
+    pinned rules for history and reviewed remaps. Admitted aliases are unique and
+    stable by default. A change to a valid admitted alias requires recorded
   uri: adr://adr-architecture-kit/entities/019fee89-e617-7a42-973f-626f9aa8c2c4
   created_at: '2026-08-11T01:57:22.583Z'
   entity_fingerprint: sha256:9e7482b321e7aecf98d6a1697100606ba9bd673d21002790d1ddb33aa6aefdfc
@@ -46767,9 +46758,9 @@ entities:
   alias_ref: INV-0298:successor-selection-does-not-rebind-historical-authority
   entity_type: invariant
   name: INV-0298
-  summary: Successor construction MUST select exact ACC 1.3, AI 1.3 and NM 2.5 authority
-    after publication; historical authorities, SCFs, conformance and protocol 1.5
-    MUST remain immutable and MUST NOT silently select successor sem
+  summary: Successor construction MUST select exact published authority for its declared
+    capability. For expanded-alias construction, the exact qualified Authoring, AI,
+    ACC and NM selections under DEC-9006 MUST govern in place of t
   uri: adr://adr-architecture-kit/entities/01a16457-a08c-76a2-8c85-0c318059bd45
   created_at: '2026-10-22T16:00:26.764Z'
   entity_fingerprint: sha256:ffaab12a460847a92f2e7cd036ec5f3ed8b7ed5645ca01c6efeaeae6f95b5053
@@ -46783,9 +46774,13 @@ entities:
     adr_id: 01a16457-a08c-76a2-8c85-0c34a56ce5f2
     adr_alias_id: ADR-L-0037
     scope: semantic-authority
-    statement: Successor construction MUST select exact ACC 1.3, AI 1.3 and NM 2.5
-      authority after publication; historical authorities, SCFs, conformance and protocol
-      1.5 MUST remain immutable and MUST NOT silently select successor semantics.
+    statement: Successor construction MUST select exact published authority for its
+      declared capability. For expanded-alias construction, the exact qualified Authoring,
+      AI, ACC and NM selections under DEC-9006 MUST govern in place of the original
+      ACC 1.3, AI 1.3 and NM 2.5 tuple and its version-specific refinements for earlier
+      routes. Those earlier selections retain their own applicability. Historical
+      authorities, SCFs, conformance and protocol 1.5 MUST remain immutable and MUST
+      NOT silently select successor semantics.
     enforcement_level: must
     declaration_mode: local
     upheld_by_decisions:
@@ -51512,6 +51507,466 @@ entities:
   provenance:
     source_type: logical_adr
     source_ref: 01a1e61a-6a95-773d-a36e-019e51b9a8e1#01a1e61a-6a95-773d-a36e-01a6a45e4ab0
+    extraction_phase: assign_canonical_invariant
+    classification: explicit
+    generator: adr-architecture-index
+- id: 01a237fd-7d4d-77a7-842c-96810e560311
+  alias_id: ADR-L-0044
+  alias_name: curated-architectural-intent
+  alias_ref: ADR-L-0044:curated-architectural-intent
+  entity_type: adr
+  name: Curated Architectural Intent
+  summary: Consumers need inspectable, reusable architectural intent and a way to
+    introduce it into their own authoring scope. Foundations teach architectural reasoning.
+    Curated operational entries supply reusable engineering inten
+  uri: adr://adr-architecture-kit/entities/01a237fd-7d4d-77a7-842c-96810e560311
+  created_at: '2026-12-02T18:21:29.293Z'
+  entity_fingerprint: sha256:80cef0c4330f5eea56559b2b2677c9bc263bb15e993b617ef755d364fa562132
+  lifecycle_stage: active
+  canonical_source:
+    source_type: logical_adr
+    source_ref: 01a237fd-7d4d-77a7-842c-96810e560311
+    artifact_path: adrs/logical/ADR-L-0044-curated-architectural-intent.yaml
+  source_refs: []
+  metadata:
+    status: accepted
+    domains: []
+    tags: []
+    implementation_authority: null
+    related_reviews: []
+    related_overrides: []
+    alias_name: curated-architectural-intent
+    alias_id: ADR-L-0044
+  relationships:
+    declared_in: []
+    references:
+    - 019fee89-e615-7b9c-8e3f-32ceeda01491
+    - 019fee89-e617-78d9-ba3b-b7e3e6db1b12
+    - 01a09938-a15b-75ed-8326-212e21bd3cfe
+    related_to: []
+    enforces: []
+    enabled_by: []
+    enables: []
+    governs: []
+    implemented_by: []
+    embodied_in: []
+    implements_logical: []
+    supersedes: []
+    superseded_by: []
+    refines: []
+    provides_interface: []
+    consumes_interface: []
+    composed_of: []
+    depends_on: []
+    calls: []
+    publishes_to: []
+    subscribes_to: []
+    reads_from: []
+    writes_to: []
+    binds_substrate: []
+    binds_rule: []
+    expects_evidence: []
+  completeness:
+    status: complete
+    missing_fields: []
+  provenance:
+    source_type: logical_adr
+    source_ref: 01a237fd-7d4d-77a7-842c-96810e560311
+    extraction_phase: extract_adr
+    classification: explicit
+    generator: adr-architecture-index
+- id: 01a237fd-7d4d-77a7-842c-9682a338d987
+  alias_id: DEC-0280
+  alias_name: distribute-one-offline-curated-source
+  alias_ref: DEC-0280:distribute-one-offline-curated-source
+  entity_type: decision
+  name: Distribute one canonical curated corpus through the existing peer-host packages.
+  summary: Keep curated sources outside the producer's governing ADR corpus. Ship
+    equivalent exact source bytes on both hosts. Support offline discovery, exact
+    retrieval, and verbatim export by source-qualified identity. Index clas
+  uri: adr://adr-architecture-kit/entities/01a237fd-7d4d-77a7-842c-9682a338d987
+  created_at: '2026-12-02T18:21:29.293Z'
+  entity_fingerprint: sha256:340ff8a78485fe7e3fcf7f189fb01c5f40dc0d8b100abf9cad6ccc5507d8c5cf
+  lifecycle_stage: active
+  canonical_source:
+    source_type: logical_adr
+    source_ref: 01a237fd-7d4d-77a7-842c-96810e560311#01a237fd-7d4d-77a7-842c-9682a338d987
+    artifact_path: adrs/logical/ADR-L-0044-curated-architectural-intent.yaml
+  source_refs: []
+  metadata:
+    adr_id: 01a237fd-7d4d-77a7-842c-96810e560311
+    adr_alias_id: ADR-L-0044
+    related_invariants: []
+    enforces_invariants: []
+    enables_capabilities: []
+    governs_components: []
+    supersedes: []
+    refines: []
+    alias_name: distribute-one-offline-curated-source
+    alias_id: DEC-0280
+  relationships:
+    declared_in:
+    - 01a237fd-7d4d-77a7-842c-96810e560311
+    references: []
+    related_to: []
+    enforces: []
+    enabled_by: []
+    enables: []
+    governs: []
+    implemented_by: []
+    embodied_in: []
+    implements_logical: []
+    supersedes: []
+    superseded_by: []
+    refines: []
+    provides_interface: []
+    consumes_interface: []
+    composed_of: []
+    depends_on: []
+    calls: []
+    publishes_to: []
+    subscribes_to: []
+    reads_from: []
+    writes_to: []
+    binds_substrate: []
+    binds_rule: []
+    expects_evidence: []
+  completeness:
+    status: complete
+    missing_fields: []
+  provenance:
+    source_type: logical_adr
+    source_ref: 01a237fd-7d4d-77a7-842c-96810e560311#01a237fd-7d4d-77a7-842c-9682a338d987
+    extraction_phase: extract_decision
+    classification: explicit
+    generator: adr-architecture-index
+- id: 01a237fd-7d4d-77a7-842c-968371003658
+  alias_id: DEC-0281
+  alias_name: preserve-faithful-adoption-identity-and-provenance
+  alias_ref: DEC-0281:preserve-faithful-adoption-identity-and-provenance
+  entity_type: decision
+  name: Prepare faithful imports as consumer-local proposed revisions with exact provenance.
+  summary: Preserve root and unchanged constituent UUIDs and reconcile consumer-local
+    aliases under the applicable allocation authority. Preserve canonical UUID relationships.
+    Retain the exact source namespace, root UUID, revision,
+  uri: adr://adr-architecture-kit/entities/01a237fd-7d4d-77a7-842c-968371003658
+  created_at: '2026-12-02T18:21:29.293Z'
+  entity_fingerprint: sha256:9402da05526063a03ab7a443bc9a19a0ac15ed43734fce5262fdddc88a620bf7
+  lifecycle_stage: active
+  canonical_source:
+    source_type: logical_adr
+    source_ref: 01a237fd-7d4d-77a7-842c-96810e560311#01a237fd-7d4d-77a7-842c-968371003658
+    artifact_path: adrs/logical/ADR-L-0044-curated-architectural-intent.yaml
+  source_refs: []
+  metadata:
+    adr_id: 01a237fd-7d4d-77a7-842c-96810e560311
+    adr_alias_id: ADR-L-0044
+    related_invariants: []
+    enforces_invariants: []
+    enables_capabilities: []
+    governs_components: []
+    supersedes: []
+    refines: []
+    alias_name: preserve-faithful-adoption-identity-and-provenance
+    alias_id: DEC-0281
+  relationships:
+    declared_in:
+    - 01a237fd-7d4d-77a7-842c-96810e560311
+    references: []
+    related_to: []
+    enforces: []
+    enabled_by: []
+    enables: []
+    governs: []
+    implemented_by: []
+    embodied_in: []
+    implements_logical: []
+    supersedes: []
+    superseded_by: []
+    refines: []
+    provides_interface: []
+    consumes_interface: []
+    composed_of: []
+    depends_on: []
+    calls: []
+    publishes_to: []
+    subscribes_to: []
+    reads_from: []
+    writes_to: []
+    binds_substrate: []
+    binds_rule: []
+    expects_evidence: []
+  completeness:
+    status: complete
+    missing_fields: []
+  provenance:
+    source_type: logical_adr
+    source_ref: 01a237fd-7d4d-77a7-842c-96810e560311#01a237fd-7d4d-77a7-842c-968371003658
+    extraction_phase: extract_decision
+    classification: explicit
+    generator: adr-architecture-index
+- id: 01a237fd-7d4d-77a7-842c-96845876d11d
+  alias_id: DEC-0282
+  alias_name: bootstrap-and-restore-within-explicit-consumer-scope
+  alias_ref: DEC-0282:bootstrap-and-restore-within-explicit-consumer-scope
+  entity_type: decision
+  name: Authorize bounded and repeatable initialization and installed-baseline restoration.
+  summary: Check is read-only. Initialization creates only missing artifacts and preserves
+    existing content. Upgrading the package changes available source only. Explicit
+    restore affects only selected provenance-matched foundations
+  uri: adr://adr-architecture-kit/entities/01a237fd-7d4d-77a7-842c-96845876d11d
+  created_at: '2026-12-02T18:21:29.293Z'
+  entity_fingerprint: sha256:7491337b3e67b71bfb1cbc8fa56b7ce03451d83678723d5024e1e28e978cfd88
+  lifecycle_stage: active
+  canonical_source:
+    source_type: logical_adr
+    source_ref: 01a237fd-7d4d-77a7-842c-96810e560311#01a237fd-7d4d-77a7-842c-96845876d11d
+    artifact_path: adrs/logical/ADR-L-0044-curated-architectural-intent.yaml
+  source_refs: []
+  metadata:
+    adr_id: 01a237fd-7d4d-77a7-842c-96810e560311
+    adr_alias_id: ADR-L-0044
+    related_invariants: []
+    enforces_invariants: []
+    enables_capabilities: []
+    governs_components: []
+    supersedes: []
+    refines: []
+    alias_name: bootstrap-and-restore-within-explicit-consumer-scope
+    alias_id: DEC-0282
+  relationships:
+    declared_in:
+    - 01a237fd-7d4d-77a7-842c-96810e560311
+    references: []
+    related_to: []
+    enforces: []
+    enabled_by: []
+    enables: []
+    governs: []
+    implemented_by: []
+    embodied_in: []
+    implements_logical: []
+    supersedes: []
+    superseded_by: []
+    refines: []
+    provides_interface: []
+    consumes_interface: []
+    composed_of: []
+    depends_on: []
+    calls: []
+    publishes_to: []
+    subscribes_to: []
+    reads_from: []
+    writes_to: []
+    binds_substrate: []
+    binds_rule: []
+    expects_evidence: []
+  completeness:
+    status: complete
+    missing_fields: []
+  provenance:
+    source_type: logical_adr
+    source_ref: 01a237fd-7d4d-77a7-842c-96810e560311#01a237fd-7d4d-77a7-842c-96845876d11d
+    extraction_phase: extract_decision
+    classification: explicit
+    generator: adr-architecture-index
+- id: 01a237fd-7d4d-77a7-842c-96856bb12acd
+  alias_id: DEC-0283
+  alias_name: keep-orientation-derived-and-optional
+  alias_ref: DEC-0283:keep-orientation-derived-and-optional
+  entity_type: decision
+  name: Use one optional capability-aware guide for retrieval and persistence.
+  summary: 'Apply existing orientation authority to the consumer scope and its actual
+    host capabilities. Preserve the distinction between upstream source and local
+    candidate or admitted intent. The curated YAML provides the primary '
+  uri: adr://adr-architecture-kit/entities/01a237fd-7d4d-77a7-842c-96856bb12acd
+  created_at: '2026-12-02T18:21:29.293Z'
+  entity_fingerprint: sha256:e19bd30d93b8003fa82540bd7c526e821847e7933de69c331df1558be69ab870
+  lifecycle_stage: active
+  canonical_source:
+    source_type: logical_adr
+    source_ref: 01a237fd-7d4d-77a7-842c-96810e560311#01a237fd-7d4d-77a7-842c-96856bb12acd
+    artifact_path: adrs/logical/ADR-L-0044-curated-architectural-intent.yaml
+  source_refs: []
+  metadata:
+    adr_id: 01a237fd-7d4d-77a7-842c-96810e560311
+    adr_alias_id: ADR-L-0044
+    related_invariants: []
+    enforces_invariants: []
+    enables_capabilities: []
+    governs_components: []
+    supersedes: []
+    refines: []
+    alias_name: keep-orientation-derived-and-optional
+    alias_id: DEC-0283
+  relationships:
+    declared_in:
+    - 01a237fd-7d4d-77a7-842c-96810e560311
+    references: []
+    related_to: []
+    enforces: []
+    enabled_by: []
+    enables: []
+    governs: []
+    implemented_by: []
+    embodied_in: []
+    implements_logical: []
+    supersedes: []
+    superseded_by: []
+    refines: []
+    provides_interface: []
+    consumes_interface: []
+    composed_of: []
+    depends_on: []
+    calls: []
+    publishes_to: []
+    subscribes_to: []
+    reads_from: []
+    writes_to: []
+    binds_substrate: []
+    binds_rule: []
+    expects_evidence: []
+  completeness:
+    status: complete
+    missing_fields: []
+  provenance:
+    source_type: logical_adr
+    source_ref: 01a237fd-7d4d-77a7-842c-96810e560311#01a237fd-7d4d-77a7-842c-96856bb12acd
+    extraction_phase: extract_decision
+    classification: explicit
+    generator: adr-architecture-index
+- id: 01a237fd-7d4d-77a7-842c-9686ed8afd3a
+  alias_id: INV-0331
+  alias_name: curated-source-is-exact-and-peer-host-equivalent
+  alias_ref: INV-0331:curated-source-is-exact-and-peer-host-equivalent
+  entity_type: invariant
+  name: INV-0331
+  summary: Each published curated entry MUST resolve to equivalent exact source bytes
+    in both peer-host packages and allow offline integrity verification.
+  uri: adr://adr-architecture-kit/entities/01a237fd-7d4d-77a7-842c-9686ed8afd3a
+  created_at: '2026-12-02T18:21:29.293Z'
+  entity_fingerprint: sha256:c1fe6ddf2e150ff0ad4d628789bee35ae688ae0ac22ade72a1f856b8d05e5bc7
+  lifecycle_stage: active
+  canonical_source:
+    source_type: logical_adr
+    source_ref: 01a237fd-7d4d-77a7-842c-96810e560311#01a237fd-7d4d-77a7-842c-9686ed8afd3a
+    artifact_path: adrs/logical/ADR-L-0044-curated-architectural-intent.yaml
+  source_refs: []
+  metadata:
+    adr_id: 01a237fd-7d4d-77a7-842c-96810e560311
+    adr_alias_id: ADR-L-0044
+    scope: curated distribution
+    statement: Each published curated entry MUST resolve to equivalent exact source
+      bytes in both peer-host packages and allow offline integrity verification.
+    enforcement_level: must
+    declaration_mode: local
+    upheld_by_decisions:
+    - 01a237fd-7d4d-77a7-842c-9682a338d987
+    supersedes: []
+    alias_id: INV-0331
+    alias_name: curated-source-is-exact-and-peer-host-equivalent
+  relationships:
+    declared_in:
+    - 01a237fd-7d4d-77a7-842c-96810e560311
+    references: []
+    related_to: []
+    enforces: []
+    enabled_by: []
+    enables: []
+    governs: []
+    implemented_by: []
+    embodied_in: []
+    implements_logical: []
+    supersedes: []
+    superseded_by: []
+    refines: []
+    provides_interface: []
+    consumes_interface: []
+    composed_of: []
+    depends_on: []
+    calls: []
+    publishes_to: []
+    subscribes_to: []
+    reads_from: []
+    writes_to: []
+    binds_substrate: []
+    binds_rule: []
+    expects_evidence: []
+  completeness:
+    status: complete
+    missing_fields: []
+  provenance:
+    source_type: logical_adr
+    source_ref: 01a237fd-7d4d-77a7-842c-96810e560311#01a237fd-7d4d-77a7-842c-9686ed8afd3a
+    extraction_phase: assign_canonical_invariant
+    classification: explicit
+    generator: adr-architecture-index
+- id: 01a237fd-7d4d-77a7-842c-9687ad2ee330
+  alias_id: INV-0332
+  alias_name: curated-writes-preserve-admitted-basis-and-closure
+  alias_ref: INV-0332:curated-writes-preserve-admitted-basis-and-closure
+  entity_type: invariant
+  name: INV-0332
+  summary: A curated apply MUST preserve the independently selected admitted basis,
+    UUID integrity, and the affected reference closure, and MUST apply only the validated,
+    authorized write set as one recoverable change.
+  uri: adr://adr-architecture-kit/entities/01a237fd-7d4d-77a7-842c-9687ad2ee330
+  created_at: '2026-12-02T18:21:29.293Z'
+  entity_fingerprint: sha256:681ec9fd09b79cc71b1f8dc8a9ea0e673e36675404c0364fada8820a0b8630f6
+  lifecycle_stage: active
+  canonical_source:
+    source_type: logical_adr
+    source_ref: 01a237fd-7d4d-77a7-842c-96810e560311#01a237fd-7d4d-77a7-842c-9687ad2ee330
+    artifact_path: adrs/logical/ADR-L-0044-curated-architectural-intent.yaml
+  source_refs: []
+  metadata:
+    adr_id: 01a237fd-7d4d-77a7-842c-96810e560311
+    adr_alias_id: ADR-L-0044
+    scope: consumer curated adoption and restoration
+    statement: A curated apply MUST preserve the independently selected admitted basis,
+      UUID integrity, and the affected reference closure, and MUST apply only the
+      validated, authorized write set as one recoverable change.
+    enforcement_level: must
+    declaration_mode: local
+    upheld_by_decisions:
+    - 01a237fd-7d4d-77a7-842c-968371003658
+    - 01a237fd-7d4d-77a7-842c-96845876d11d
+    supersedes: []
+    alias_id: INV-0332
+    alias_name: curated-writes-preserve-admitted-basis-and-closure
+  relationships:
+    declared_in:
+    - 01a237fd-7d4d-77a7-842c-96810e560311
+    references: []
+    related_to: []
+    enforces: []
+    enabled_by: []
+    enables: []
+    governs: []
+    implemented_by: []
+    embodied_in: []
+    implements_logical: []
+    supersedes: []
+    superseded_by: []
+    refines: []
+    provides_interface: []
+    consumes_interface: []
+    composed_of: []
+    depends_on: []
+    calls: []
+    publishes_to: []
+    subscribes_to: []
+    reads_from: []
+    writes_to: []
+    binds_substrate: []
+    binds_rule: []
+    expects_evidence: []
+  completeness:
+    status: complete
+    missing_fields: []
+  provenance:
+    source_type: logical_adr
+    source_ref: 01a237fd-7d4d-77a7-842c-96810e560311#01a237fd-7d4d-77a7-842c-9687ad2ee330
     extraction_phase: assign_canonical_invariant
     classification: explicit
     generator: adr-architecture-index

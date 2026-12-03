@@ -6,7 +6,7 @@ generator_id: adr-projection-markdown
 generator_version: 3
 hash_algorithm: sha256
 source_hash: 4caae3be09d4219bf6eadda20ffda6f76efa62357393fcad81b0837f599168c0
-rendered_hash: 91c9f35f56af56e4d797b114d1e545a39a990d6b395bb767b78a209c53b512a1
+rendered_hash: b11e40f1c2fdd0fa34e7cd4a614cb41dfd44caf277e25476ce9f3ba2f5fb7377
 -->
 
 # ADR-L-0029: Semantic Authoring Construction and Candidate Authority
@@ -593,6 +593,7 @@ Retained evidence supports reconstruction without moving contract ownership.
 - [ADR-L-0033](ADR-L-0033-governed-candidate-binding-for-authoring-construction.md)
 - [ADR-L-0034](ADR-L-0034-detached-normalized-semantic-equivalence-for-authoring-construction.md)
 - [ADR-L-0035](ADR-L-0035-governed-composition-intent-binding-for-authoring-construction.md)
+- [ADR-L-0044](ADR-L-0044-curated-architectural-intent.md)
 
 
 ## Architecture Relationships

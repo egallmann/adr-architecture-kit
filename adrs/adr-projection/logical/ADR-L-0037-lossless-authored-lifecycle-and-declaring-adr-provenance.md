@@ -5,8 +5,8 @@ artifact_kind: rendered_adr_markdown
 generator_id: adr-projection-markdown
 generator_version: 3
 hash_algorithm: sha256
-source_hash: 5b216a22af3855b53707efd021dd6cdf4c01ac4394faa12efb64b084e5f7d0d1
-rendered_hash: edfea053ed66ebb7a9f384be14185153ed2a13b7abc8eda0ddf9f607d33c070b
+source_hash: 310f2f0860af9137102a51546205b76a9abf2ff2747fe621016ea5ef6d2227a5
+rendered_hash: 4f101e4eb7c14fcddd89c81e81cee899b9ba46ca7f20f6e097c73ea107d5bb30
 -->
 
 # ADR-L-0037: Lossless Authored Lifecycle and Declaring-ADR Provenance
@@ -279,6 +279,45 @@ decisions or invariants. Old authority remains valid for its exact versions.
 Current SCS selection and protocol 1.5 are unchanged; ACC 1.2 cannot select
 unqualified AI 1.3 or NM 2.5 through fallback or host options.
 
+For the explicitly selected expanded-alias capability, bind each advertised
+operation to its exact qualified successor Authoring, AI and NM authorities,
+and to the exact qualified ACC authority when construction is advertised.
+Select them after separate publication. ADR-L-0040 DEC-9023 and DEC-9026
+govern candidate revision and lineage. Its existing mapped replacements
+retain their declared scope. The following replace only selector clauses
+for the expanded-alias route:
+
+- ADR-L-0034 INV-0276: replace the NM 2.4 result selector and its NM 2.5
+  refinement for earlier successors with the exact selected NM authority.
+- ADR-L-0034 INV-0277: replace the Authoring 1.7 field universe and the AI 1.2
+  disposition authority, including its AI 1.3 selector refinement, with the
+  exact selected Authoring field universe and AI disposition authority.
+- ADR-L-0038 DEC-9015: retain ADR-L-0040's mapped candidate selections. For
+  qualification and construction of this route, replace residual AI 1.4 and
+  ACC 1.4 selectors in the catalog, conformance and construction clauses
+  with the exact selected AI and ACC, including the required ACC and its
+  exact profile dependencies.
+  Select the exact expanded-alias Authoring and NM resources in place of
+  the Authoring 1.7 and unchanged NM 2.5 selections, including the NM
+  constraint assumption and construction output target. Reuse ADC, CEC
+  and other unchanged resources where exactly qualified.
+- ADR-L-0039 DEC-9018: replace the exact Authoring 1.7 occurrence with the
+  occurrence under the exact selected widened Authoring schema and branch.
+  Use the same literal alias_ref join of the validated authored strings.
+
+The earlier version, resource and profile selections in this decision and
+the DEC-9015 refinement of INV-0298 remain scoped to their own routes.
+The expanded-alias route uses its exact qualified lifecycle, provenance
+and composition bindings. Preserve literal lifecycle, source context,
+exactly one disposition for every reachable machine-evaluable field,
+fail-closed handling of unclassified fields, semantic extension comparison,
+relationship semantics, minimal sealed roots, independent representation
+verification, and whole-ledger equality for each Constructed result.
+Qualify the authorized width delta explicitly and retain all unrelated
+compatibility checks. Other source or operation scopes follow their retained
+authority or yield an explicit unsupported outcome. Existing forward
+destination obligations remain governed under ADR-L-0042 DEC-9036.
+
 **Traceability**
 - Enforces: INV-0298
 - Refines: Compare complete expected and observed semantic ledgers for construction round trips (DEC-0268)
@@ -368,7 +407,7 @@ by this governance change.
 | INV-0295 | Inherited lifecycle MUST equal the unique qualified declaring ADR status for an explicitly selected built-in… | MUST / design | automated |
 | INV-0296 | Every inherited lifecycle MUST have independently verified AI-qualified metadata.ai_lifecycle_provenance bound to… | MUST / design | automated |
 | INV-0297 | Whole-ledger equality MUST compare the literal lifecycle and meaning-bearing contextual provenance under child… | MUST / design | automated |
-| INV-0298 | Successor construction MUST select exact ACC 1.3, AI 1.3 and NM 2.5 authority after publication; historical… | MUST / design | automated |
+| INV-0298 | Successor construction MUST select exact published authority for its declared capability. For expanded-alias… | MUST / design | automated |
 | INV-0299 | Successor publication MUST prove exact source enum-domain inclusion in every selected normalized destination,… | MUST / design | automated |
 | INV-0300 | Acceptance of this ADR MUST NOT be treated as contract publication, interpreter implementation, Constructed support,… | MUST / design | automated |
 
@@ -466,7 +505,7 @@ Compare inherited lifecycle meaning and independently verify its authority.
 
 **Statement**
 
-Successor construction MUST select exact ACC 1.3, AI 1.3 and NM 2.5 authority after publication; historical authorities, SCFs, conformance and protocol 1.5 MUST remain immutable and MUST NOT silently select successor semantics.
+Successor construction MUST select exact published authority for its declared capability. For expanded-alias construction, the exact qualified Authoring, AI, ACC and NM selections under DEC-9006 MUST govern in place of the original ACC 1.3, AI 1.3 and NM 2.5 tuple and its version-specific refinements for earlier routes. Those earlier selections retain their own applicability. Historical authorities, SCFs, conformance and protocol 1.5 MUST remain immutable and MUST NOT silently select successor semantics.
 
 **Scope:** semantic-authority
 

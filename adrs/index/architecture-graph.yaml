@@ -4,8 +4,8 @@
 # generator_id: adr-architecture-graph
 # generator_version: 1
 # hash_algorithm: sha256
-# source_hash: 923f7c6d39b541171cb7fc717da210df15434bcc8a123d39854fa1a9475f89fb
-# rendered_hash: 3da83381af7f53a00e905edea5971ad7e987c05824ad1210279409a7408e9b5e
+# source_hash: eb2498a728834336d1c34dc5fe0a0fc6af699118dfa11da0a590598e044d53f4
+# rendered_hash: b4da1026a171ca6345ab4014367717629b9e00748a61f4bc3b10a29f7b431f42
 
 schema_version: '1.0'
 type: architecture_graph
@@ -1706,7 +1706,7 @@ nodes:
     artifact_path: adrs/logical/ADR-L-0019-canonical-entity-identity.yaml
 - id: 019fee89-e617-7686-bc3f-536f1b00edfa
   entity_type: decision
-  name: Exclude reserved ADR alias IDs 9000-9999 from standard forward alias allocation
+  name: Use one expandable numeric sequence per supported alias family
   canonical_source:
     source_type: logical_adr
     source_ref: 019fee89-e617-7fe1-8d2c-cc2745c31674#019fee89-e617-7686-bc3f-536f1b00edfa
@@ -1852,8 +1852,7 @@ nodes:
     artifact_path: adrs/logical/ADR-L-9000-kernel-boot-publication-surface.yaml
 - id: 019fee89-e617-797f-9e3e-50212acb0456
   entity_type: decision
-  name: Make forward-authoring type-prefixed ADR alias_id allocation monotonic and
-    non-reusable
+  name: Reconcile forward numeric aliases per consumer-qualified family
   canonical_source:
     source_type: logical_adr
     source_ref: 019fee89-e617-7fe1-8d2c-cc2745c31674#019fee89-e617-797f-9e3e-50212acb0456
@@ -1881,8 +1880,7 @@ nodes:
     artifact_path: adrs/logical/ADR-L-0019-canonical-entity-identity.yaml
 - id: 019fee89-e617-7a09-bc37-afd7ae0f2927
   entity_type: decision
-  name: Reserve ADR IDs 9000-9999 for exceptional allocation and exclude that range
-    from normal forward allocation
+  name: Use the general numeric allocation sequence for split ADRs
   canonical_source:
     source_type: logical_adr
     source_ref: 019fee89-e617-7ff5-863b-1eef71637b0f#019fee89-e617-7a09-bc37-afd7ae0f2927
@@ -5504,6 +5502,55 @@ nodes:
     source_type: logical_adr
     source_ref: 01a1e61a-6a95-773d-a36e-019e51b9a8e1#01a1e61a-6a95-773d-a36e-01a6a45e4ab0
     artifact_path: adrs/logical/ADR-L-0042-release-version-and-semantic-capability-milestones.yaml
+- id: 01a237fd-7d4d-77a7-842c-96810e560311
+  entity_type: adr
+  name: Curated Architectural Intent
+  canonical_source:
+    source_type: logical_adr
+    source_ref: 01a237fd-7d4d-77a7-842c-96810e560311
+    artifact_path: adrs/logical/ADR-L-0044-curated-architectural-intent.yaml
+- id: 01a237fd-7d4d-77a7-842c-9682a338d987
+  entity_type: decision
+  name: Distribute one canonical curated corpus through the existing peer-host packages.
+  canonical_source:
+    source_type: logical_adr
+    source_ref: 01a237fd-7d4d-77a7-842c-96810e560311#01a237fd-7d4d-77a7-842c-9682a338d987
+    artifact_path: adrs/logical/ADR-L-0044-curated-architectural-intent.yaml
+- id: 01a237fd-7d4d-77a7-842c-968371003658
+  entity_type: decision
+  name: Prepare faithful imports as consumer-local proposed revisions with exact provenance.
+  canonical_source:
+    source_type: logical_adr
+    source_ref: 01a237fd-7d4d-77a7-842c-96810e560311#01a237fd-7d4d-77a7-842c-968371003658
+    artifact_path: adrs/logical/ADR-L-0044-curated-architectural-intent.yaml
+- id: 01a237fd-7d4d-77a7-842c-96845876d11d
+  entity_type: decision
+  name: Authorize bounded and repeatable initialization and installed-baseline restoration.
+  canonical_source:
+    source_type: logical_adr
+    source_ref: 01a237fd-7d4d-77a7-842c-96810e560311#01a237fd-7d4d-77a7-842c-96845876d11d
+    artifact_path: adrs/logical/ADR-L-0044-curated-architectural-intent.yaml
+- id: 01a237fd-7d4d-77a7-842c-96856bb12acd
+  entity_type: decision
+  name: Use one optional capability-aware guide for retrieval and persistence.
+  canonical_source:
+    source_type: logical_adr
+    source_ref: 01a237fd-7d4d-77a7-842c-96810e560311#01a237fd-7d4d-77a7-842c-96856bb12acd
+    artifact_path: adrs/logical/ADR-L-0044-curated-architectural-intent.yaml
+- id: 01a237fd-7d4d-77a7-842c-9686ed8afd3a
+  entity_type: invariant
+  name: INV-0331
+  canonical_source:
+    source_type: logical_adr
+    source_ref: 01a237fd-7d4d-77a7-842c-96810e560311#01a237fd-7d4d-77a7-842c-9686ed8afd3a
+    artifact_path: adrs/logical/ADR-L-0044-curated-architectural-intent.yaml
+- id: 01a237fd-7d4d-77a7-842c-9687ad2ee330
+  entity_type: invariant
+  name: INV-0332
+  canonical_source:
+    source_type: logical_adr
+    source_ref: 01a237fd-7d4d-77a7-842c-96810e560311#01a237fd-7d4d-77a7-842c-9687ad2ee330
+    artifact_path: adrs/logical/ADR-L-0044-curated-architectural-intent.yaml
 edges:
 - relationship_id: composed_of:019fee89-e618-713e-a017-5b417ef9ac9f:019fee89-e617-7060-8f3f-4ecd46a719da
   assertion_id: asrt-d74242277345f165c818296ac134a2feaff28ca36257f6aa02377dea3ba84258
@@ -13409,6 +13456,72 @@ edges:
   canonical_source_ref: 01a1e61a-6a95-773d-a36e-019e51b9a8e1#01a1e61a-6a95-773d-a36e-01a6a45e4ab0
   confidence: 1.0
   metadata: {}
+- relationship_id: declared_in:01a237fd-7d4d-77a7-842c-9682a338d987:01a237fd-7d4d-77a7-842c-96810e560311
+  assertion_id: asrt-b44a0802ab7320d43e34087545fa23b8d559b52b70a91a3663a5c58f15f73d8a
+  relationship_type: declared_in
+  source_entity_id: 01a237fd-7d4d-77a7-842c-9682a338d987
+  target_entity_id: 01a237fd-7d4d-77a7-842c-96810e560311
+  provenance_classification: explicit
+  evidence:
+  - 01a237fd-7d4d-77a7-842c-96810e560311#01a237fd-7d4d-77a7-842c-9682a338d987
+  canonical_source_ref: 01a237fd-7d4d-77a7-842c-96810e560311#01a237fd-7d4d-77a7-842c-9682a338d987
+  confidence: 1.0
+  metadata: {}
+- relationship_id: declared_in:01a237fd-7d4d-77a7-842c-968371003658:01a237fd-7d4d-77a7-842c-96810e560311
+  assertion_id: asrt-54b2e018eb8728c19c08b4e4cea62622bb86b84fb6f65b824b76deaba8eb9337
+  relationship_type: declared_in
+  source_entity_id: 01a237fd-7d4d-77a7-842c-968371003658
+  target_entity_id: 01a237fd-7d4d-77a7-842c-96810e560311
+  provenance_classification: explicit
+  evidence:
+  - 01a237fd-7d4d-77a7-842c-96810e560311#01a237fd-7d4d-77a7-842c-968371003658
+  canonical_source_ref: 01a237fd-7d4d-77a7-842c-96810e560311#01a237fd-7d4d-77a7-842c-968371003658
+  confidence: 1.0
+  metadata: {}
+- relationship_id: declared_in:01a237fd-7d4d-77a7-842c-96845876d11d:01a237fd-7d4d-77a7-842c-96810e560311
+  assertion_id: asrt-5c6463b731e10de9460661018fd32214aad3667562089b14a341c2bebaaa24b4
+  relationship_type: declared_in
+  source_entity_id: 01a237fd-7d4d-77a7-842c-96845876d11d
+  target_entity_id: 01a237fd-7d4d-77a7-842c-96810e560311
+  provenance_classification: explicit
+  evidence:
+  - 01a237fd-7d4d-77a7-842c-96810e560311#01a237fd-7d4d-77a7-842c-96845876d11d
+  canonical_source_ref: 01a237fd-7d4d-77a7-842c-96810e560311#01a237fd-7d4d-77a7-842c-96845876d11d
+  confidence: 1.0
+  metadata: {}
+- relationship_id: declared_in:01a237fd-7d4d-77a7-842c-96856bb12acd:01a237fd-7d4d-77a7-842c-96810e560311
+  assertion_id: asrt-fe9707d4405fd0bdb58f94697ad47b42cf027220cdfa083d0ef46caa44b8de23
+  relationship_type: declared_in
+  source_entity_id: 01a237fd-7d4d-77a7-842c-96856bb12acd
+  target_entity_id: 01a237fd-7d4d-77a7-842c-96810e560311
+  provenance_classification: explicit
+  evidence:
+  - 01a237fd-7d4d-77a7-842c-96810e560311#01a237fd-7d4d-77a7-842c-96856bb12acd
+  canonical_source_ref: 01a237fd-7d4d-77a7-842c-96810e560311#01a237fd-7d4d-77a7-842c-96856bb12acd
+  confidence: 1.0
+  metadata: {}
+- relationship_id: declared_in:01a237fd-7d4d-77a7-842c-9686ed8afd3a:01a237fd-7d4d-77a7-842c-96810e560311
+  assertion_id: asrt-5c5e6d973fef7b8b3ae9c56ca7eec2c008f67fd674613d2643fbeb4a755b1853
+  relationship_type: declared_in
+  source_entity_id: 01a237fd-7d4d-77a7-842c-9686ed8afd3a
+  target_entity_id: 01a237fd-7d4d-77a7-842c-96810e560311
+  provenance_classification: explicit
+  evidence:
+  - 01a237fd-7d4d-77a7-842c-96810e560311#01a237fd-7d4d-77a7-842c-9686ed8afd3a
+  canonical_source_ref: 01a237fd-7d4d-77a7-842c-96810e560311#01a237fd-7d4d-77a7-842c-9686ed8afd3a
+  confidence: 1.0
+  metadata: {}
+- relationship_id: declared_in:01a237fd-7d4d-77a7-842c-9687ad2ee330:01a237fd-7d4d-77a7-842c-96810e560311
+  assertion_id: asrt-f6a27920c50d100cbe89a702830e3a944fd482f1c20daa269170c47368f4b338
+  relationship_type: declared_in
+  source_entity_id: 01a237fd-7d4d-77a7-842c-9687ad2ee330
+  target_entity_id: 01a237fd-7d4d-77a7-842c-96810e560311
+  provenance_classification: explicit
+  evidence:
+  - 01a237fd-7d4d-77a7-842c-96810e560311#01a237fd-7d4d-77a7-842c-9687ad2ee330
+  canonical_source_ref: 01a237fd-7d4d-77a7-842c-96810e560311#01a237fd-7d4d-77a7-842c-9687ad2ee330
+  confidence: 1.0
+  metadata: {}
 - relationship_id: depends_on:019fee89-e617-7060-8f3f-4ecd46a719da:01a10e4c-9ea8-76a2-93f7-8fbfd4c11741
   assertion_id: asrt-081c53293c2421242e2cb6404598edcfbbe4c53c33c6381fbec7c6f9ab2eaf11
   relationship_type: depends_on
@@ -17321,6 +17434,39 @@ edges:
   evidence:
   - 01a1e61a-6a95-773d-a36e-019e51b9a8e1
   canonical_source_ref: 01a1e61a-6a95-773d-a36e-019e51b9a8e1
+  confidence: 1.0
+  metadata: {}
+- relationship_id: references:01a237fd-7d4d-77a7-842c-96810e560311:019fee89-e615-7b9c-8e3f-32ceeda01491
+  assertion_id: asrt-95b5ce626fe95e09f5a308bd0194019268ab73f8bb2e7359925d2a650fbded3f
+  relationship_type: references
+  source_entity_id: 01a237fd-7d4d-77a7-842c-96810e560311
+  target_entity_id: 019fee89-e615-7b9c-8e3f-32ceeda01491
+  provenance_classification: explicit
+  evidence:
+  - 01a237fd-7d4d-77a7-842c-96810e560311
+  canonical_source_ref: 01a237fd-7d4d-77a7-842c-96810e560311
+  confidence: 1.0
+  metadata: {}
+- relationship_id: references:01a237fd-7d4d-77a7-842c-96810e560311:019fee89-e617-78d9-ba3b-b7e3e6db1b12
+  assertion_id: asrt-c0f614fbfcec172c796c82a850b2893d7c041dbf46ee1fbd19fc298322fc5e6f
+  relationship_type: references
+  source_entity_id: 01a237fd-7d4d-77a7-842c-96810e560311
+  target_entity_id: 019fee89-e617-78d9-ba3b-b7e3e6db1b12
+  provenance_classification: explicit
+  evidence:
+  - 01a237fd-7d4d-77a7-842c-96810e560311
+  canonical_source_ref: 01a237fd-7d4d-77a7-842c-96810e560311
+  confidence: 1.0
+  metadata: {}
+- relationship_id: references:01a237fd-7d4d-77a7-842c-96810e560311:01a09938-a15b-75ed-8326-212e21bd3cfe
+  assertion_id: asrt-7d186c581474d07920da91be993ce9e1a2d0e166b2f0b0e847c1a89abd4856c2
+  relationship_type: references
+  source_entity_id: 01a237fd-7d4d-77a7-842c-96810e560311
+  target_entity_id: 01a09938-a15b-75ed-8326-212e21bd3cfe
+  provenance_classification: explicit
+  evidence:
+  - 01a237fd-7d4d-77a7-842c-96810e560311
+  canonical_source_ref: 01a237fd-7d4d-77a7-842c-96810e560311
   confidence: 1.0
   metadata: {}
 - relationship_id: refines:01a16457-a08c-76a2-8c85-0c2453eed033:01a10888-daba-75bc-a071-d34018be0d8e

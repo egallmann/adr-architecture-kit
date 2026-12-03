@@ -91,6 +91,14 @@ decisions:
     semantic results. It does not traverse consumer filesystems or write
     repositories. Exact shared-capability byte parity comes from one canonical
     result rather than independent host renderers.
+
+    For expanded-alias support, compilation projects the verified shared semantic
+    result and records the exact profile and normalized authority needed for reopening.
+    Repository consumers validate the compiled bundle against that same selection
+    before exposing it. Both installed hosts qualify each advertised operation and
+    its handoff. Source-only acceptance does not establish a supported expanded-alias
+    route. The v0.14 scope requires the end-to-end route, with release qualification
+    separate from the forward semantic execution milestone in ADR-L-0042.
   related_invariants:
   - 01a09cf0-179e-71cc-b150-d4c93cee08c0
 invariants:

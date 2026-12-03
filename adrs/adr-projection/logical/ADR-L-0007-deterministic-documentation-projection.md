@@ -6,7 +6,7 @@ generator_id: adr-projection-markdown
 generator_version: 3
 hash_algorithm: sha256
 source_hash: af2c62de42485666fd8cab2a98e6aec2272d019ce33863a93192e6b4e3907d58
-rendered_hash: d648ef505bd63412494822bd9c3b40303eadef2a20d53921e4a8d2ac4be33429
+rendered_hash: c1f97c674d8d09a29e739907872e9007aa8cb2d41daf6fa396a9af5b5a18391d
 -->
 
 # ADR-L-0007: Deterministic Documentation Projection
@@ -880,6 +880,7 @@ ambiguity in an architecture governance repository.
 - [ADR-L-0025](ADR-L-0025-topology-and-contract-succession-authority.md)
 - [ADR-L-0030](ADR-L-0030-canonical-source-basis-and-semantic-execution-surface.md)
 - [ADR-L-0012](ADR-L-0012-federation-authority-and-qualified-identity-model.md)
+- [ADR-L-0044](ADR-L-0044-curated-architectural-intent.md)
 
 
 ## Architecture Relationships

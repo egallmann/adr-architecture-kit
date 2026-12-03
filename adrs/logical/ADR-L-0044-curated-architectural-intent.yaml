@@ -1,0 +1,85 @@
+schema_version: '1.5'
+adr_type: logical
+id: 01a237fd-7d4d-77a7-842c-96810e560311
+alias_id: ADR-L-0044
+alias_name: curated-architectural-intent
+title: Curated Architectural Intent
+status: proposed
+created_date: '2026-12-02'
+authors: [ADR-Kit design draft]
+related_adrs:
+  - 019fee89-e615-7b9c-8e3f-32ceeda01491
+  - 019fee89-e617-78d9-ba3b-b7e3e6db1b12
+  - 01a09938-a15b-75ed-8326-212e21bd3cfe
+context: >-
+  Consumers need inspectable, reusable architectural intent and a way to introduce it
+  into their own authoring scope. Foundations teach architectural reasoning. Curated
+  operational entries supply reusable engineering intent. Both use ordinary ADRs.
+decisions:
+  - id: 01a237fd-7d4d-77a7-842c-9682a338d987
+    alias_id: DEC-0280
+    alias_name: distribute-one-offline-curated-source
+    summary: Distribute one canonical curated corpus through the existing peer-host packages.
+    rationale: >-
+      Keep curated sources outside the producer's governing ADR corpus. Ship equivalent
+      exact source bytes on both hosts. Support offline discovery, exact retrieval, and
+      verbatim export by source-qualified identity. Index classification and named
+      selections describe the corpus. The SDK is the primary capability surface.
+      Ordinary ADR revision and lifecycle govern changes,
+      and the installed package identifies the available baseline.
+  - id: 01a237fd-7d4d-77a7-842c-968371003658
+    alias_id: DEC-0281
+    alias_name: preserve-faithful-adoption-identity-and-provenance
+    summary: Prepare faithful imports as consumer-local proposed revisions with exact provenance.
+    rationale: >-
+      Preserve root and unchanged constituent UUIDs and reconcile consumer-local aliases
+      under the applicable allocation authority. Preserve canonical UUID relationships.
+      Retain the exact source namespace, root UUID, revision, source digest and last
+      emitted local digest. These facts support repeatable matching and drift detection
+      without duplicating canonical identifiers or maintaining a separate source history.
+      Local adoption resolves required references in the qualified consumer scope or
+      reports missing dependencies before writing. Dependency adoption is explicit.
+      The consumer's competent governance controls admission under existing authority.
+  - id: 01a237fd-7d4d-77a7-842c-96845876d11d
+    alias_id: DEC-0282
+    alias_name: bootstrap-and-restore-within-explicit-consumer-scope
+    summary: Authorize bounded and repeatable initialization and installed-baseline restoration.
+    rationale: >-
+      Check is read-only. Initialization creates only missing artifacts and preserves
+      existing content. Upgrading the package changes available source only. Explicit
+      restore affects only selected provenance-matched foundations. A changed previously
+      accepted working copy may be replaced as proposed when the admitted bytes and their
+      selection remain independently verifiable and unaffected by the apply. Otherwise
+      return a detached candidate for the ordinary consumer workflow. Preserve valid
+      local aliases and check the affected reference closure. Ambiguous identity or a
+      dangling reference blocks writes. Revival of superseded or retired intent follows
+      the consumer's existing revision governance.
+  - id: 01a237fd-7d4d-77a7-842c-96856bb12acd
+    alias_id: DEC-0283
+    alias_name: keep-orientation-derived-and-optional
+    summary: Use one optional capability-aware guide for retrieval and persistence.
+    rationale: >-
+      Apply existing orientation authority to the consumer scope and its actual host
+      capabilities. Preserve the distinction between upstream source and local candidate
+      or admitted intent. The curated YAML provides the primary conceptual context.
+invariants:
+  - id: 01a237fd-7d4d-77a7-842c-9686ed8afd3a
+    alias_id: INV-0331
+    alias_name: curated-source-is-exact-and-peer-host-equivalent
+    statement: Each published curated entry MUST resolve to equivalent exact source bytes in both peer-host packages and allow offline integrity verification.
+    scope: curated distribution
+    enforcement_level: must
+    enforcement_mechanism: test
+    verification_method: automated
+    rationale: Source identity and exact content are required for repeatable retrieval and adoption.
+    upheld_by_decisions: [01a237fd-7d4d-77a7-842c-9682a338d987]
+  - id: 01a237fd-7d4d-77a7-842c-9687ad2ee330
+    alias_id: INV-0332
+    alias_name: curated-writes-preserve-admitted-basis-and-closure
+    statement: A curated apply MUST preserve the independently selected admitted basis, UUID integrity, and the affected reference closure, and MUST apply only the validated, authorized write set as one recoverable change.
+    scope: consumer curated adoption and restoration
+    enforcement_level: must
+    enforcement_mechanism: design
+    verification_method: automated
+    rationale: Candidate persistence must preserve authority, unrelated intent, and reference integrity during failures and retries.
+    upheld_by_decisions: [01a237fd-7d4d-77a7-842c-968371003658, 01a237fd-7d4d-77a7-842c-96845876d11d]

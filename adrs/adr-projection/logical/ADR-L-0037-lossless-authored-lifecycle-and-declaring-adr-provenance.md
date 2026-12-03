@@ -5,8 +5,8 @@ artifact_kind: rendered_adr_markdown
 generator_id: adr-projection-markdown
 generator_version: 3
 hash_algorithm: sha256
-source_hash: 5b216a22af3855b53707efd021dd6cdf4c01ac4394faa12efb64b084e5f7d0d1
-rendered_hash: edfea053ed66ebb7a9f384be14185153ed2a13b7abc8eda0ddf9f607d33c070b
+source_hash: 4f3a14d50ef4ef85635b3c189188fb4e7ee811e334ebd972ca92cd7608ad1701
+rendered_hash: 5a723d3419b28cb4d5ccbe312ea58cb1f415205ff8f0da64bd6f7c48c2511f4b
 -->
 
 # ADR-L-0037: Lossless Authored Lifecycle and Declaring-ADR Provenance
@@ -279,6 +279,22 @@ decisions or invariants. Old authority remains valid for its exact versions.
 Current SCS selection and protocol 1.5 are unchanged; ACC 1.2 cannot select
 unqualified AI 1.3 or NM 2.5 through fallback or host options.
 
+For the explicitly selected expanded-alias capability, qualify the exact
+successor source, interpretation, and normalized-model selections for each
+advertised operation, plus the construction authority where construction is
+advertised. Earlier named selections remain scoped to their own routes. This
+selection also governs the source-width and normalized-constraint assumptions
+of ADR-L-0034 INV-0276 and INV-0277, ADR-L-0038 DEC-9015, and ADR-L-0039 DEC-9018
+for this capability only. A source or scope outside it follows retained
+authority or yields an explicit unsupported outcome. The literal alias_ref
+join still uses the exact validated alias strings. Preserve authored lifecycle,
+qualified source context, field and relationship semantics, minimal sealed
+roots, independently reconstructed representations, and whole-ledger equality
+for each Constructed result. Qualify the authorized width delta explicitly and
+retain all unrelated compatibility checks. ADR-L-0040 governs candidate revision,
+new SCFs, fresh qualification, and separate publication. Existing forward
+destination obligations remain governed under ADR-L-0042 DEC-9036.
+
 **Traceability**
 - Enforces: INV-0298
 - Refines: Compare complete expected and observed semantic ledgers for construction round trips (DEC-0268)
@@ -368,7 +384,7 @@ by this governance change.
 | INV-0295 | Inherited lifecycle MUST equal the unique qualified declaring ADR status for an explicitly selected built-in… | MUST / design | automated |
 | INV-0296 | Every inherited lifecycle MUST have independently verified AI-qualified metadata.ai_lifecycle_provenance bound to… | MUST / design | automated |
 | INV-0297 | Whole-ledger equality MUST compare the literal lifecycle and meaning-bearing contextual provenance under child… | MUST / design | automated |
-| INV-0298 | Successor construction MUST select exact ACC 1.3, AI 1.3 and NM 2.5 authority after publication; historical… | MUST / design | automated |
+| INV-0298 | Successor construction MUST select exact published authority for its declared capability. The original successor… | MUST / design | automated |
 | INV-0299 | Successor publication MUST prove exact source enum-domain inclusion in every selected normalized destination,… | MUST / design | automated |
 | INV-0300 | Acceptance of this ADR MUST NOT be treated as contract publication, interpreter implementation, Constructed support,… | MUST / design | automated |
 
@@ -466,7 +482,7 @@ Compare inherited lifecycle meaning and independently verify its authority.
 
 **Statement**
 
-Successor construction MUST select exact ACC 1.3, AI 1.3 and NM 2.5 authority after publication; historical authorities, SCFs, conformance and protocol 1.5 MUST remain immutable and MUST NOT silently select successor semantics.
+Successor construction MUST select exact published authority for its declared capability. The original successor selects ACC 1.3, AI 1.3 and NM 2.5, subject to the prospective refinements expressed by the governing decisions. Expanded-alias construction MUST use the exact qualified source and semantic selections under DEC-9006. Historical authorities, SCFs, conformance and protocol 1.5 MUST remain immutable and MUST NOT silently select successor semantics.
 
 **Scope:** semantic-authority
 

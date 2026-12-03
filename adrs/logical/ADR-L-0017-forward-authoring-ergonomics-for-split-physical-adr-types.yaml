@@ -67,22 +67,12 @@ decisions:
   alias_id: DEC-0072
   alias_name: retain-legacy-adr-p-parsing-and-validation-but-exclude-it-from-new-creation-ergonomics
 - id: 019fee89-e617-7a09-bc37-afd7ae0f2927
-  summary: Reserve ADR IDs 9000-9999 for exceptional allocation and exclude that range
-    from normal forward allocation
-  rationale: 'The high ADR ID range is needed for exceptional cases such as brownfield
-
-    imports, retained legacy artifacts pending migration, and other imported
-
-    records whose identity must be preserved. Normal authoring allocation
-
-    should stay below 9000 so it does not drift into that exceptional space.
-
-    '
-  consequences:
-    positive:
-    - Normal authoring remains in a predictable ID range below 9000
-    - The reserved high range stays available for exceptional/manual use
-    - Imported or retained legacy identities do not advance normal allocation counters
+  summary: >-
+    Use the general numeric allocation sequence for split ADRs
+  rationale: >-
+    Apply ADR-L-0016 DEC-0075 to successor authoring for logical, physical-system
+    and physical-component ADRs. Existing exceptional-band aliases remain valid under
+    their applicable authority. Historical allocation retains its pinned behavior.
   alias_id: DEC-0074
   alias_name: dec-0074-decision-migrated
 invariants:
@@ -107,24 +97,15 @@ invariants:
   alias_id: INV-0068
   alias_name: inv-0068
 - id: 019fee89-e617-723f-aa1f-e1c5b7f3a3e5
-  statement: 'ADR IDs `9000-9999` MUST be treated as a reserved exceptional allocation
-
-    range for cases such as brownfield imports, retained legacy artifacts
-
-    pending migration, and other imported records requiring preserved
-
-    identity. Standard forward authoring allocation MUST exclude that range.
-
-    '
+  statement: >-
+    Successor allocation for supported split ADR types MUST follow the numeric
+    progression and preservation rules of ADR-L-0016 INV-0071.
   scope: global
   enforcement_level: must
   enforcement_mechanism: design
   verification_method: automated
-  rationale: 'The allocator must remain aware of the reserved namespace so normal
-
-    authoring does not collide with imported or exceptional identities.
-
-    '
+  rationale: >-
+    The split ADR taxonomy has no separate successor allocation band.
   alias_id: INV-0070
   alias_name: inv-0070
 related_adrs:

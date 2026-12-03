@@ -5,8 +5,8 @@ artifact_kind: rendered_adr_markdown
 generator_id: adr-projection-markdown
 generator_version: 3
 hash_algorithm: sha256
-source_hash: 2fc9ab624750b5b37af2c3cc6fd66da4794b047c4a140fe3f5bdc0125a70a46c
-rendered_hash: 7c918fe1889b2dd7c5f964c850b3677d7fd171e4efd2272151a0066a276f7813
+source_hash: daaf1ffa1216a8b7bf222fad65d33cc0a51bf9509f8298adaf54466582d257d4
+rendered_hash: 195d0e5b8b6d45807bc74e53552e108ae1b08ea0d6c832008abd100e2e3eba02
 -->
 
 # ADR-L-0019: Canonical Entity Identity
@@ -102,7 +102,7 @@ Every normalized identity-bearing entity materializes `entity_type`; polymorphic
 
 **Rationale**
 
-Migration preserves the existing type-prefixed identifier as repository-local governed `alias_id`; admitted aliases are unique, stable by default, changed only by recorded review, never reused after retirement, and never alter UUID identity, with allocation/remap history distinguishing active, retired, reserved, and historical aliases.
+Migration preserves existing repository-local governed aliases and its pinned rules for history and reviewed remaps. Admitted aliases are unique and stable by default. A change to a valid admitted alias requires recorded review. An authorized successor apply enables mechanical repair by default and permits a repair-disabled apply. It may repair missing or malformed aliases, or reallocate an unadmitted claimant under DEC-0102, when qualified evidence establishes a unique disposition. Record repairs in the write set and preserve valid admitted owners and the exact admitted revision. A changed working revision gains no admission from the repair.
 
 ### DEC-0092 — Every identity-bearing record authors a stable-by-default recognition mnemonic `alias_name` matching `^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$` at 3–96 characters
 
@@ -170,7 +170,7 @@ External v1.3 references use provider-authoritative namespace, UUID, kind, and `
 
 **Rationale**
 
-Distinct entities claiming one UUID fail closed as integrity corruption; distinct UUIDs contesting one local alias preserve an admitted incumbent or otherwise fail pending explicit reviewed allocation, never reuse historical aliases, never change UUIDs or UUID endpoints, and never treat cross-namespace overlap as a repairable collision.
+Distinct entities claiming the same canonical identity within its namespace are an integrity failure. For a local alias conflict, preserve a demonstrable admitted incumbent and reallocate the unadmitted claimant only when repair is authorized and the disposition is unique. Otherwise report the ownership conflict for review under INV-0091. Keep separate namespaces distinct. Apply ADR-L-0016's historical non-reuse guarantee for the selected allocation policy. Preserve UUIDs and UUID endpoints. Read-only checks and released validation never persist repairs.
 
 ### DEC-0103 — Migration preflights before minting and records a complete authoritative identity map
 
@@ -519,6 +519,7 @@ Promoted from Design Journal outcome.
 - [ADR-L-0033](ADR-L-0033-governed-candidate-binding-for-authoring-construction.md)
 - [ADR-L-0034](ADR-L-0034-detached-normalized-semantic-equivalence-for-authoring-construction.md)
 - [ADR-L-0039](ADR-L-0039-forward-identity-representation-recipes.md)
+- [ADR-L-0044](ADR-L-0044-curated-architectural-intent.md)
 
 
 ## Architecture Relationships

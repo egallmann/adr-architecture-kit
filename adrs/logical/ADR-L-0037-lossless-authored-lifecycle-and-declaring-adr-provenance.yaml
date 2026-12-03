@@ -257,6 +257,22 @@ decisions:
     decisions or invariants. Old authority remains valid for its exact versions.
     Current SCS selection and protocol 1.5 are unchanged; ACC 1.2 cannot select
     unqualified AI 1.3 or NM 2.5 through fallback or host options.
+
+    For the explicitly selected expanded-alias capability, qualify the exact
+    successor source, interpretation, and normalized-model selections for each
+    advertised operation, plus the construction authority where construction is
+    advertised. Earlier named selections remain scoped to their own routes. This
+    selection also governs the source-width and normalized-constraint assumptions
+    of ADR-L-0034 INV-0276 and INV-0277, ADR-L-0038 DEC-9015, and ADR-L-0039 DEC-9018
+    for this capability only. A source or scope outside it follows retained
+    authority or yields an explicit unsupported outcome. The literal alias_ref
+    join still uses the exact validated alias strings. Preserve authored lifecycle,
+    qualified source context, field and relationship semantics, minimal sealed
+    roots, independently reconstructed representations, and whole-ledger equality
+    for each Constructed result. Qualify the authorized width delta explicitly and
+    retain all unrelated compatibility checks. ADR-L-0040 governs candidate revision,
+    new SCFs, fresh qualification, and separate publication. Existing forward
+    destination obligations remain governed under ADR-L-0042 DEC-9036.
   refines:
   - 01a10888-daba-75bc-a071-d34018be0d8e
   - 01a10888-daba-75bc-a071-d3416d58355d
@@ -398,9 +414,13 @@ invariants:
 - id: 01a16457-a08c-76a2-8c85-0c318059bd45
   alias_id: INV-0298
   alias_name: successor-selection-does-not-rebind-historical-authority
-  statement: Successor construction MUST select exact ACC 1.3, AI 1.3 and NM 2.5 authority after publication;
-    historical authorities, SCFs, conformance and protocol 1.5 MUST remain immutable and MUST NOT silently
-    select successor semantics.
+  statement: >-
+    Successor construction MUST select exact published authority for its declared
+    capability. The original successor selects ACC 1.3, AI 1.3 and NM 2.5, subject to
+    the prospective refinements expressed by the governing decisions. Expanded-alias
+    construction MUST use the exact qualified source and semantic selections under
+    DEC-9006. Historical authorities, SCFs, conformance and protocol 1.5 MUST remain
+    immutable and MUST NOT silently select successor semantics.
   scope: semantic-authority
   enforcement_level: must
   enforcement_mechanism: design

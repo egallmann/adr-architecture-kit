@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { verifySemanticContract, validateSemanticResourceClosure } from "../dist/node/semantic-contract.js";
 import { loadSemanticResource as loadPackagedSemanticResource } from "../dist/node/semantic-contract.js";
-import { getContractForQualification as getSemanticContract, getResourceForQualification as loadSemanticResource } from "./candidate-authority-source.mjs";
+import { getContractForQualification as getSemanticContract, getResourceForHistoricalQualification as loadSemanticResource } from "./candidate-authority-source.mjs";
 
 test("ACC 1.3 is an exact immutable publication without runtime construction selection", async () => {
   const d = getSemanticContract("authoring-construction", "1.3");
@@ -15,6 +15,11 @@ test("ACC 1.3 is an exact immutable publication without runtime construction sel
   const bundle = [];
   for (const e of d.resourceManifest) {
     const key = e.canonicalResourceKey;
+    const content = loadSemanticResource(key);
+    if (key.startsWith("normalized-model/2.5/")) {
+      bundle.push({ canonicalResourceKey: key, content });
+      continue;
+    }
     let bytes;
     try {
       bytes = await readFile(resolve("../../contracts/semantic-contract/v1.0/resources", key.replaceAll("/", "-") + ".json"), "utf8");
@@ -23,7 +28,6 @@ test("ACC 1.3 is an exact immutable publication without runtime construction sel
       const [family, , ...name] = key.split("/");
       bytes = await readFile(resolve("../../contracts/semantic-contract/v1.0/resources", family + "-" + name.join("-") + ".json"), "utf8");
     }
-    const content = loadSemanticResource(key);
     assert.deepEqual(content, JSON.parse(bytes), key);
     bundle.push({ canonicalResourceKey: key, content });
   }

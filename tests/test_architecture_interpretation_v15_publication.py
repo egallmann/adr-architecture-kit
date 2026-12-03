@@ -39,7 +39,7 @@ def resource(name: str) -> Any:
 
 @pytest.fixture(scope="module")
 def snapshot_baseline() -> dict[str, Any]:
-    values = {P + n: resource(n) for n in publication.NAMES}
+    values = {P + n: resource(n) for n in (*publication.NAMES, *publication.EXPANDED_RESOURCES)}
     values[P + "contract"] = publication.read(ROOT, P + "contract")
     return values
 
@@ -333,8 +333,9 @@ def test_recomputed_valid_closure_cannot_authorize_an_invalid_recipe(
                 refresh(v)
 
     for _ in range(4):
-        for key in [P + n for n in publication.NAMES]:
-            refresh(snapshot[key])
+        for key, value in snapshot.items():
+            if key != P + "contract":
+                refresh(value)
     original = snapshot[P + "contract"]
     manifest = []
     for member in original["resourceManifest"]:

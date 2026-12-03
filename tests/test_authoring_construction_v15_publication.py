@@ -25,6 +25,7 @@ from tests.candidate_authority_source import (
     load_semantic_resource_for_qualification as load_semantic_resource,
 )
 from scripts import qualify_acc15_publication as publication
+from scripts.qualify_ai15_publication import current_nm_qualifications
 from scripts.generate_semantic_contract_assets import definition, digest, discovered_dependencies
 from tests.test_authoring_construction_v11_contract import _minimal_acc11_request
 
@@ -73,19 +74,22 @@ def validator() -> Callable[[str], Draft202012Validator]:
 def request() -> dict[str, Any]:
     value = _minimal_acc11_request()
     historical = publication.historical_resource(ROOT, "authoring-construction/1.3/schema")
-    for target, selector in (
-        ("normalized_model", "exact_nm25_closure"),
-        ("authoring", "exact_authoring17_closure"),
-    ):
-        properties = historical["$defs"][selector]["properties"]
-        value["basis"][target] = {
-            "family": properties["family"]["const"],
-            "version": properties["version"]["const"],
-            "resources": properties["resources"]["items"]["enum"],
-        }
-    value["basis"]["normalized_model"]["semantic_contract_fingerprint"] = (
-        publication.selected_nm_fingerprint(ROOT)
-    )
+    properties = historical["$defs"]["exact_authoring17_closure"]["properties"]
+    value["basis"]["authoring"] = {
+        "family": properties["family"]["const"],
+        "version": properties["version"]["const"],
+        "resources": properties["resources"]["items"]["enum"],
+    }
+    nm = get_semantic_contract("normalized-model", "2.5")
+    value["basis"]["normalized_model"] = {
+        "family": "normalized-model",
+        "version": "2.5",
+        "semantic_contract_fingerprint": nm.semantic_contract_fingerprint,
+        "resources": [
+            {"canonical_resource_key": m.canonical_resource_key, "content_digest": m.content_digest}
+            for m in nm.resource_manifest
+        ],
+    }
     value["contract_version"] = "1.5"
     value["basis"]["acc"].update(version="1.5", semantic_contract_fingerprint=SCF)
     ai = get_semantic_contract("architecture-interpretation", "1.5")
@@ -243,6 +247,7 @@ def test_all_54_actual_recipe_definition_alternatives(
 
 def test_actual_inherited_producers_labels_and_binding_rules_remain_qualified() -> None:
     prior = load_semantic_resource("architecture-interpretation/1.4/required-output-derivations")
+    prior = current_nm_qualifications(ROOT, prior)
     previous = {
         (t["semantic_type"], e["destination"]): e for t in prior["types"] for e in t["outputs"]
     }

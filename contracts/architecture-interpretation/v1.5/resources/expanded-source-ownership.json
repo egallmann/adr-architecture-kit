@@ -1,0 +1,828 @@
+{
+  "resource": "architecture-interpretation/1.5/expanded-source-ownership",
+  "source_contract": "authoring@1.8",
+  "output_contract": "normalized-model@2.5",
+  "output_authority": {
+    "family": "normalized-model",
+    "version": "2.5",
+    "semantic_contract_fingerprint": "scf:v1:sha256:c54037d28a807656b331250553517074070e67043842d106273204571059cdd0"
+  },
+  "semanticDependencies": [
+    "architecture-interpretation/1.3/lifecycle-ownership",
+    "authoring/1.8/schema/adr-common.schema",
+    "authoring/1.8/schema/adr-logical.schema",
+    "authoring/1.8/schema/adr-physical-component.schema",
+    "authoring/1.8/schema/adr-physical-system.schema",
+    "normalized-model/2.5/schema/normalized-entity.schema"
+  ],
+  "rules": {
+    "lifecycle": "literal_declaring_adr_status",
+    "qualification_basis": "independently_verified_sealed_minimal_source_roots",
+    "owner_identity": "declaring_ADR_canonical_UUIDv7_from_id",
+    "reference_only": "never_a_definition_or_declaring_owner",
+    "wildcard_meaning": "schema_items_only_not_runtime_identity_or_order",
+    "missing_lifecycle_provenance": "Unavailable",
+    "ambiguous_or_competing_established_ownership": "Rejected",
+    "unqualified_rule_or_authority": "Unavailable",
+    "unresolved_dependency": "Unresolved_only_if_governed_resolution_established_it",
+    "partial_interpretation": "never_a_complete_qualified_result",
+    "precedence": [
+      "Rejected",
+      "Unavailable",
+      "Unresolved"
+    ],
+    "not_implied": [
+      "implementation",
+      "deployment",
+      "operation",
+      "effectivity",
+      "admission",
+      "independent_child_approval"
+    ],
+    "excluded": [
+      "entity/normative_proposition",
+      "entity/extension",
+      "relationship/*",
+      "value/*",
+      "unqualified_standalone_fragment"
+    ],
+    "forbidden_owner_derivation": [
+      "filename",
+      "path",
+      "source_pointer",
+      "array_index",
+      "traversal_order",
+      "root_position",
+      "request_key",
+      "reference"
+    ],
+    "source_bytes": "unchanged",
+    "canonical_identities": "preserved_no_new_identity",
+    "additional_composition_bindings": false
+  },
+  "rows": [
+    {
+      "rule_id": "declaring-lifecycle.adr-logical.architectural_boundaries",
+      "declaring_adr_semantic_type": "adr/logical",
+      "parent_semantic_type": "adr/logical",
+      "child_semantic_type": "entity/boundary",
+      "source_schema": {
+        "canonical_resource_key": "authoring/1.8/schema/adr-logical.schema",
+        "content_digest": "sha256:7cfba26f72dae9fda89e46a1a1145576e6f2c3f7378bf07aed764558e021f441",
+        "schema_pointer": ""
+      },
+      "parent_schema": {
+        "canonical_resource_key": "authoring/1.8/schema/adr-logical.schema",
+        "content_digest": "sha256:7cfba26f72dae9fda89e46a1a1145576e6f2c3f7378bf07aed764558e021f441",
+        "schema_pointer": ""
+      },
+      "child_schema": {
+        "canonical_resource_key": "authoring/1.8/schema/adr-common.schema",
+        "content_digest": "sha256:2c5be39c2beacd643a848f834edceb1cd32dfb509d0d1252f502f3da32f9d6e4",
+        "schema_pointer": "/definitions/boundary"
+      },
+      "ownership_schema_path": [
+        {
+          "canonical_resource_key": "authoring/1.8/schema/adr-logical.schema",
+          "content_digest": "sha256:7cfba26f72dae9fda89e46a1a1145576e6f2c3f7378bf07aed764558e021f441",
+          "schema_pointer": "/properties/architectural_boundaries/items"
+        }
+      ],
+      "source_instance_pattern": "/architectural_boundaries/*",
+      "declaring_adr_identity_selector": "/id",
+      "parent_identity_selector": "/id",
+      "child_identity_selector": "/id",
+      "status_semantic_field_key": "adr/logical#/status",
+      "status_source_authority": {
+        "family": "authoring",
+        "version": "1.8",
+        "canonical_resource_key": "authoring/1.8/schema/adr-logical.schema",
+        "content_digest": "sha256:7cfba26f72dae9fda89e46a1a1145576e6f2c3f7378bf07aed764558e021f441",
+        "schema_pointer": "/properties/status"
+      },
+      "governing_rule": "literal_declaring_adr_status",
+      "value_destination": "/lifecycle_stage",
+      "canonical_identity": "preserve_established_uuidv7",
+      "shared_system_descriptor": "not_applicable"
+    },
+    {
+      "rule_id": "declaring-lifecycle.adr-logical.capabilities",
+      "declaring_adr_semantic_type": "adr/logical",
+      "parent_semantic_type": "adr/logical",
+      "child_semantic_type": "entity/capability",
+      "source_schema": {
+        "canonical_resource_key": "authoring/1.8/schema/adr-logical.schema",
+        "content_digest": "sha256:7cfba26f72dae9fda89e46a1a1145576e6f2c3f7378bf07aed764558e021f441",
+        "schema_pointer": ""
+      },
+      "parent_schema": {
+        "canonical_resource_key": "authoring/1.8/schema/adr-logical.schema",
+        "content_digest": "sha256:7cfba26f72dae9fda89e46a1a1145576e6f2c3f7378bf07aed764558e021f441",
+        "schema_pointer": ""
+      },
+      "child_schema": {
+        "canonical_resource_key": "authoring/1.8/schema/adr-common.schema",
+        "content_digest": "sha256:2c5be39c2beacd643a848f834edceb1cd32dfb509d0d1252f502f3da32f9d6e4",
+        "schema_pointer": "/definitions/capability"
+      },
+      "ownership_schema_path": [
+        {
+          "canonical_resource_key": "authoring/1.8/schema/adr-logical.schema",
+          "content_digest": "sha256:7cfba26f72dae9fda89e46a1a1145576e6f2c3f7378bf07aed764558e021f441",
+          "schema_pointer": "/properties/capabilities/items"
+        }
+      ],
+      "source_instance_pattern": "/capabilities/*",
+      "declaring_adr_identity_selector": "/id",
+      "parent_identity_selector": "/id",
+      "child_identity_selector": "/id",
+      "status_semantic_field_key": "adr/logical#/status",
+      "status_source_authority": {
+        "family": "authoring",
+        "version": "1.8",
+        "canonical_resource_key": "authoring/1.8/schema/adr-logical.schema",
+        "content_digest": "sha256:7cfba26f72dae9fda89e46a1a1145576e6f2c3f7378bf07aed764558e021f441",
+        "schema_pointer": "/properties/status"
+      },
+      "governing_rule": "literal_declaring_adr_status",
+      "value_destination": "/lifecycle_stage",
+      "canonical_identity": "preserve_established_uuidv7",
+      "shared_system_descriptor": "not_applicable"
+    },
+    {
+      "rule_id": "declaring-lifecycle.adr-logical.contracts",
+      "declaring_adr_semantic_type": "adr/logical",
+      "parent_semantic_type": "adr/logical",
+      "child_semantic_type": "entity/contract",
+      "source_schema": {
+        "canonical_resource_key": "authoring/1.8/schema/adr-logical.schema",
+        "content_digest": "sha256:7cfba26f72dae9fda89e46a1a1145576e6f2c3f7378bf07aed764558e021f441",
+        "schema_pointer": ""
+      },
+      "parent_schema": {
+        "canonical_resource_key": "authoring/1.8/schema/adr-logical.schema",
+        "content_digest": "sha256:7cfba26f72dae9fda89e46a1a1145576e6f2c3f7378bf07aed764558e021f441",
+        "schema_pointer": ""
+      },
+      "child_schema": {
+        "canonical_resource_key": "authoring/1.8/schema/adr-common.schema",
+        "content_digest": "sha256:2c5be39c2beacd643a848f834edceb1cd32dfb509d0d1252f502f3da32f9d6e4",
+        "schema_pointer": "/definitions/contract"
+      },
+      "ownership_schema_path": [
+        {
+          "canonical_resource_key": "authoring/1.8/schema/adr-logical.schema",
+          "content_digest": "sha256:7cfba26f72dae9fda89e46a1a1145576e6f2c3f7378bf07aed764558e021f441",
+          "schema_pointer": "/properties/contracts/items"
+        }
+      ],
+      "source_instance_pattern": "/contracts/*",
+      "declaring_adr_identity_selector": "/id",
+      "parent_identity_selector": "/id",
+      "child_identity_selector": "/id",
+      "status_semantic_field_key": "adr/logical#/status",
+      "status_source_authority": {
+        "family": "authoring",
+        "version": "1.8",
+        "canonical_resource_key": "authoring/1.8/schema/adr-logical.schema",
+        "content_digest": "sha256:7cfba26f72dae9fda89e46a1a1145576e6f2c3f7378bf07aed764558e021f441",
+        "schema_pointer": "/properties/status"
+      },
+      "governing_rule": "literal_declaring_adr_status",
+      "value_destination": "/lifecycle_stage",
+      "canonical_identity": "preserve_established_uuidv7",
+      "shared_system_descriptor": "not_applicable"
+    },
+    {
+      "rule_id": "declaring-lifecycle.adr-logical.decisions",
+      "declaring_adr_semantic_type": "adr/logical",
+      "parent_semantic_type": "adr/logical",
+      "child_semantic_type": "entity/decision",
+      "source_schema": {
+        "canonical_resource_key": "authoring/1.8/schema/adr-logical.schema",
+        "content_digest": "sha256:7cfba26f72dae9fda89e46a1a1145576e6f2c3f7378bf07aed764558e021f441",
+        "schema_pointer": ""
+      },
+      "parent_schema": {
+        "canonical_resource_key": "authoring/1.8/schema/adr-logical.schema",
+        "content_digest": "sha256:7cfba26f72dae9fda89e46a1a1145576e6f2c3f7378bf07aed764558e021f441",
+        "schema_pointer": ""
+      },
+      "child_schema": {
+        "canonical_resource_key": "authoring/1.8/schema/adr-common.schema",
+        "content_digest": "sha256:2c5be39c2beacd643a848f834edceb1cd32dfb509d0d1252f502f3da32f9d6e4",
+        "schema_pointer": "/definitions/decision"
+      },
+      "ownership_schema_path": [
+        {
+          "canonical_resource_key": "authoring/1.8/schema/adr-logical.schema",
+          "content_digest": "sha256:7cfba26f72dae9fda89e46a1a1145576e6f2c3f7378bf07aed764558e021f441",
+          "schema_pointer": "/properties/decisions/items"
+        }
+      ],
+      "source_instance_pattern": "/decisions/*",
+      "declaring_adr_identity_selector": "/id",
+      "parent_identity_selector": "/id",
+      "child_identity_selector": "/id",
+      "status_semantic_field_key": "adr/logical#/status",
+      "status_source_authority": {
+        "family": "authoring",
+        "version": "1.8",
+        "canonical_resource_key": "authoring/1.8/schema/adr-logical.schema",
+        "content_digest": "sha256:7cfba26f72dae9fda89e46a1a1145576e6f2c3f7378bf07aed764558e021f441",
+        "schema_pointer": "/properties/status"
+      },
+      "governing_rule": "literal_declaring_adr_status",
+      "value_destination": "/lifecycle_stage",
+      "canonical_identity": "preserve_established_uuidv7",
+      "shared_system_descriptor": "not_applicable"
+    },
+    {
+      "rule_id": "declaring-lifecycle.adr-logical.evidence_expectations",
+      "declaring_adr_semantic_type": "adr/logical",
+      "parent_semantic_type": "adr/logical",
+      "child_semantic_type": "entity/evidence_expectation",
+      "source_schema": {
+        "canonical_resource_key": "authoring/1.8/schema/adr-logical.schema",
+        "content_digest": "sha256:7cfba26f72dae9fda89e46a1a1145576e6f2c3f7378bf07aed764558e021f441",
+        "schema_pointer": ""
+      },
+      "parent_schema": {
+        "canonical_resource_key": "authoring/1.8/schema/adr-logical.schema",
+        "content_digest": "sha256:7cfba26f72dae9fda89e46a1a1145576e6f2c3f7378bf07aed764558e021f441",
+        "schema_pointer": ""
+      },
+      "child_schema": {
+        "canonical_resource_key": "authoring/1.8/schema/adr-common.schema",
+        "content_digest": "sha256:2c5be39c2beacd643a848f834edceb1cd32dfb509d0d1252f502f3da32f9d6e4",
+        "schema_pointer": "/definitions/evidence_expectation"
+      },
+      "ownership_schema_path": [
+        {
+          "canonical_resource_key": "authoring/1.8/schema/adr-logical.schema",
+          "content_digest": "sha256:7cfba26f72dae9fda89e46a1a1145576e6f2c3f7378bf07aed764558e021f441",
+          "schema_pointer": "/properties/evidence_expectations/items"
+        }
+      ],
+      "source_instance_pattern": "/evidence_expectations/*",
+      "declaring_adr_identity_selector": "/id",
+      "parent_identity_selector": "/id",
+      "child_identity_selector": "/id",
+      "status_semantic_field_key": "adr/logical#/status",
+      "status_source_authority": {
+        "family": "authoring",
+        "version": "1.8",
+        "canonical_resource_key": "authoring/1.8/schema/adr-logical.schema",
+        "content_digest": "sha256:7cfba26f72dae9fda89e46a1a1145576e6f2c3f7378bf07aed764558e021f441",
+        "schema_pointer": "/properties/status"
+      },
+      "governing_rule": "literal_declaring_adr_status",
+      "value_destination": "/lifecycle_stage",
+      "canonical_identity": "preserve_established_uuidv7",
+      "shared_system_descriptor": "not_applicable"
+    },
+    {
+      "rule_id": "declaring-lifecycle.adr-logical.gaps",
+      "declaring_adr_semantic_type": "adr/logical",
+      "parent_semantic_type": "adr/logical",
+      "child_semantic_type": "entity/gap",
+      "source_schema": {
+        "canonical_resource_key": "authoring/1.8/schema/adr-logical.schema",
+        "content_digest": "sha256:7cfba26f72dae9fda89e46a1a1145576e6f2c3f7378bf07aed764558e021f441",
+        "schema_pointer": ""
+      },
+      "parent_schema": {
+        "canonical_resource_key": "authoring/1.8/schema/adr-logical.schema",
+        "content_digest": "sha256:7cfba26f72dae9fda89e46a1a1145576e6f2c3f7378bf07aed764558e021f441",
+        "schema_pointer": ""
+      },
+      "child_schema": {
+        "canonical_resource_key": "authoring/1.8/schema/adr-common.schema",
+        "content_digest": "sha256:2c5be39c2beacd643a848f834edceb1cd32dfb509d0d1252f502f3da32f9d6e4",
+        "schema_pointer": "/definitions/gap"
+      },
+      "ownership_schema_path": [
+        {
+          "canonical_resource_key": "authoring/1.8/schema/adr-logical.schema",
+          "content_digest": "sha256:7cfba26f72dae9fda89e46a1a1145576e6f2c3f7378bf07aed764558e021f441",
+          "schema_pointer": "/properties/gaps/items"
+        }
+      ],
+      "source_instance_pattern": "/gaps/*",
+      "declaring_adr_identity_selector": "/id",
+      "parent_identity_selector": "/id",
+      "child_identity_selector": "/id",
+      "status_semantic_field_key": "adr/logical#/status",
+      "status_source_authority": {
+        "family": "authoring",
+        "version": "1.8",
+        "canonical_resource_key": "authoring/1.8/schema/adr-logical.schema",
+        "content_digest": "sha256:7cfba26f72dae9fda89e46a1a1145576e6f2c3f7378bf07aed764558e021f441",
+        "schema_pointer": "/properties/status"
+      },
+      "governing_rule": "literal_declaring_adr_status",
+      "value_destination": "/lifecycle_stage",
+      "canonical_identity": "preserve_established_uuidv7",
+      "shared_system_descriptor": "not_applicable"
+    },
+    {
+      "rule_id": "declaring-lifecycle.adr-logical.invariants",
+      "declaring_adr_semantic_type": "adr/logical",
+      "parent_semantic_type": "adr/logical",
+      "child_semantic_type": "entity/invariant",
+      "source_schema": {
+        "canonical_resource_key": "authoring/1.8/schema/adr-logical.schema",
+        "content_digest": "sha256:7cfba26f72dae9fda89e46a1a1145576e6f2c3f7378bf07aed764558e021f441",
+        "schema_pointer": ""
+      },
+      "parent_schema": {
+        "canonical_resource_key": "authoring/1.8/schema/adr-logical.schema",
+        "content_digest": "sha256:7cfba26f72dae9fda89e46a1a1145576e6f2c3f7378bf07aed764558e021f441",
+        "schema_pointer": ""
+      },
+      "child_schema": {
+        "canonical_resource_key": "authoring/1.8/schema/adr-common.schema",
+        "content_digest": "sha256:2c5be39c2beacd643a848f834edceb1cd32dfb509d0d1252f502f3da32f9d6e4",
+        "schema_pointer": "/definitions/invariant"
+      },
+      "ownership_schema_path": [
+        {
+          "canonical_resource_key": "authoring/1.8/schema/adr-logical.schema",
+          "content_digest": "sha256:7cfba26f72dae9fda89e46a1a1145576e6f2c3f7378bf07aed764558e021f441",
+          "schema_pointer": "/properties/invariants/items"
+        }
+      ],
+      "source_instance_pattern": "/invariants/*",
+      "declaring_adr_identity_selector": "/id",
+      "parent_identity_selector": "/id",
+      "child_identity_selector": "/id",
+      "status_semantic_field_key": "adr/logical#/status",
+      "status_source_authority": {
+        "family": "authoring",
+        "version": "1.8",
+        "canonical_resource_key": "authoring/1.8/schema/adr-logical.schema",
+        "content_digest": "sha256:7cfba26f72dae9fda89e46a1a1145576e6f2c3f7378bf07aed764558e021f441",
+        "schema_pointer": "/properties/status"
+      },
+      "governing_rule": "literal_declaring_adr_status",
+      "value_destination": "/lifecycle_stage",
+      "canonical_identity": "preserve_established_uuidv7",
+      "shared_system_descriptor": "not_applicable"
+    },
+    {
+      "rule_id": "declaring-lifecycle.adr-physical-component.component_specifications",
+      "declaring_adr_semantic_type": "adr/physical-component",
+      "parent_semantic_type": "adr/physical-component",
+      "child_semantic_type": "entity/component",
+      "source_schema": {
+        "canonical_resource_key": "authoring/1.8/schema/adr-physical-component.schema",
+        "content_digest": "sha256:e6eb6075d19f4c2fdfd8389f6f31c45cc7a86dafa6dd7f71abaae865d03e3a58",
+        "schema_pointer": ""
+      },
+      "parent_schema": {
+        "canonical_resource_key": "authoring/1.8/schema/adr-physical-component.schema",
+        "content_digest": "sha256:e6eb6075d19f4c2fdfd8389f6f31c45cc7a86dafa6dd7f71abaae865d03e3a58",
+        "schema_pointer": ""
+      },
+      "child_schema": {
+        "canonical_resource_key": "authoring/1.8/schema/adr-common.schema",
+        "content_digest": "sha256:2c5be39c2beacd643a848f834edceb1cd32dfb509d0d1252f502f3da32f9d6e4",
+        "schema_pointer": "/definitions/component"
+      },
+      "ownership_schema_path": [
+        {
+          "canonical_resource_key": "authoring/1.8/schema/adr-physical-component.schema",
+          "content_digest": "sha256:e6eb6075d19f4c2fdfd8389f6f31c45cc7a86dafa6dd7f71abaae865d03e3a58",
+          "schema_pointer": "/properties/component_specifications/items"
+        }
+      ],
+      "source_instance_pattern": "/component_specifications/*",
+      "declaring_adr_identity_selector": "/id",
+      "parent_identity_selector": "/id",
+      "child_identity_selector": "/id",
+      "status_semantic_field_key": "adr/physical-component#/status",
+      "status_source_authority": {
+        "family": "authoring",
+        "version": "1.8",
+        "canonical_resource_key": "authoring/1.8/schema/adr-physical-component.schema",
+        "content_digest": "sha256:e6eb6075d19f4c2fdfd8389f6f31c45cc7a86dafa6dd7f71abaae865d03e3a58",
+        "schema_pointer": "/properties/status"
+      },
+      "governing_rule": "literal_declaring_adr_status",
+      "value_destination": "/lifecycle_stage",
+      "canonical_identity": "preserve_established_uuidv7",
+      "shared_system_descriptor": "not_applicable"
+    },
+    {
+      "rule_id": "declaring-lifecycle.adr-physical-component.component_specifications.interfaces",
+      "declaring_adr_semantic_type": "adr/physical-component",
+      "parent_semantic_type": "entity/component",
+      "child_semantic_type": "entity/interface",
+      "source_schema": {
+        "canonical_resource_key": "authoring/1.8/schema/adr-physical-component.schema",
+        "content_digest": "sha256:e6eb6075d19f4c2fdfd8389f6f31c45cc7a86dafa6dd7f71abaae865d03e3a58",
+        "schema_pointer": ""
+      },
+      "parent_schema": {
+        "canonical_resource_key": "authoring/1.8/schema/adr-common.schema",
+        "content_digest": "sha256:2c5be39c2beacd643a848f834edceb1cd32dfb509d0d1252f502f3da32f9d6e4",
+        "schema_pointer": "/definitions/component"
+      },
+      "child_schema": {
+        "canonical_resource_key": "authoring/1.8/schema/adr-common.schema",
+        "content_digest": "sha256:2c5be39c2beacd643a848f834edceb1cd32dfb509d0d1252f502f3da32f9d6e4",
+        "schema_pointer": "/definitions/interface"
+      },
+      "ownership_schema_path": [
+        {
+          "canonical_resource_key": "authoring/1.8/schema/adr-physical-component.schema",
+          "content_digest": "sha256:e6eb6075d19f4c2fdfd8389f6f31c45cc7a86dafa6dd7f71abaae865d03e3a58",
+          "schema_pointer": "/properties/component_specifications/items"
+        },
+        {
+          "canonical_resource_key": "authoring/1.8/schema/adr-common.schema",
+          "content_digest": "sha256:2c5be39c2beacd643a848f834edceb1cd32dfb509d0d1252f502f3da32f9d6e4",
+          "schema_pointer": "/definitions/component/properties/interfaces/items"
+        }
+      ],
+      "source_instance_pattern": "/component_specifications/*/interfaces/*",
+      "declaring_adr_identity_selector": "/id",
+      "parent_identity_selector": "/id",
+      "child_identity_selector": "/id",
+      "status_semantic_field_key": "adr/physical-component#/status",
+      "status_source_authority": {
+        "family": "authoring",
+        "version": "1.8",
+        "canonical_resource_key": "authoring/1.8/schema/adr-physical-component.schema",
+        "content_digest": "sha256:e6eb6075d19f4c2fdfd8389f6f31c45cc7a86dafa6dd7f71abaae865d03e3a58",
+        "schema_pointer": "/properties/status"
+      },
+      "governing_rule": "literal_declaring_adr_status",
+      "value_destination": "/lifecycle_stage",
+      "canonical_identity": "preserve_established_uuidv7",
+      "shared_system_descriptor": "not_applicable"
+    },
+    {
+      "rule_id": "declaring-lifecycle.adr-physical-component.evidence_expectations",
+      "declaring_adr_semantic_type": "adr/physical-component",
+      "parent_semantic_type": "adr/physical-component",
+      "child_semantic_type": "entity/evidence_expectation",
+      "source_schema": {
+        "canonical_resource_key": "authoring/1.8/schema/adr-physical-component.schema",
+        "content_digest": "sha256:e6eb6075d19f4c2fdfd8389f6f31c45cc7a86dafa6dd7f71abaae865d03e3a58",
+        "schema_pointer": ""
+      },
+      "parent_schema": {
+        "canonical_resource_key": "authoring/1.8/schema/adr-physical-component.schema",
+        "content_digest": "sha256:e6eb6075d19f4c2fdfd8389f6f31c45cc7a86dafa6dd7f71abaae865d03e3a58",
+        "schema_pointer": ""
+      },
+      "child_schema": {
+        "canonical_resource_key": "authoring/1.8/schema/adr-common.schema",
+        "content_digest": "sha256:2c5be39c2beacd643a848f834edceb1cd32dfb509d0d1252f502f3da32f9d6e4",
+        "schema_pointer": "/definitions/evidence_expectation"
+      },
+      "ownership_schema_path": [
+        {
+          "canonical_resource_key": "authoring/1.8/schema/adr-physical-component.schema",
+          "content_digest": "sha256:e6eb6075d19f4c2fdfd8389f6f31c45cc7a86dafa6dd7f71abaae865d03e3a58",
+          "schema_pointer": "/properties/evidence_expectations/items"
+        }
+      ],
+      "source_instance_pattern": "/evidence_expectations/*",
+      "declaring_adr_identity_selector": "/id",
+      "parent_identity_selector": "/id",
+      "child_identity_selector": "/id",
+      "status_semantic_field_key": "adr/physical-component#/status",
+      "status_source_authority": {
+        "family": "authoring",
+        "version": "1.8",
+        "canonical_resource_key": "authoring/1.8/schema/adr-physical-component.schema",
+        "content_digest": "sha256:e6eb6075d19f4c2fdfd8389f6f31c45cc7a86dafa6dd7f71abaae865d03e3a58",
+        "schema_pointer": "/properties/status"
+      },
+      "governing_rule": "literal_declaring_adr_status",
+      "value_destination": "/lifecycle_stage",
+      "canonical_identity": "preserve_established_uuidv7",
+      "shared_system_descriptor": "not_applicable"
+    },
+    {
+      "rule_id": "declaring-lifecycle.adr-physical-component.gaps",
+      "declaring_adr_semantic_type": "adr/physical-component",
+      "parent_semantic_type": "adr/physical-component",
+      "child_semantic_type": "entity/gap",
+      "source_schema": {
+        "canonical_resource_key": "authoring/1.8/schema/adr-physical-component.schema",
+        "content_digest": "sha256:e6eb6075d19f4c2fdfd8389f6f31c45cc7a86dafa6dd7f71abaae865d03e3a58",
+        "schema_pointer": ""
+      },
+      "parent_schema": {
+        "canonical_resource_key": "authoring/1.8/schema/adr-physical-component.schema",
+        "content_digest": "sha256:e6eb6075d19f4c2fdfd8389f6f31c45cc7a86dafa6dd7f71abaae865d03e3a58",
+        "schema_pointer": ""
+      },
+      "child_schema": {
+        "canonical_resource_key": "authoring/1.8/schema/adr-common.schema",
+        "content_digest": "sha256:2c5be39c2beacd643a848f834edceb1cd32dfb509d0d1252f502f3da32f9d6e4",
+        "schema_pointer": "/definitions/gap"
+      },
+      "ownership_schema_path": [
+        {
+          "canonical_resource_key": "authoring/1.8/schema/adr-physical-component.schema",
+          "content_digest": "sha256:e6eb6075d19f4c2fdfd8389f6f31c45cc7a86dafa6dd7f71abaae865d03e3a58",
+          "schema_pointer": "/properties/gaps/items"
+        }
+      ],
+      "source_instance_pattern": "/gaps/*",
+      "declaring_adr_identity_selector": "/id",
+      "parent_identity_selector": "/id",
+      "child_identity_selector": "/id",
+      "status_semantic_field_key": "adr/physical-component#/status",
+      "status_source_authority": {
+        "family": "authoring",
+        "version": "1.8",
+        "canonical_resource_key": "authoring/1.8/schema/adr-physical-component.schema",
+        "content_digest": "sha256:e6eb6075d19f4c2fdfd8389f6f31c45cc7a86dafa6dd7f71abaae865d03e3a58",
+        "schema_pointer": "/properties/status"
+      },
+      "governing_rule": "literal_declaring_adr_status",
+      "value_destination": "/lifecycle_stage",
+      "canonical_identity": "preserve_established_uuidv7",
+      "shared_system_descriptor": "not_applicable"
+    },
+    {
+      "rule_id": "declaring-lifecycle.adr-physical-component.implementation_decisions",
+      "declaring_adr_semantic_type": "adr/physical-component",
+      "parent_semantic_type": "adr/physical-component",
+      "child_semantic_type": "entity/implementation_decision",
+      "source_schema": {
+        "canonical_resource_key": "authoring/1.8/schema/adr-physical-component.schema",
+        "content_digest": "sha256:e6eb6075d19f4c2fdfd8389f6f31c45cc7a86dafa6dd7f71abaae865d03e3a58",
+        "schema_pointer": ""
+      },
+      "parent_schema": {
+        "canonical_resource_key": "authoring/1.8/schema/adr-physical-component.schema",
+        "content_digest": "sha256:e6eb6075d19f4c2fdfd8389f6f31c45cc7a86dafa6dd7f71abaae865d03e3a58",
+        "schema_pointer": ""
+      },
+      "child_schema": {
+        "canonical_resource_key": "authoring/1.8/schema/adr-common.schema",
+        "content_digest": "sha256:2c5be39c2beacd643a848f834edceb1cd32dfb509d0d1252f502f3da32f9d6e4",
+        "schema_pointer": "/definitions/implementation_decision"
+      },
+      "ownership_schema_path": [
+        {
+          "canonical_resource_key": "authoring/1.8/schema/adr-physical-component.schema",
+          "content_digest": "sha256:e6eb6075d19f4c2fdfd8389f6f31c45cc7a86dafa6dd7f71abaae865d03e3a58",
+          "schema_pointer": "/properties/implementation_decisions/items"
+        }
+      ],
+      "source_instance_pattern": "/implementation_decisions/*",
+      "declaring_adr_identity_selector": "/id",
+      "parent_identity_selector": "/id",
+      "child_identity_selector": "/id",
+      "status_semantic_field_key": "adr/physical-component#/status",
+      "status_source_authority": {
+        "family": "authoring",
+        "version": "1.8",
+        "canonical_resource_key": "authoring/1.8/schema/adr-physical-component.schema",
+        "content_digest": "sha256:e6eb6075d19f4c2fdfd8389f6f31c45cc7a86dafa6dd7f71abaae865d03e3a58",
+        "schema_pointer": "/properties/status"
+      },
+      "governing_rule": "literal_declaring_adr_status",
+      "value_destination": "/lifecycle_stage",
+      "canonical_identity": "preserve_established_uuidv7",
+      "shared_system_descriptor": "not_applicable"
+    },
+    {
+      "rule_id": "declaring-lifecycle.adr-physical-system.data_flows",
+      "declaring_adr_semantic_type": "adr/physical-system",
+      "parent_semantic_type": "adr/physical-system",
+      "child_semantic_type": "entity/data_flow",
+      "source_schema": {
+        "canonical_resource_key": "authoring/1.8/schema/adr-physical-system.schema",
+        "content_digest": "sha256:6782afcfe7a366596583840690294a9f46adf6d20a86fe9bc6487da430b87b44",
+        "schema_pointer": ""
+      },
+      "parent_schema": {
+        "canonical_resource_key": "authoring/1.8/schema/adr-physical-system.schema",
+        "content_digest": "sha256:6782afcfe7a366596583840690294a9f46adf6d20a86fe9bc6487da430b87b44",
+        "schema_pointer": ""
+      },
+      "child_schema": {
+        "canonical_resource_key": "authoring/1.8/schema/adr-common.schema",
+        "content_digest": "sha256:2c5be39c2beacd643a848f834edceb1cd32dfb509d0d1252f502f3da32f9d6e4",
+        "schema_pointer": "/definitions/data_flow"
+      },
+      "ownership_schema_path": [
+        {
+          "canonical_resource_key": "authoring/1.8/schema/adr-physical-system.schema",
+          "content_digest": "sha256:6782afcfe7a366596583840690294a9f46adf6d20a86fe9bc6487da430b87b44",
+          "schema_pointer": "/properties/data_flows/items"
+        }
+      ],
+      "source_instance_pattern": "/data_flows/*",
+      "declaring_adr_identity_selector": "/id",
+      "parent_identity_selector": "/id",
+      "child_identity_selector": "/id",
+      "status_semantic_field_key": "adr/physical-system#/status",
+      "status_source_authority": {
+        "family": "authoring",
+        "version": "1.8",
+        "canonical_resource_key": "authoring/1.8/schema/adr-physical-system.schema",
+        "content_digest": "sha256:6782afcfe7a366596583840690294a9f46adf6d20a86fe9bc6487da430b87b44",
+        "schema_pointer": "/properties/status"
+      },
+      "governing_rule": "literal_declaring_adr_status",
+      "value_destination": "/lifecycle_stage",
+      "canonical_identity": "preserve_established_uuidv7",
+      "shared_system_descriptor": "not_applicable"
+    },
+    {
+      "rule_id": "declaring-lifecycle.adr-physical-system.evidence_expectations",
+      "declaring_adr_semantic_type": "adr/physical-system",
+      "parent_semantic_type": "adr/physical-system",
+      "child_semantic_type": "entity/evidence_expectation",
+      "source_schema": {
+        "canonical_resource_key": "authoring/1.8/schema/adr-physical-system.schema",
+        "content_digest": "sha256:6782afcfe7a366596583840690294a9f46adf6d20a86fe9bc6487da430b87b44",
+        "schema_pointer": ""
+      },
+      "parent_schema": {
+        "canonical_resource_key": "authoring/1.8/schema/adr-physical-system.schema",
+        "content_digest": "sha256:6782afcfe7a366596583840690294a9f46adf6d20a86fe9bc6487da430b87b44",
+        "schema_pointer": ""
+      },
+      "child_schema": {
+        "canonical_resource_key": "authoring/1.8/schema/adr-common.schema",
+        "content_digest": "sha256:2c5be39c2beacd643a848f834edceb1cd32dfb509d0d1252f502f3da32f9d6e4",
+        "schema_pointer": "/definitions/evidence_expectation"
+      },
+      "ownership_schema_path": [
+        {
+          "canonical_resource_key": "authoring/1.8/schema/adr-physical-system.schema",
+          "content_digest": "sha256:6782afcfe7a366596583840690294a9f46adf6d20a86fe9bc6487da430b87b44",
+          "schema_pointer": "/properties/evidence_expectations/items"
+        }
+      ],
+      "source_instance_pattern": "/evidence_expectations/*",
+      "declaring_adr_identity_selector": "/id",
+      "parent_identity_selector": "/id",
+      "child_identity_selector": "/id",
+      "status_semantic_field_key": "adr/physical-system#/status",
+      "status_source_authority": {
+        "family": "authoring",
+        "version": "1.8",
+        "canonical_resource_key": "authoring/1.8/schema/adr-physical-system.schema",
+        "content_digest": "sha256:6782afcfe7a366596583840690294a9f46adf6d20a86fe9bc6487da430b87b44",
+        "schema_pointer": "/properties/status"
+      },
+      "governing_rule": "literal_declaring_adr_status",
+      "value_destination": "/lifecycle_stage",
+      "canonical_identity": "preserve_established_uuidv7",
+      "shared_system_descriptor": "not_applicable"
+    },
+    {
+      "rule_id": "declaring-lifecycle.adr-physical-system.gaps",
+      "declaring_adr_semantic_type": "adr/physical-system",
+      "parent_semantic_type": "adr/physical-system",
+      "child_semantic_type": "entity/gap",
+      "source_schema": {
+        "canonical_resource_key": "authoring/1.8/schema/adr-physical-system.schema",
+        "content_digest": "sha256:6782afcfe7a366596583840690294a9f46adf6d20a86fe9bc6487da430b87b44",
+        "schema_pointer": ""
+      },
+      "parent_schema": {
+        "canonical_resource_key": "authoring/1.8/schema/adr-physical-system.schema",
+        "content_digest": "sha256:6782afcfe7a366596583840690294a9f46adf6d20a86fe9bc6487da430b87b44",
+        "schema_pointer": ""
+      },
+      "child_schema": {
+        "canonical_resource_key": "authoring/1.8/schema/adr-common.schema",
+        "content_digest": "sha256:2c5be39c2beacd643a848f834edceb1cd32dfb509d0d1252f502f3da32f9d6e4",
+        "schema_pointer": "/definitions/gap"
+      },
+      "ownership_schema_path": [
+        {
+          "canonical_resource_key": "authoring/1.8/schema/adr-physical-system.schema",
+          "content_digest": "sha256:6782afcfe7a366596583840690294a9f46adf6d20a86fe9bc6487da430b87b44",
+          "schema_pointer": "/properties/gaps/items"
+        }
+      ],
+      "source_instance_pattern": "/gaps/*",
+      "declaring_adr_identity_selector": "/id",
+      "parent_identity_selector": "/id",
+      "child_identity_selector": "/id",
+      "status_semantic_field_key": "adr/physical-system#/status",
+      "status_source_authority": {
+        "family": "authoring",
+        "version": "1.8",
+        "canonical_resource_key": "authoring/1.8/schema/adr-physical-system.schema",
+        "content_digest": "sha256:6782afcfe7a366596583840690294a9f46adf6d20a86fe9bc6487da430b87b44",
+        "schema_pointer": "/properties/status"
+      },
+      "governing_rule": "literal_declaring_adr_status",
+      "value_destination": "/lifecycle_stage",
+      "canonical_identity": "preserve_established_uuidv7",
+      "shared_system_descriptor": "not_applicable"
+    },
+    {
+      "rule_id": "declaring-lifecycle.adr-physical-system.system",
+      "declaring_adr_semantic_type": "adr/physical-system",
+      "parent_semantic_type": "adr/physical-system",
+      "child_semantic_type": "entity/system",
+      "source_schema": {
+        "canonical_resource_key": "authoring/1.8/schema/adr-physical-system.schema",
+        "content_digest": "sha256:6782afcfe7a366596583840690294a9f46adf6d20a86fe9bc6487da430b87b44",
+        "schema_pointer": ""
+      },
+      "parent_schema": {
+        "canonical_resource_key": "authoring/1.8/schema/adr-physical-system.schema",
+        "content_digest": "sha256:6782afcfe7a366596583840690294a9f46adf6d20a86fe9bc6487da430b87b44",
+        "schema_pointer": ""
+      },
+      "child_schema": {
+        "canonical_resource_key": "authoring/1.8/schema/adr-common.schema",
+        "content_digest": "sha256:2c5be39c2beacd643a848f834edceb1cd32dfb509d0d1252f502f3da32f9d6e4",
+        "schema_pointer": "/definitions/system"
+      },
+      "ownership_schema_path": [
+        {
+          "canonical_resource_key": "authoring/1.8/schema/adr-physical-system.schema",
+          "content_digest": "sha256:6782afcfe7a366596583840690294a9f46adf6d20a86fe9bc6487da430b87b44",
+          "schema_pointer": "/properties/system"
+        }
+      ],
+      "source_instance_pattern": "/system",
+      "declaring_adr_identity_selector": "/id",
+      "parent_identity_selector": "/id",
+      "child_identity_selector": "/id",
+      "status_semantic_field_key": "adr/physical-system#/status",
+      "status_source_authority": {
+        "family": "authoring",
+        "version": "1.8",
+        "canonical_resource_key": "authoring/1.8/schema/adr-physical-system.schema",
+        "content_digest": "sha256:6782afcfe7a366596583840690294a9f46adf6d20a86fe9bc6487da430b87b44",
+        "schema_pointer": "/properties/status"
+      },
+      "governing_rule": "literal_declaring_adr_status",
+      "value_destination": "/lifecycle_stage",
+      "canonical_identity": "preserve_established_uuidv7",
+      "shared_system_descriptor": "reuse_existing_semantic_unit_if_same_canonical_identity"
+    },
+    {
+      "rule_id": "declaring-lifecycle.adr-physical-system.system_boundaries",
+      "declaring_adr_semantic_type": "adr/physical-system",
+      "parent_semantic_type": "adr/physical-system",
+      "child_semantic_type": "entity/system_boundary",
+      "source_schema": {
+        "canonical_resource_key": "authoring/1.8/schema/adr-physical-system.schema",
+        "content_digest": "sha256:6782afcfe7a366596583840690294a9f46adf6d20a86fe9bc6487da430b87b44",
+        "schema_pointer": ""
+      },
+      "parent_schema": {
+        "canonical_resource_key": "authoring/1.8/schema/adr-physical-system.schema",
+        "content_digest": "sha256:6782afcfe7a366596583840690294a9f46adf6d20a86fe9bc6487da430b87b44",
+        "schema_pointer": ""
+      },
+      "child_schema": {
+        "canonical_resource_key": "authoring/1.8/schema/adr-common.schema",
+        "content_digest": "sha256:2c5be39c2beacd643a848f834edceb1cd32dfb509d0d1252f502f3da32f9d6e4",
+        "schema_pointer": "/definitions/system_boundary"
+      },
+      "ownership_schema_path": [
+        {
+          "canonical_resource_key": "authoring/1.8/schema/adr-physical-system.schema",
+          "content_digest": "sha256:6782afcfe7a366596583840690294a9f46adf6d20a86fe9bc6487da430b87b44",
+          "schema_pointer": "/properties/system_boundaries/items"
+        }
+      ],
+      "source_instance_pattern": "/system_boundaries/*",
+      "declaring_adr_identity_selector": "/id",
+      "parent_identity_selector": "/id",
+      "child_identity_selector": "/id",
+      "status_semantic_field_key": "adr/physical-system#/status",
+      "status_source_authority": {
+        "family": "authoring",
+        "version": "1.8",
+        "canonical_resource_key": "authoring/1.8/schema/adr-physical-system.schema",
+        "content_digest": "sha256:6782afcfe7a366596583840690294a9f46adf6d20a86fe9bc6487da430b87b44",
+        "schema_pointer": "/properties/status"
+      },
+      "governing_rule": "literal_declaring_adr_status",
+      "value_destination": "/lifecycle_stage",
+      "canonical_identity": "preserve_established_uuidv7",
+      "shared_system_descriptor": "not_applicable"
+    }
+  ],
+  "destination_schema": {
+    "canonical_resource_key": "normalized-model/2.5/schema/normalized-entity.schema",
+    "content_digest": "sha256:6b3d1e5f6515895c9275393ac76e5059812cd0641a3f3616ddb19f27a87520c3",
+    "schema_pointer": "/oneOf/0/properties/lifecycle_stage"
+  },
+  "inherited_ownership": {
+    "canonical_resource_key": "architecture-interpretation/1.3/lifecycle-ownership",
+    "content_digest": "sha256:49c11df61cace7b46b61a1b3242a683709ff84b16c5940cff69051f2763c609e",
+    "schema_pointer": ""
+  }
+}

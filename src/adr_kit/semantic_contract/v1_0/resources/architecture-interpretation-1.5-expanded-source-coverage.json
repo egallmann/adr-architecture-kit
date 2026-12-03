@@ -1,0 +1,102 @@
+{
+  "resource": "architecture-interpretation/1.5/expanded-source-coverage",
+  "semanticDependencies": [
+    "architecture-interpretation/1.5/expanded-source-conformance",
+    "authoring/1.7/schema/adr-common.schema",
+    "authoring/1.7/schema/adr-logical.schema",
+    "authoring/1.7/schema/adr-physical-base.schema",
+    "authoring/1.7/schema/adr-physical-component.schema",
+    "authoring/1.7/schema/adr-physical-system.schema",
+    "authoring/1.7/schema/types.schema",
+    "authoring/1.8/schema/adr-common.schema",
+    "authoring/1.8/schema/adr-logical.schema",
+    "authoring/1.8/schema/adr-physical-base.schema",
+    "authoring/1.8/schema/adr-physical-component.schema",
+    "authoring/1.8/schema/adr-physical-system.schema",
+    "authoring/1.8/schema/types.schema"
+  ],
+  "fragments": {
+    "source_contract": {
+      "const": "authoring@1.8"
+    }
+  },
+  "conformance": {
+    "canonical_resource_key": "architecture-interpretation/1.5/expanded-source-conformance",
+    "content_digest": "sha256:f4e6e6097e062b67de25fa55c6d8e33567204828c1a1d5a6c5de15aa9f39172c",
+    "schema_pointer": ""
+  },
+  "selectors": [
+    {
+      "historical": {
+        "canonical_resource_key": "authoring/1.7/schema/adr-common.schema",
+        "content_digest": "sha256:f8d51b652285e8cdcefa19aa13c0cd76cb388fbdf86d3d32efe1470bd2606660",
+        "schema_pointer": ""
+      },
+      "expanded": {
+        "canonical_resource_key": "authoring/1.8/schema/adr-common.schema",
+        "content_digest": "sha256:2c5be39c2beacd643a848f834edceb1cd32dfb509d0d1252f502f3da32f9d6e4",
+        "schema_pointer": ""
+      }
+    },
+    {
+      "historical": {
+        "canonical_resource_key": "authoring/1.7/schema/adr-logical.schema",
+        "content_digest": "sha256:32f6058dd5efc77cf6612587304f9275aa3a66bb7270fdb0f7ef4b871c9f5731",
+        "schema_pointer": ""
+      },
+      "expanded": {
+        "canonical_resource_key": "authoring/1.8/schema/adr-logical.schema",
+        "content_digest": "sha256:7cfba26f72dae9fda89e46a1a1145576e6f2c3f7378bf07aed764558e021f441",
+        "schema_pointer": ""
+      }
+    },
+    {
+      "historical": {
+        "canonical_resource_key": "authoring/1.7/schema/adr-physical-base.schema",
+        "content_digest": "sha256:f3dd3e6989262477404579a5058c07b3d75cb0fef1fdf37392788d8b287f3a4d",
+        "schema_pointer": ""
+      },
+      "expanded": {
+        "canonical_resource_key": "authoring/1.8/schema/adr-physical-base.schema",
+        "content_digest": "sha256:5374006cffe4888537bcbc1c79dae2df7e70a1427b5a9f956ed0190ea1ecf232",
+        "schema_pointer": ""
+      }
+    },
+    {
+      "historical": {
+        "canonical_resource_key": "authoring/1.7/schema/adr-physical-component.schema",
+        "content_digest": "sha256:151980ce3054d5c64990a700ca1b202181629c2375447d5758ba9186658ee7e7",
+        "schema_pointer": ""
+      },
+      "expanded": {
+        "canonical_resource_key": "authoring/1.8/schema/adr-physical-component.schema",
+        "content_digest": "sha256:e6eb6075d19f4c2fdfd8389f6f31c45cc7a86dafa6dd7f71abaae865d03e3a58",
+        "schema_pointer": ""
+      }
+    },
+    {
+      "historical": {
+        "canonical_resource_key": "authoring/1.7/schema/adr-physical-system.schema",
+        "content_digest": "sha256:461abbf9ce25edbf2e75f78a73eec83aac4330c7fbe3b0bb7e7736b7d8afb4be",
+        "schema_pointer": ""
+      },
+      "expanded": {
+        "canonical_resource_key": "authoring/1.8/schema/adr-physical-system.schema",
+        "content_digest": "sha256:6782afcfe7a366596583840690294a9f46adf6d20a86fe9bc6487da430b87b44",
+        "schema_pointer": ""
+      }
+    },
+    {
+      "historical": {
+        "canonical_resource_key": "authoring/1.7/schema/types.schema",
+        "content_digest": "sha256:037ad8a50ad48e0b19452795e4b0ffd710e5aecf1d93e6aa1d69db3745ef1b65",
+        "schema_pointer": ""
+      },
+      "expanded": {
+        "canonical_resource_key": "authoring/1.8/schema/types.schema",
+        "content_digest": "sha256:8091231d1e90e7ff6ac4a8ef6316cecc2b51dd5157ec63d4764fe6dddf71e96e",
+        "schema_pointer": ""
+      }
+    }
+  ]
+}

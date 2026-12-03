@@ -1,0 +1,85 @@
+"""Exact schema deltas for the v0.14 expanded-alias candidate."""
+
+from copy import deepcopy
+
+MAXIMUM = "9007199254740991"
+PATHS = {
+    "normalized-entity.schema": (
+        ("oneOf", 1, "properties", "alias_id", "pattern"),
+        ("oneOf", 1, "properties", "declaring_adr", "properties", "alias_id", "pattern"),
+    ),
+    "relationship-record.schema": (("oneOf", 0, "properties", "alias_id", "pattern"),),
+}
+AUTHORING_ALIASES = {
+    "adr-common.schema": tuple(
+        ("definitions", name, "properties", "alias_id", "pattern")
+        for name in (
+            "normative_proposition",
+            "gap",
+            "capability",
+            "boundary",
+            "contract",
+            "decision",
+            "invariant",
+            "interface",
+            "component",
+            "implementation_decision",
+            "system",
+            "system_boundary",
+            "data_flow",
+            "custom_entity",
+            "custom_relationship",
+        )
+    ),
+    "adr-logical.schema": (("properties", "alias_id", "pattern"),),
+    "adr-physical-base.schema": (),
+    "adr-physical-component.schema": (("properties", "alias_id", "pattern"),),
+    "adr-physical-system.schema": (("properties", "alias_id", "pattern"),),
+    "types.schema": (
+        ("definitions", "adr_alias", "pattern"),
+        ("definitions", "entity_alias", "pattern"),
+    ),
+}
+
+
+def decimal_pattern():
+    alternatives = [r"000[1-9]", r"00[1-9][0-9]", r"0[1-9][0-9]{2}", r"[1-9][0-9]{3,14}"]
+    for index, char in enumerate(MAXIMUM):
+        upper = int(char) - 1
+        lower = 1 if not index else 0
+        if upper >= lower:
+            digit = str(lower) if lower == upper else f"[{lower}-{upper}]"
+            trailing = len(MAXIMUM) - index - 1
+            alternatives.append(
+                MAXIMUM[:index] + digit + (f"[0-9]{{{trailing}}}" if trailing else "")
+            )
+    return "(?:" + "|".join([*alternatives, MAXIMUM]) + ")"
+
+
+def widen_alias_pattern(value):
+    if not value.endswith("[0-9]{4}$"):
+        raise ValueError("The historical alias constraint differs from the qualified width delta")
+    return value[:-9] + decimal_pattern() + "$"
+
+
+def normalized_width_candidate(key, historical):
+    data = deepcopy(historical)
+    for selector in PATHS.get(key.rsplit("/", 1)[-1], ()):
+        node = data
+        for step in selector[:-1]:
+            node = node[step]
+        node["pattern"] = widen_alias_pattern(node["pattern"])
+    return data
+
+
+def authoring_width_candidate(name, historical):
+    data = deepcopy(historical)
+    data["$id"] = data["$id"].replace("/authoring/v1.7/", "/authoring/v1.8/")
+    if "schema_version" in data.get("properties", {}):
+        data["properties"]["schema_version"]["const"] = "1.8"
+    for selector in AUTHORING_ALIASES[name]:
+        node = data
+        for step in selector[:-1]:
+            node = node[step]
+        node["pattern"] = widen_alias_pattern(node["pattern"])
+    return data

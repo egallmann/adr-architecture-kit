@@ -1,0 +1,48 @@
+{
+  "resource": "architecture-interpretation/1.5/expanded-source-conformance",
+  "semanticDependencies": [
+    "architecture-interpretation/1.5/expanded-normalized-envelope",
+    "authoring/1.8/schema/adr-logical.schema",
+    "authoring/1.8/schema/adr-common.schema"
+  ],
+  "required_scope": [
+    "adr/logical",
+    "entity/decision",
+    "entity/invariant",
+    "entity/normative_proposition"
+  ],
+  "alias_cases": {
+    "accepted": [
+      "0001",
+      "9999",
+      "10000",
+      "9007199254740991"
+    ],
+    "rejected": [
+      "0000",
+      "00001",
+      "1000a",
+      "１０００",
+      "9007199254740992"
+    ]
+  },
+  "literal_lifecycle": [
+    "accepted",
+    "proposed"
+  ],
+  "envelope": {
+    "canonical_resource_key": "architecture-interpretation/1.5/expanded-normalized-envelope",
+    "content_digest": "sha256:95b8f99a9ca3e8fea1a459dd5593a73b421a9760094e45b94b1fb188488c141f",
+    "schema_pointer": ""
+  },
+  "root_schema": {
+    "canonical_resource_key": "authoring/1.8/schema/adr-logical.schema",
+    "content_digest": "sha256:7cfba26f72dae9fda89e46a1a1145576e6f2c3f7378bf07aed764558e021f441",
+    "schema_pointer": ""
+  },
+  "proposition_schema": {
+    "canonical_resource_key": "authoring/1.8/schema/adr-common.schema",
+    "content_digest": "sha256:2c5be39c2beacd643a848f834edceb1cd32dfb509d0d1252f502f3da32f9d6e4",
+    "schema_pointer": "/definitions/normative_proposition"
+  }
+}

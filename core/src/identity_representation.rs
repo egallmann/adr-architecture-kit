@@ -114,6 +114,14 @@ pub(crate) struct SealedSources {
     basis: CandidateSourceBasis,
     context: Json,
 }
+impl SealedSources {
+    pub(crate) fn basis(&self) -> &CandidateSourceBasis {
+        &self.basis
+    }
+    pub(crate) fn context(&self) -> &Json {
+        &self.context
+    }
+}
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Selection {
     pub source_ref: String,
@@ -200,10 +208,11 @@ fn validate(
     schema::validate_fragment(map, key, pointer, value)
         .map_err(|e| rejected(key, format!("{}: {}", e.path, e.message)))
 }
-fn source_contract(i: Inputs<'_>) -> Json {
+fn source_contract(i: Inputs<'_>, version: &str) -> Json {
+    let prefix = format!("authoring/{version}/schema/");
     let mut resources: Vec<_> = array(i.acc.definition, "resourceManifest")
         .iter()
-        .filter(|m| text(m, "canonicalResourceKey").starts_with("authoring/1.7/schema/"))
+        .filter(|m| text(m, "canonicalResourceKey").starts_with(&prefix))
         .map(|m| {
             object([
                 (
@@ -218,15 +227,26 @@ fn source_contract(i: Inputs<'_>) -> Json {
         .sort_by(|a, b| text(a, "canonical_resource_key").cmp(text(b, "canonical_resource_key")));
     object([
         ("family".into(), string("authoring")),
-        ("version".into(), string("1.7")),
+        ("version".into(), string(version)),
         ("resources".into(), Json::Array(resources)),
     ])
 }
-fn type_row<'a>(q: &'a Qualification, key: &str, pointer: &str) -> Result<&'a Json, Failure> {
+fn type_row(q: &Qualification, key: &str, pointer: &str) -> Result<Json, Failure> {
+    let source_profile = q
+        .resources()
+        .get("architecture-interpretation/1.5/expanded-source-coverage");
+    let scoped = source_profile.and_then(|profile| {
+        array(profile, "selectors")
+            .iter()
+            .find(|pair| text(field(pair, "/expanded"), "canonical_resource_key") == key)
+    });
+    let catalog_key = scoped.map_or(key, |pair| {
+        text(field(pair, "/historical"), "canonical_resource_key")
+    });
     let rows: Vec<_> = array(&q.resources()[CATALOG], "types")
         .iter()
         .filter(|r| {
-            text(field(r, "/source_schema"), "canonical_resource_key") == key
+            text(field(r, "/source_schema"), "canonical_resource_key") == catalog_key
                 && text(field(r, "/source_schema"), "schema_pointer") == pointer
         })
         .collect();
@@ -236,7 +256,31 @@ fn type_row<'a>(q: &'a Qualification, key: &str, pointer: &str) -> Result<&'a Js
             "No unique catalog/source occurrence qualification",
         ));
     }
-    Ok(rows[0])
+    let mut row = rows[0].clone();
+    if let Some(pair) = scoped {
+        let historical = field(pair, "/historical");
+        let expanded = field(pair, "/expanded");
+        if text(historical, "content_digest")
+            != text(field(&row, "/source_schema"), "content_digest")
+        {
+            return Err(unavailable(
+                key,
+                "Historical catalog source differs from the widened source qualification",
+            ));
+        }
+        row.as_object_mut().unwrap().insert(
+            "source_schema".into(),
+            object([
+                ("canonical_resource_key".into(), string(key)),
+                (
+                    "content_digest".into(),
+                    string(text(expanded, "content_digest")),
+                ),
+                ("schema_pointer".into(), string(pointer)),
+            ]),
+        );
+    }
+    Ok(row)
 }
 fn reconstruct_basis(
     i: Inputs<'_>,
@@ -245,16 +289,6 @@ fn reconstruct_basis(
 ) -> Result<CandidateSourceBasis, Failure> {
     let map = schema_map(q)?;
     // The native renderer's compiled schema catalog must be actual selected authority.
-    let compiled = source::authoring_schema_resources().map_err(|e| unavailable("source", e))?;
-    if compiled
-        .iter()
-        .any(|(k, v)| q.resources().get(k) != Some(v))
-    {
-        return Err(unavailable(
-            "source",
-            "Native source schema catalog differs from qualified authority",
-        ));
-    }
     let mut artifacts = vec![];
     let mut findings = vec![];
     for o in originals {
@@ -262,14 +296,37 @@ fn reconstruct_basis(
             let key = &o.selector.canonical_resource_key;
             let pointer = &o.selector.json_pointer;
             let row = type_row(q, key, pointer)?;
+            let version = key
+                .split('/')
+                .nth(1)
+                .ok_or_else(|| rejected(key, "Missing source version"))?;
+            let compiled = source::authoring_schema_resources_for(version)
+                .map_err(|e| unavailable("source", e))?;
+            let contract = source_contract(i, version);
+            let members = array(&contract, "resources");
+            if members.is_empty()
+                || !members
+                    .iter()
+                    .any(|m| text(m, "canonical_resource_key") == key)
+                || members.iter().any(|m| {
+                    let member = text(m, "canonical_resource_key");
+                    q.resources().get(member) != compiled.get(member)
+                        || !compiled.contains_key(member)
+                })
+            {
+                return Err(unavailable(
+                    key,
+                    "Native source schema catalog differs from qualified authority",
+                ));
+            }
             if !matches!(
-                text(row, "output_branch"),
+                text(&row, "output_branch"),
                 "regular" | "normative-proposition"
             ) {
                 return Err(unavailable(&o.source_ref,"Relationship/value branches do not establish an independent entity recipe source"));
             }
-            reference(i, q, field(row, "/source_schema"))?;
-            if text(row, "semantic_type").starts_with("adr/")
+            reference(i, q, field(&row, "/source_schema"))?;
+            if text(&row, "semantic_type").starts_with("adr/")
                 && o.artifact_kind != "authoring_document"
             {
                 return Err(rejected(
@@ -278,7 +335,7 @@ fn reconstruct_basis(
                 ));
             }
             if o.artifact_kind == "authoring_document"
-                && (!text(row, "semantic_type").starts_with("adr/") || !pointer.is_empty())
+                && (!text(&row, "semantic_type").starts_with("adr/") || !pointer.is_empty())
             {
                 return Err(unavailable(
                     &o.source_ref,
@@ -299,7 +356,7 @@ fn reconstruct_basis(
                 &o.source_ref,
                 &o.artifact_kind,
                 o.selector.clone(),
-                source_contract(i),
+                contract,
                 &value,
             )
             .map_err(|e| rejected(&o.source_ref, e))?;
@@ -457,7 +514,9 @@ fn replay_sources(
 /// Independently checked source occurrences, with no recipe execution and no
 /// caller-supplied qualification token. Consumers must invoke this themselves.
 pub(crate) fn qualified_occurrences(
-    i: Inputs<'_>, s: Option<&SealedSources>, selected: &[Selection],
+    i: Inputs<'_>,
+    s: Option<&SealedSources>,
+    selected: &[Selection],
 ) -> Result<(Qualification, Vec<Unit>, Vec<Unit>, String), Vec<Finding>> {
     let (q, prepared) = prepare(i, s, selected)?;
     // This source handoff is for consumers of all three representation facts.
@@ -466,17 +525,26 @@ pub(crate) fn qualified_occurrences(
     // malformed canonical identities.
     for p in &prepared {
         if uuid_ms(text(&p.unit.value, "id"))? > 253402300799999 {
-            return Err(unavailable("created_at", "Valid UUID timestamp exceeds four-digit-year representation"));
+            return Err(unavailable(
+                "created_at",
+                "Valid UUID timestamp exceeds four-digit-year representation",
+            ));
         }
     }
     let s = s.unwrap(); // prepare proved the original source anchor exists.
-    let decoded = s.basis.artifacts.iter().map(|a| {
-        source::decode_and_validate_candidate(a)
-            .map(|v| (a.source_ref.clone(), v)).map_err(|e| rejected(&a.source_ref, e))
-    }).collect::<Result<BTreeMap<_, _>, _>>()?;
+    let decoded = s
+        .basis
+        .artifacts
+        .iter()
+        .map(|a| {
+            source::decode_and_validate_candidate(a)
+                .map(|v| (a.source_ref.clone(), v))
+                .map_err(|e| rejected(&a.source_ref, e))
+        })
+        .collect::<Result<BTreeMap<_, _>, _>>()?;
     let all = units(&q, s, &decoded)?;
     let mut selected: Vec<_> = prepared.into_iter().map(|p| p.unit).collect();
-    selected.sort_by(|a,b| text(&a.value, "id").cmp(text(&b.value, "id")));
+    selected.sort_by(|a, b| text(&a.value, "id").cmp(text(&b.value, "id")));
     Ok((q, all, selected, s.basis.basis_digest.clone()))
 }
 
@@ -521,13 +589,13 @@ fn units(
             .ok_or_else(|| unavailable(key, "Source schema occurrence unavailable"))?;
         if let Ok(row) = type_row(q, key, sp) {
             if matches!(
-                text(row, "output_branch"),
+                text(&row, "output_branch"),
                 "regular" | "normative-proposition" | "canonical-relationship"
             ) {
                 let selection = Selection {
                     source_ref: source_ref.into(),
                     pointer: location.into(),
-                    semantic_type: text(row, "semantic_type").into(),
+                    semantic_type: text(&row, "semantic_type").into(),
                 };
                 if let Some(previous) = out.iter().find(|u| {
                     u.selection.source_ref == source_ref && u.selection.pointer == location
@@ -646,7 +714,7 @@ fn units(
         let p = &artifact.source_schema.json_pointer;
         let row = type_row(q, k, p)?;
         let declaring = if artifact.artifact_kind == "authoring_document" {
-            Some((text(row, "semantic_type"), text(root, "id")))
+            Some((text(&row, "semantic_type"), text(root, "id")))
         } else {
             None
         };
@@ -714,6 +782,19 @@ pub(crate) fn native_ownership(
     all: &[Unit],
     child: &Unit,
 ) -> Result<NativeOwnership, Failure> {
+    let current = &q.resources()["architecture-interpretation/1.5/rules"];
+    let authority = field(current, "/expanded_source_ownership");
+    let owner_key = if text(
+        field(&child.row, "/source_schema"),
+        "canonical_resource_key",
+    )
+    .starts_with("authoring/1.8/")
+    {
+        ownership_reference(q, authority)?;
+        text(authority, "canonical_resource_key")
+    } else {
+        OWNERSHIP
+    };
     let Some((declaring_type, declaring_id, pattern)) = &child.owner else {
         return Err(unavailable(
             "declaring_context",
@@ -775,7 +856,7 @@ pub(crate) fn native_ownership(
             "Established immediate parent identity conflicts with source",
         ));
     }
-    let rows: Vec<_> = array(&q.resources()[OWNERSHIP], "rows")
+    let rows: Vec<_> = array(&q.resources()[owner_key], "rows")
         .iter()
         .filter(|r| {
             text(r, "declaring_adr_semantic_type") == declaring_type

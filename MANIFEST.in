@@ -28,5 +28,6 @@ recursive-exclude src/adr_kit/semantic_contract/v1_0/resources authoring-constru
 recursive-exclude src/adr_kit/semantic_contract/v1_0/resources authoring-construction-1.4-*.json
 recursive-exclude src/adr_kit/semantic_contract/v1_0/resources authoring-construction-1.5-*.json
 recursive-exclude src/adr_kit/semantic_contract/v1_0/resources normalized-model-2.5-*.json
+recursive-exclude src/adr_kit/semantic_contract/v1_0/resources authoring-1.8-schema-*.json
 recursive-exclude src/adr_kit/semantic_contract/v1_0/resources custom-entity-1.0-*.json
 prune src/adr_kit/schema/v2_5

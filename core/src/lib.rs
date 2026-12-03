@@ -2200,3 +2200,6 @@ mod identity_representation;
 // Private bounded field execution; no protocol or capability registration.
 #[allow(dead_code)]
 mod semantic_fields;
+
+#[allow(dead_code)]
+mod expanded_normalization;

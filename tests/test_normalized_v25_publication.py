@@ -40,7 +40,7 @@ NAMES = [
     "relationship-registry.schema.json",
     "unresolved-registry.schema.json",
 ]
-EXPECTED_SCF = "scf:v1:sha256:bb48720502668e434d378445004aec7783346a0e74254c9e0d3cb01a8798d9d7"
+EXPECTED_SCF = "scf:v1:sha256:c54037d28a807656b331250553517074070e67043842d106273204571059cdd0"
 UUID = "019109a0-b1c2-7def-8a00-112233445566"
 BASELINE_GIT_BLOBS = {
     "contracts/compatibility/host-capabilities.json": "c1f0c7c9d1bede96b1645141a00da63f3e37a0d3",

@@ -124,6 +124,7 @@ include-package-data = false
     "authoring-construction-1.4-*.json",
     "authoring-construction-1.5-*.json",
     "normalized-model-2.5-*.json",
+    "authoring-1.8-schema-*.json",
     "custom-entity-1.0-*.json",
 ]
 

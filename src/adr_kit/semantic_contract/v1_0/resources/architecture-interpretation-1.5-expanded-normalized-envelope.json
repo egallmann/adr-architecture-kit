@@ -133,12 +133,12 @@
   },
   "catalog": {
     "canonical_resource_key": "architecture-interpretation/1.5/required-output-derivations",
-    "content_digest": "sha256:6598e9fc6900476ffac119c00a1fa6d70b468db120ba8bb1695ff4e1fe2fe417",
+    "content_digest": "sha256:9c3bfb324fe8fe029416453e57dd2b0474f6ef866ad1739e411ab94f041caf66",
     "schema_pointer": ""
   },
   "normalized_entity": {
     "canonical_resource_key": "normalized-model/2.5/schema/normalized-entity.schema",
-    "content_digest": "sha256:6b3d1e5f6515895c9275393ac76e5059812cd0641a3f3616ddb19f27a87520c3",
+    "content_digest": "sha256:6b9472d5a67a393e2943634c79fafe0389b84c966a0fd8996b05be5adc91d51b",
     "schema_pointer": ""
   }
 }

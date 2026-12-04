@@ -284,32 +284,32 @@ const AUTHORING_SCHEMA_ASSETS: &[(&str, &str)] = &[
     ),
     // Expanded Authoring is a native development candidate. Packaged WASM
     // continues to carry only supported authoring resources.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(any(not(target_arch = "wasm32"), feature = "expanded-alias-candidate"))]
     (
         "authoring/1.8/schema/adr-common.schema",
         include_str!("../../schema/authoring/v1.8/adr-common.schema.json"),
     ),
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(any(not(target_arch = "wasm32"), feature = "expanded-alias-candidate"))]
     (
         "authoring/1.8/schema/adr-logical.schema",
         include_str!("../../schema/authoring/v1.8/adr-logical.schema.json"),
     ),
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(any(not(target_arch = "wasm32"), feature = "expanded-alias-candidate"))]
     (
         "authoring/1.8/schema/adr-physical-base.schema",
         include_str!("../../schema/authoring/v1.8/adr-physical-base.schema.json"),
     ),
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(any(not(target_arch = "wasm32"), feature = "expanded-alias-candidate"))]
     (
         "authoring/1.8/schema/adr-physical-component.schema",
         include_str!("../../schema/authoring/v1.8/adr-physical-component.schema.json"),
     ),
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(any(not(target_arch = "wasm32"), feature = "expanded-alias-candidate"))]
     (
         "authoring/1.8/schema/adr-physical-system.schema",
         include_str!("../../schema/authoring/v1.8/adr-physical-system.schema.json"),
     ),
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(any(not(target_arch = "wasm32"), feature = "expanded-alias-candidate"))]
     (
         "authoring/1.8/schema/types.schema",
         include_str!("../../schema/authoring/v1.8/types.schema.json"),

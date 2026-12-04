@@ -904,7 +904,7 @@ def qualify_expanded_lifecycle(root: Path, raw: dict[str, Any]) -> None:
 
 
 def qualify_expanded_source(root: Path, raw: dict[str, Any]) -> None:
-    from scripts.expanded_alias_width import AUTHORING_ALIASES, authoring_width_candidate
+    from scripts.expanded_alias_width import ALIAS_CASES, AUTHORING_ALIASES, authoring_width_candidate
 
     historical = "authoring/1.7/schema/"
     pairs = []
@@ -949,10 +949,7 @@ def qualify_expanded_source(root: Path, raw: dict[str, Any]) -> None:
                 "entity/invariant",
                 "entity/normative_proposition",
             ],
-            "alias_cases": {
-                "accepted": ["0001", "9999", "10000", "9007199254740991"],
-                "rejected": ["0000", "00001", "1000a", "１０００", "9007199254740992"],
-            },
+            "alias_cases": ALIAS_CASES,
             "literal_lifecycle": ["accepted", "proposed"],
             "envelope": qualification(root, PREFIX + ENVELOPE),
             "root_schema": qualification(root, EXPANDED_AUTHORING + "adr-logical.schema"),
@@ -964,9 +961,14 @@ def qualify_expanded_source(root: Path, raw: dict[str, Any]) -> None:
     )
     logical = read(root, EXPANDED_AUTHORING + "adr-logical.schema")
     common = read(root, EXPANDED_AUTHORING + "adr-common.schema")
+    entity = read(root, "normalized-model/2.5/schema/normalized-entity.schema")["oneOf"][1]
+    relationship = read(root, "normalized-model/2.5/schema/relationship-record.schema")["oneOf"][0]
     for prefix, schema in (
         ("ADR-L-", logical["properties"]["alias_id"]),
         ("NP-", common["definitions"]["normative_proposition"]["properties"]["alias_id"]),
+        ("NP-", entity["properties"]["alias_id"]),
+        ("ADR-L-", entity["properties"]["declaring_adr"]["properties"]["alias_id"]),
+        ("REL-", relationship["properties"]["alias_id"]),
     ):
         validator = Draft7Validator(schema)
         for verdict, aliases in cases["alias_cases"].items():

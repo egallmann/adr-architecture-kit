@@ -22,7 +22,7 @@
   },
   "conformance": {
     "canonical_resource_key": "architecture-interpretation/1.5/expanded-source-conformance",
-    "content_digest": "sha256:f4e6e6097e062b67de25fa55c6d8e33567204828c1a1d5a6c5de15aa9f39172c",
+    "content_digest": "sha256:d3242a694c8657ef21192983422397fe217824cac101b3ed423e4c64789ad3df",
     "schema_pointer": ""
   },
   "selectors": [
@@ -34,7 +34,7 @@
       },
       "expanded": {
         "canonical_resource_key": "authoring/1.8/schema/adr-common.schema",
-        "content_digest": "sha256:2c5be39c2beacd643a848f834edceb1cd32dfb509d0d1252f502f3da32f9d6e4",
+        "content_digest": "sha256:e7306a240c76531fc2ff5f3c1e3819ca79428cc3fb933ab3a136914b17373be0",
         "schema_pointer": ""
       }
     },
@@ -46,7 +46,7 @@
       },
       "expanded": {
         "canonical_resource_key": "authoring/1.8/schema/adr-logical.schema",
-        "content_digest": "sha256:7cfba26f72dae9fda89e46a1a1145576e6f2c3f7378bf07aed764558e021f441",
+        "content_digest": "sha256:c3ce54c64219674269ee94305262c94a8d2ca02f8348b5fd78e5c3900c8c7043",
         "schema_pointer": ""
       }
     },
@@ -70,7 +70,7 @@
       },
       "expanded": {
         "canonical_resource_key": "authoring/1.8/schema/adr-physical-component.schema",
-        "content_digest": "sha256:e6eb6075d19f4c2fdfd8389f6f31c45cc7a86dafa6dd7f71abaae865d03e3a58",
+        "content_digest": "sha256:1ab12556b2ec81578d0d3b18c6ef0aa67be9930005ecde6199357db50a481e5a",
         "schema_pointer": ""
       }
     },
@@ -82,7 +82,7 @@
       },
       "expanded": {
         "canonical_resource_key": "authoring/1.8/schema/adr-physical-system.schema",
-        "content_digest": "sha256:6782afcfe7a366596583840690294a9f46adf6d20a86fe9bc6487da430b87b44",
+        "content_digest": "sha256:cc6f4a49ade86159172ee3342b267ef70ace926febcdb6d0c5dd29659a4c45d8",
         "schema_pointer": ""
       }
     },
@@ -94,7 +94,7 @@
       },
       "expanded": {
         "canonical_resource_key": "authoring/1.8/schema/types.schema",
-        "content_digest": "sha256:8091231d1e90e7ff6ac4a8ef6316cecc2b51dd5157ec63d4764fe6dddf71e96e",
+        "content_digest": "sha256:ec2a15728c6355a6bc51d101cc08fb0ac7482047d519e7155215fe55a499e333",
         "schema_pointer": ""
       }
     }

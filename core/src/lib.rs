@@ -995,6 +995,10 @@ fn validate_provider_registry(request: &Json) -> Json {
 }
 
 fn validate_repository(request: &Json) -> Json {
+    validate_repository_for(request, false)
+}
+
+fn validate_repository_for(request: &Json, expanded_candidate: bool) -> Json {
     // Repository identity is evaluated from normalized host facts. This
     // boundary deliberately does not open a repository or depend on a VCS
     // implementation.
@@ -1011,7 +1015,9 @@ fn validate_repository(request: &Json) -> Json {
         .get("model_version")
         .and_then(Json::as_str)
         .unwrap_or("");
-    if !["2.0", "2.1", "2.2", "2.3"].contains(&model_version) {
+    if !["2.0", "2.1", "2.2", "2.3"].contains(&model_version)
+        && !(expanded_candidate && model_version == "2.5")
+    {
         return simple_result(
             "open_repository",
             false,
@@ -1092,7 +1098,7 @@ fn validate_repository(request: &Json) -> Json {
                 ));
             }
         }
-        let required_fields: &[&str] = if model_version == "2.3"
+        let required_fields: &[&str] = if (model_version == "2.3" || expanded_candidate)
             && entity
                 .get("entity_type")
                 .and_then(Json::as_str)
@@ -1815,6 +1821,8 @@ pub fn execute_json(input: &[u8]) -> Vec<u8> {
                 .and_then(|object| object.get("core_contract_version"))
                 .and_then(Json::as_str);
             let result = match declared_version {
+                #[cfg(feature = "expanded-alias-candidate")]
+                Some(expanded_candidate::PROFILE) => expanded_candidate::execute(&value),
                 Some(VERSION) => {
                     let operation = value
                         .as_object()
@@ -2203,3 +2211,12 @@ mod semantic_fields;
 
 #[allow(dead_code)]
 mod expanded_normalization;
+
+#[cfg(any(test, feature = "expanded-alias-candidate"))]
+mod expanded_construction;
+
+#[cfg(any(test, feature = "expanded-alias-candidate"))]
+mod expanded_bundle;
+
+#[cfg(any(test, feature = "expanded-alias-candidate"))]
+mod expanded_candidate;

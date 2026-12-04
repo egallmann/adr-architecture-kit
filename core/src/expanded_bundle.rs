@@ -1,0 +1,172 @@
+//! Deterministic projection and reopening of the exact expanded candidate.
+use crate::{
+    architecture_interpretation_v13::qualified_schema_map,
+    authoring_construction_v12::{array, at, text},
+    candidate_authority::{Qualification, Status},
+    expanded_candidate::PROFILE,
+    expanded_normalization::Output,
+    materialization, object, schema_validation, string, Json,
+};
+use std::collections::{BTreeMap, BTreeSet};
+
+const MODEL: &str = "normalized-model/2.5/schema/normalized-architecture-model.schema";
+const REGISTRIES: [(&str, &str, &str); 3] = [
+    (
+        "entities",
+        "normalized_entity_registry",
+        "normalized-entity-registry",
+    ),
+    (
+        "relationships",
+        "relationship_registry",
+        "relationship-registry",
+    ),
+    ("unresolved", "unresolved_registry", "unresolved-registry"),
+];
+
+fn selection(authority: &Qualification) -> Result<Json, String> {
+    if authority.status() != Status::AuthorityQualified {
+        return Err("repository authority is unavailable".into());
+    }
+    Ok(object(authority.authorities().iter().map(|selected| {
+        (selected.family.clone(), string(&selected.fingerprint))
+    })))
+}
+
+pub(crate) fn compile(authority: &Qualification, normalized: &Output) -> Result<Json, String> {
+    let model = &normalized.model;
+    let mut header = model.as_object().ok_or("invalid normalized model")?.clone();
+    let mut documents = BTreeMap::new();
+    let mut manifest = BTreeMap::new();
+    for (name, kind, _) in REGISTRIES {
+        let payload = header
+            .remove(name)
+            .ok_or("normalized model missing required collection")?;
+        let document = object([
+            ("schema_version".into(), string("2.5")),
+            ("type".into(), string(kind)),
+            (name.into(), payload),
+        ]);
+        manifest.insert(
+            name.into(),
+            string(materialization::digest_json(&document)?),
+        );
+        documents.insert(name.into(), document);
+    }
+    documents.insert(
+        "index".into(),
+        object([
+            ("profile".into(), string(PROFILE)),
+            ("authority".into(), selection(authority)?),
+            ("model".into(), Json::Object(header)),
+            ("registries".into(), Json::Object(manifest)),
+        ]),
+    );
+    let bundle = Json::Object(documents);
+    if model != &reopen(authority, &bundle)? {
+        return Err("compiled projection differs from its qualified model".into());
+    }
+    Ok(bundle)
+}
+
+pub(crate) fn reopen(authority: &Qualification, bundle: &Json) -> Result<Json, String> {
+    let index = at(bundle, &["index"]);
+    if text(index, "profile") != PROFILE
+        || at(index, &["authority"]) != &selection(authority)?
+        || index.as_object().map(BTreeMap::len) != Some(4)
+    {
+        return Err("repository profile or exact authority mismatch".into());
+    }
+    let manifest = at(index, &["registries"]);
+    if bundle.as_object().map(BTreeMap::len) != Some(4)
+        || manifest.as_object().map(BTreeMap::len) != Some(REGISTRIES.len())
+    {
+        return Err("unexpected repository artifact set".into());
+    }
+    let schemas = qualified_schema_map(authority.resources())?;
+    let mut model = at(index, &["model"])
+        .as_object()
+        .ok_or("invalid index model header")?
+        .clone();
+    for (name, _, schema_name) in REGISTRIES {
+        let document = at(bundle, &[name]);
+        if text(manifest, name) != materialization::digest_json(document)? {
+            return Err(format!("{name} registry digest mismatch"));
+        }
+        let key = format!("normalized-model/2.5/schema/{schema_name}.schema");
+        schema_validation::validate(&schemas, &key, document)
+            .map_err(|error| format!("{name}: {}: {}", error.path, error.message))?;
+        if model
+            .insert(name.into(), at(document, &[name]).clone())
+            .is_some()
+        {
+            return Err("index shadows a registry".into());
+        }
+    }
+    let fingerprint = model
+        .remove("fingerprint")
+        .ok_or("model fingerprint missing")?;
+    if fingerprint.as_str() != Some(&materialization::digest_json(&Json::Object(model.clone()))?) {
+        return Err("normalized model fingerprint mismatch".into());
+    }
+    model.insert("fingerprint".into(), fingerprint);
+    let model = Json::Object(model);
+    schema_validation::validate(&schemas, MODEL, &model)
+        .map_err(|error| format!("model: {}: {}", error.path, error.message))?;
+    let namespace = text(&model, "architecture_namespace");
+    let check = crate::validate_repository_for(
+        &object([
+            ("core_contract_version".into(), string(crate::VERSION)),
+            ("operation".into(), string("open_repository")),
+            ("model_version".into(), string("2.5")),
+            ("architecture_namespace".into(), string(namespace)),
+            ("entities".into(), at(&model, &["entities"]).clone()),
+        ]),
+        true,
+    );
+    if at(&check, &["success"]).as_bool() != Some(true) {
+        return Err(format!(
+            "repository identity: {:?}",
+            at(&check, &["diagnostics"])
+        ));
+    }
+    let entities = array(&model, "entities");
+    let identities: BTreeSet<_> = entities.iter().map(|entity| text(entity, "id")).collect();
+    for entity in entities {
+        let alias = at(entity, &["alias_id"]);
+        let alias_id = text(entity, "alias_id");
+        if text(entity, "alias_ref") != format!("{alias_id}:{}", text(entity, "alias_name"))
+            || materialization::canonical_entity_uri(namespace, text(entity, "id"))?
+                != text(entity, "uri")
+        {
+            return Err("invalid literal canonical identity presentation".into());
+        }
+        // Regular NM entities also represent symbolic IDs. In this source
+        // profile these three types select their exact authored numeric leaves.
+        let leaf = match text(entity, "entity_type") {
+            "adr" => Some(("adr-logical", "/properties/alias_id")),
+            "decision" => Some(("adr-common", "/definitions/decision/properties/alias_id")),
+            "invariant" => Some(("adr-common", "/definitions/invariant/properties/alias_id")),
+            "normative_proposition" => None,
+            _ => return Err("repository entity is outside the qualified source profile".into()),
+        };
+        if let Some((schema_name, pointer)) = leaf {
+            schema_validation::validate_fragment(
+                &schemas,
+                &format!("authoring/1.8/schema/{schema_name}.schema"),
+                pointer,
+                alias,
+            )
+            .map_err(|error| format!("alias: {}: {}", error.path, error.message))?;
+        }
+    }
+    for relation in array(&model, "relationships") {
+        if ["from_entity_id", "to_entity_id"]
+            .into_iter()
+            .any(|field| !identities.contains(text(relation, field)))
+        {
+            return Err("unresolved canonical relationship endpoint".into());
+        }
+    }
+    Ok(model)
+}

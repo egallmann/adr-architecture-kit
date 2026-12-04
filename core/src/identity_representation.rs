@@ -548,6 +548,15 @@ pub(crate) fn qualified_occurrences(
     Ok((q, all, selected, s.basis.basis_digest.clone()))
 }
 
+/// Select every discovered occurrence from the independently replayed source basis.
+pub(crate) fn select_all(i: Inputs<'_>, s: &SealedSources) -> Result<Vec<Selection>, Failure> {
+    let (q, decoded) = replay_sources(i, s)?;
+    Ok(units(&q, s, &decoded)?
+        .into_iter()
+        .map(|unit| unit.selection)
+        .collect())
+}
+
 #[derive(Clone)]
 pub(crate) struct Unit {
     pub(crate) selection: Selection,

@@ -9,14 +9,39 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from jsonschema import Draft202012Validator
+from jsonschema import Draft7Validator, Draft202012Validator
 
 from adr_kit.semantic_contract import validate_semantic_resource_closure, verify_semantic_contract
 from scripts import candidate_contract_assets as assets
 from scripts import qualify_ai15_publication as ai
 from scripts import qualify_acc15_publication as acc
+from scripts.expanded_alias_width import AUTHORING_ALIASES, PATHS
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_python_expanded_alias_schema_constraints_cover_all_numeric_leaves() -> None:
+    leaves = json.loads(
+        (ROOT / "tests/fixtures/expanded-alias-schema-leaves.json").read_text(encoding="utf8")
+    )
+    cases = ai.read(ROOT, ai.PREFIX + ai.EXPANDED_CONFORMANCE)["alias_cases"]
+    expected = {
+        (prefix + name, "/" + "/".join(str(step) for step in path[:-1]))
+        for prefix, definitions in (
+            (ai.EXPANDED_AUTHORING, AUTHORING_ALIASES),
+            ("normalized-model/2.5/schema/", PATHS),
+        )
+        for name, entry in definitions.items()
+        for path in entry
+    }
+    assert len(leaves) == len(expected)
+    assert {(key, pointer) for key, pointer, _ in leaves} == expected
+    for key, pointer, prefix in leaves:
+        validator = Draft7Validator(assets.pointer(ai.read(ROOT, key), pointer))
+        for verdict, values in cases.items():
+            for value in values:
+                alias = prefix + value
+                assert validator.is_valid(alias) == (verdict == "accepted"), (key, alias)
 
 
 def raw_schemas() -> dict[str, Any]:

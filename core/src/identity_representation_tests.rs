@@ -86,6 +86,36 @@ fn assert_failure(p: &Projection, status: Status) {
 }
 
 #[test]
+fn expanded_alias_constraints_are_portable_across_authored_and_normalized_leaves() {
+    use crate::schema_validation;
+
+    let input = inputs();
+    let authority = crate::candidate_authority::qualify(input.nm, input.ai, input.acc);
+    let resources = authority.resources();
+    let conformance = &resources["architecture-interpretation/1.5/expanded-source-conformance"];
+    let cases = field(conformance, "/alias_cases");
+    let leaves: Vec<[String; 3]> = serde_json::from_str(include_str!(
+        "../../tests/fixtures/expanded-alias-schema-leaves.json"
+    ))
+    .unwrap();
+    for [key, pointer, prefix] in leaves {
+        let (_, leaf) =
+            schema_validation::resolve_reference(resources, &key, &format!("#{pointer}")).unwrap();
+        let selected = BTreeMap::from([(key.clone(), leaf)]);
+        for (verdict, expected) in [("accepted", true), ("rejected", false)] {
+            for suffix in array(cases, verdict) {
+                let candidate = format!("{prefix}{}", suffix.as_str().unwrap());
+                assert_eq!(
+                    schema_validation::validate(&selected, &key, &string(&candidate)).is_ok(),
+                    expected,
+                    "{key} {candidate:?}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
 fn expanded_alias_candidate_produces_complete_normalized_snapshots() {
     let snapshots: Value = serde_json::from_str(include_str!(
         "../../tests/fixtures/expanded-alias-snapshots.json"

@@ -4,6 +4,29 @@ from copy import deepcopy
 from typing import Any
 
 MAXIMUM = "9007199254740991"
+ALIAS_CASES = {
+    "accepted": ["0001", "8999", "9000", "9999", "10000", MAXIMUM],
+    "rejected": [
+        "1",
+        "0000",
+        "00001",
+        "01000",
+        "1000a",
+        "１０００",
+        "١٠٠٠",
+        "9007199254740992",
+        "10000\n",
+        "10000\r\n",
+        "10000\r",
+        "10000\u0085",
+        "10000\u2028",
+        "10000\u2029",
+        "10000 ",
+        "10000\t",
+        " 10000",
+        "10000\u00a0",
+    ],
+}
 PATHS = {
     "normalized-entity.schema": (
         ("oneOf", 1, "properties", "alias_id", "pattern"),
@@ -63,13 +86,20 @@ def widen_alias_pattern(value: str) -> str:
     return value[:-9] + decimal_pattern() + "$"
 
 
+def _widen_alias(node: dict[str, Any]) -> None:
+    node["pattern"] = widen_alias_pattern(node["pattern"])
+    # Python's `$` accepts before a final LF. Disallow every out-of-alphabet
+    # character with a portable Draft-07 constraint on the same string.
+    node["not"] = {"pattern": "[^A-Z0-9-]"}
+
+
 def normalized_width_candidate(key: str, historical: dict[str, Any]) -> dict[str, Any]:
     data = deepcopy(historical)
     for selector in PATHS.get(key.rsplit("/", 1)[-1], ()):
         node: Any = data
         for step in selector[:-1]:
             node = node[step]
-        node["pattern"] = widen_alias_pattern(node["pattern"])
+        _widen_alias(node)
     return data
 
 
@@ -82,5 +112,5 @@ def authoring_width_candidate(name: str, historical: dict[str, Any]) -> dict[str
         node: Any = data
         for step in selector[:-1]:
             node = node[step]
-        node["pattern"] = widen_alias_pattern(node["pattern"])
+        _widen_alias(node)
     return data

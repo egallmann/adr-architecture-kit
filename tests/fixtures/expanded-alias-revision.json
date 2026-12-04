@@ -1,0 +1,8 @@
+{
+  "id": "019109a0-b1c2-7def-8a00-1122334455aa",
+  "alias_id": "NP-10001",
+  "alias_name": "inspect-material-linkage",
+  "statement": "Inspect material architectural linkage when reviewing the applicable realization.",
+  "normative_force": "SHOULD",
+  "scope": "review of architectural realizations"
+}

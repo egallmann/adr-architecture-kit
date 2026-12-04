@@ -53,19 +53,19 @@
   "destination_authority": {
     "definition": {
       "canonical_resource_key": "normalized-model/2.5/contract",
-      "content_digest": "sha256:2e21afb95620df5c1932f274ea99d21d8202c1dd97ee36d052aabb768172c98e",
+      "content_digest": "sha256:11efe5c6078e9bab77972261a0469ad3c6e3b53fdab663adcddfb0fd8f2f98be",
       "schema_pointer": ""
     },
-    "semantic_contract_fingerprint": "scf:v1:sha256:c54037d28a807656b331250553517074070e67043842d106273204571059cdd0"
+    "semantic_contract_fingerprint": "scf:v1:sha256:8add85ef43f1fec70c93c79e177331b35eaedd6b34622dd68399291f6c26cb3a"
   },
   "required_output_catalog": {
     "canonical_resource_key": "architecture-interpretation/1.5/required-output-derivations",
-    "content_digest": "sha256:6598e9fc6900476ffac119c00a1fa6d70b468db120ba8bb1695ff4e1fe2fe417",
+    "content_digest": "sha256:9c3bfb324fe8fe029416453e57dd2b0474f6ef866ad1739e411ab94f041caf66",
     "schema_pointer": ""
   },
   "recipe_authority": {
     "canonical_resource_key": "architecture-interpretation/1.5/identity-representation-recipes",
-    "content_digest": "sha256:c65a27c0227f11f8737f5e199a36989aeb928e42592acea0e2f10f74d413139f",
+    "content_digest": "sha256:d6d6141ca3233e1eeb04ffb89171ee0e9cbbfe48d9f630b6f63ec738d1a37c8e",
     "schema_pointer": ""
   },
   "required_output_coverage": {
@@ -119,12 +119,12 @@
   "v0_13_objective": "complete_end_to_end_semantic_execution_for_all_27_types_after_all_BLOCKED_prerequisites_are_resolved",
   "expanded_envelope": {
     "canonical_resource_key": "architecture-interpretation/1.5/expanded-normalized-envelope",
-    "content_digest": "sha256:95b8f99a9ca3e8fea1a459dd5593a73b421a9760094e45b94b1fb188488c141f",
+    "content_digest": "sha256:895c94674837d651e3aedc5d05e4117113da2544a7f4c6f2e5c0c827855d73a1",
     "schema_pointer": ""
   },
   "expanded_source_ownership": {
     "canonical_resource_key": "architecture-interpretation/1.5/expanded-source-ownership",
-    "content_digest": "sha256:3ddf614c7c8d8f048c316a60a99eddbb40c04375de3cf4389df794b377e3ae31",
+    "content_digest": "sha256:c9075c5e2122825dc0ba608d180d8df1993c27c39f029e74e546f166e96bf74c",
     "schema_pointer": ""
   },
   "expanded_lifecycle": {
@@ -143,11 +143,11 @@
     "output_qualification": {
       "family": "normalized-model",
       "version": "2.5",
-      "semantic_contract_fingerprint": "scf:v1:sha256:c54037d28a807656b331250553517074070e67043842d106273204571059cdd0"
+      "semantic_contract_fingerprint": "scf:v1:sha256:8add85ef43f1fec70c93c79e177331b35eaedd6b34622dd68399291f6c26cb3a"
     },
     "source_status_schema": {
       "canonical_resource_key": "authoring/1.8/schema/types.schema",
-      "content_digest": "sha256:8091231d1e90e7ff6ac4a8ef6316cecc2b51dd5157ec63d4764fe6dddf71e96e",
+      "content_digest": "sha256:ec2a15728c6355a6bc51d101cc08fb0ac7482047d519e7155215fe55a499e333",
       "schema_pointer": "/definitions/status"
     },
     "carrier_qualification": "instance_AI_SCF_and_rule_digest_verified_after_publication_never_self_embedded",
@@ -155,18 +155,18 @@
     "authored_status": "semantic_never_ceremony_no_default_no_conversion",
     "destination_schema": {
       "canonical_resource_key": "normalized-model/2.5/schema/normalized-entity.schema",
-      "content_digest": "sha256:6b3d1e5f6515895c9275393ac76e5059812cd0641a3f3616ddb19f27a87520c3",
+      "content_digest": "sha256:6b9472d5a67a393e2943634c79fafe0389b84c966a0fd8996b05be5adc91d51b",
       "schema_pointer": "/oneOf/0/properties/lifecycle_stage"
     }
   },
   "expanded_source_coverage": {
     "canonical_resource_key": "architecture-interpretation/1.5/expanded-source-coverage",
-    "content_digest": "sha256:2bf97c8246f9efd22ca97dc19b74f2e1782f9e6c6f45c2dc39f65439bdbe7b65",
+    "content_digest": "sha256:0c1390c48026b6d6f5e7cc9f0757d4422672be65dc88a2cc6492ccbe4f0bab68",
     "schema_pointer": ""
   },
   "retained_lifecycle_destination": {
     "canonical_resource_key": "normalized-model/2.5/schema/normalized-entity.schema",
-    "content_digest": "sha256:6b3d1e5f6515895c9275393ac76e5059812cd0641a3f3616ddb19f27a87520c3",
+    "content_digest": "sha256:6b9472d5a67a393e2943634c79fafe0389b84c966a0fd8996b05be5adc91d51b",
     "schema_pointer": "/oneOf/0/properties/lifecycle_stage"
   }
 }

@@ -151,7 +151,7 @@
               "family": "authoring",
               "version": "1.8",
               "canonical_resource_key": "authoring/1.8/schema/adr-logical.schema",
-              "content_digest": "sha256:7cfba26f72dae9fda89e46a1a1145576e6f2c3f7378bf07aed764558e021f441",
+              "content_digest": "sha256:c3ce54c64219674269ee94305262c94a8d2ca02f8348b5fd78e5c3900c8c7043",
               "schema_pointer": "/properties/status"
             }
           }
@@ -176,7 +176,7 @@
               "family": "authoring",
               "version": "1.8",
               "canonical_resource_key": "authoring/1.8/schema/adr-physical-system.schema",
-              "content_digest": "sha256:6782afcfe7a366596583840690294a9f46adf6d20a86fe9bc6487da430b87b44",
+              "content_digest": "sha256:cc6f4a49ade86159172ee3342b267ef70ace926febcdb6d0c5dd29659a4c45d8",
               "schema_pointer": "/properties/status"
             }
           }
@@ -201,7 +201,7 @@
               "family": "authoring",
               "version": "1.8",
               "canonical_resource_key": "authoring/1.8/schema/adr-physical-component.schema",
-              "content_digest": "sha256:e6eb6075d19f4c2fdfd8389f6f31c45cc7a86dafa6dd7f71abaae865d03e3a58",
+              "content_digest": "sha256:1ab12556b2ec81578d0d3b18c6ef0aa67be9930005ecde6199357db50a481e5a",
               "schema_pointer": "/properties/status"
             }
           }

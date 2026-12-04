@@ -1,0 +1,342 @@
+//! Opt-in qualification transport. The released dispatcher has no route here.
+use crate::{
+    authoring_construction_v12::{array, at, canonical, text},
+    candidate_authority::{self, Bundle, Qualification, Status},
+    candidate_source::{self, CandidateSourceSelector},
+    expanded_bundle, expanded_construction as construction, expanded_normalization,
+    identity_representation::{self as identity, Inputs, OriginalSource, SealedSources},
+    number, object, string, Json,
+};
+
+pub(crate) const PROFILE: &str = "expanded-alias-candidate";
+
+fn bundle(value: &Json) -> Bundle<'_> {
+    Bundle {
+        definition: at(value, &["definition"]),
+        resources: array(value, "resources"),
+    }
+}
+
+fn seal(input: Inputs<'_>, sources: &Json) -> Result<SealedSources, String> {
+    let originals = sources
+        .as_array()
+        .ok_or("source set must be an array")?
+        .iter()
+        .map(|source| {
+            let source_ref = text(source, "source_ref");
+            let document = source.get("document").ok_or("missing source document")?;
+            if source_ref.is_empty() || source.as_object().map(|value| value.len()) != Some(2) {
+                return Err("invalid source document locator".into());
+            }
+            let selector = CandidateSourceSelector {
+                canonical_resource_key: construction::ROOT_SCHEMA.into(),
+                json_pointer: String::new(),
+            };
+            Ok(OriginalSource {
+                source_ref: source_ref.into(),
+                artifact_kind: "authoring_document".into(),
+                bytes: candidate_source::render_source(&selector, document)?,
+                selector,
+            })
+        })
+        .collect::<Result<Vec<_>, String>>()?;
+    identity::seal_sources(input, &originals, Some(construction::PROVIDER))
+        .map_err(|error| format!("{error:?}"))
+}
+
+fn source_basis(sources: &SealedSources) -> Json {
+    let basis = sources.basis();
+    object([
+        ("digest".into(), string(&basis.basis_digest)),
+        (
+            "roots".into(),
+            Json::Array(
+                basis
+                    .artifacts
+                    .iter()
+                    .map(|artifact| {
+                        object([
+                            ("source_ref".into(), string(&artifact.source_ref)),
+                            ("content_digest".into(), string(&artifact.content_digest)),
+                            ("source_contract".into(), artifact.source_contract.clone()),
+                        ])
+                    })
+                    .collect(),
+            ),
+        ),
+    ])
+}
+
+fn artifacts(
+    authority: &Qualification,
+    output: &expanded_normalization::Output,
+) -> Result<Json, String> {
+    let bundle = expanded_bundle::compile(authority, output)?;
+    let documents = bundle
+        .as_object()
+        .ok_or("compiled bundle must be an object")?;
+    Ok(object(documents.iter().map(|(name, document)| {
+        (
+            format!("expanded-candidate-{name}.json"),
+            string(canonical(document) + "\n"),
+        )
+    })))
+}
+
+fn compiled_documents(input: &Json) -> Result<Json, String> {
+    let files = input
+        .as_object()
+        .ok_or("compiled artifacts must be an object")?;
+    if files.len() != 4 {
+        return Err("unexpected repository artifact set".into());
+    }
+    let documents = ["index", "entities", "relationships", "unresolved"]
+        .into_iter()
+        .map(|name| {
+            let value = files
+                .get(&format!("expanded-candidate-{name}.json"))
+                .and_then(Json::as_str)
+                .ok_or("missing compiled artifact")?;
+            let parsed = serde_json::from_str(value).map_err(|e| format!("{name}: {e}"))?;
+            if value != canonical(&parsed) + "\n" {
+                return Err(format!("{name} differs from canonical artifact bytes"));
+            }
+            Ok((name.to_owned(), parsed))
+        })
+        .collect::<Result<Vec<_>, String>>()?;
+    Ok(object(documents))
+}
+
+fn evaluate(
+    input: Inputs<'_>,
+    authority: &Qualification,
+    operation: &str,
+    request: &Json,
+) -> Result<Json, String> {
+    let field = |name| request.get(name).ok_or_else(|| format!("missing {name}"));
+    match operation {
+        "compile_architecture" | "validate_authoring"
+            if request.as_object().map(|r| r.len()) == Some(1) =>
+        {
+            let source = seal(input, field("sources")?)?;
+            let selections = identity::select_all(input, &source).map_err(|e| format!("{e:?}"))?;
+            let output = expanded_normalization::normalize(input, &source, &selections)?;
+            if operation == "validate_authoring" {
+                return Ok(object([("source_basis".into(), source_basis(&source))]));
+            }
+            Ok(object([
+                ("source_basis".into(), source_basis(&source)),
+                ("artifacts".into(), artifacts(authority, &output)?),
+                ("model".into(), output.model),
+            ]))
+        }
+        "construct_authoring_set" if request.as_object().map(|r| r.len()) == Some(5) => {
+            let accepted = seal(input, field("sources")?)?;
+            let string_field = |name| {
+                field(name)?
+                    .as_str()
+                    .ok_or_else(|| format!("invalid {name}"))
+            };
+            let result = construction::revise(
+                input,
+                &accepted,
+                string_field("accepted_digest")?,
+                string_field("root_id")?,
+                string_field("context")?,
+                field("proposition")?,
+            )?;
+            Ok(object([
+                ("outcome".into(), string("Constructed")),
+                ("accepted_basis".into(), source_basis(&accepted)),
+                ("candidate_basis".into(), source_basis(&result.proposed)),
+                (
+                    "equal_semantic_ledger_entries".into(),
+                    number(result.entries as u64),
+                ),
+                (
+                    "qualified_destinations".into(),
+                    number(result.output.destinations.len() as u64),
+                ),
+                ("artifacts".into(), artifacts(authority, &result.output)?),
+                ("model".into(), result.output.model),
+            ]))
+        }
+        "open_repository" if request.as_object().map(|r| r.len()) == Some(1) => {
+            let bundle = compiled_documents(field("artifacts")?)?;
+            Ok(object([(
+                "model".into(),
+                expanded_bundle::reopen(authority, &bundle)?,
+            )]))
+        }
+        _ => Err("invalid expanded candidate operation or request fields".into()),
+    }
+}
+
+fn failed(status: &str, message: &str) -> Json {
+    object([
+        ("profile".into(), string(PROFILE)),
+        ("success".into(), Json::Bool(false)),
+        ("outcome".into(), string(status)),
+        ("message".into(), string(message)),
+    ])
+}
+
+pub(crate) fn execute(envelope: &Json) -> Json {
+    if envelope.as_object().map(|r| r.len()) != Some(4)
+        || text(envelope, "core_contract_version") != PROFILE
+    {
+        return failed("Rejected", "invalid expanded candidate envelope");
+    }
+    let supplied = at(envelope, &["authority"]);
+    if supplied.as_object().map(|object| object.len()) != Some(3) {
+        return failed("Rejected", "invalid expanded candidate authority tuple");
+    }
+    let input = Inputs {
+        ai: bundle(at(supplied, &["architecture_interpretation"])),
+        acc: bundle(at(supplied, &["authoring_construction"])),
+        nm: bundle(at(supplied, &["normalized_model"])),
+    };
+    let authority = candidate_authority::qualify(input.nm, input.ai, input.acc);
+    if authority.status() != Status::AuthorityQualified {
+        return failed("Unavailable", &format!("{:?}", authority.findings()));
+    }
+    let operation = text(envelope, "operation");
+    match evaluate(input, &authority, operation, at(envelope, &["request"])) {
+        Ok(result) => object([
+            ("profile".into(), string(PROFILE)),
+            ("operation".into(), string(operation)),
+            ("success".into(), Json::Bool(true)),
+            ("result".into(), result),
+        ]),
+        Err(message) => failed("Rejected", &message),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::candidate_authority::tests::bundles;
+    use serde_json::{json, Value};
+
+    #[test]
+    fn qualified_revision_compiles_the_independently_authored_bundle() {
+        let (definitions, resources) = bundles();
+        let mut envelope = json!({
+            "core_contract_version": PROFILE,
+            "authority": {
+                "normalized_model": {"definition": definitions[0], "resources": resources[0]},
+                "architecture_interpretation": {"definition": definitions[1], "resources": resources[1]},
+                "authoring_construction": {"definition": definitions[2], "resources": resources[2]},
+            },
+        });
+        let fixtures: Value = serde_json::from_str(include_str!(
+            "../../tests/fixtures/expanded-alias-snapshots.json"
+        ))
+        .unwrap();
+        let source_set = |name: &str| -> Vec<Value> {
+            fixtures[name]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|root| {
+                    let mut document = root[1].clone();
+                    document["schema_version"] = json!("1.8");
+                    json!({"source_ref": root[0], "document": document})
+                })
+                .collect()
+        };
+        let accepted = source_set("accepted");
+        let mut proposed = source_set("proposed");
+        let proposition: Value = serde_json::from_str(include_str!(
+            "../../tests/fixtures/expanded-alias-revision.json"
+        ))
+        .unwrap();
+        proposed[0]["document"]["normative_propositions"]
+            .as_array_mut()
+            .unwrap()
+            .push(proposition.clone());
+        let call = |envelope: &mut Value, operation: &str, request: Value| {
+            envelope["operation"] = json!(operation);
+            envelope["request"] = request;
+            let answer = execute(&serde_json::from_value(envelope.clone()).unwrap());
+            serde_json::to_value(answer).unwrap()
+        };
+        let before = call(
+            &mut envelope,
+            "validate_authoring",
+            json!({"sources": accepted}),
+        );
+        assert_eq!(before["success"], true, "{before:?}");
+        let revision_request = json!({
+            "sources": accepted,
+            "root_id": proposed[0]["document"]["id"],
+            "context": proposed[0]["document"]["context"],
+            "proposition": proposition,
+            "accepted_digest": before["result"]["source_basis"]["digest"],
+        });
+        let result = call(
+            &mut envelope,
+            "construct_authoring_set",
+            revision_request.clone(),
+        );
+        assert_eq!(result["success"], true, "{result:?}");
+        let constructed = &result["result"];
+        assert_eq!(constructed["outcome"], "Constructed");
+        assert_eq!(
+            constructed["accepted_basis"],
+            before["result"]["source_basis"]
+        );
+        assert_eq!(
+            constructed["candidate_basis"]["roots"]
+                .as_array()
+                .unwrap()
+                .len(),
+            2
+        );
+        assert_eq!(constructed["qualified_destinations"], 19);
+        assert!(
+            constructed["equal_semantic_ledger_entries"]
+                .as_u64()
+                .unwrap()
+                > 58
+        );
+
+        let authored = call(
+            &mut envelope,
+            "compile_architecture",
+            json!({"sources": proposed}),
+        );
+        assert_eq!(authored["success"], true, "{authored:?}");
+        assert_eq!(
+            constructed["candidate_basis"],
+            authored["result"]["source_basis"]
+        );
+        assert_eq!(constructed["artifacts"], authored["result"]["artifacts"]);
+        let reopened = call(
+            &mut envelope,
+            "open_repository",
+            json!({"artifacts": constructed["artifacts"]}),
+        );
+        assert_eq!(reopened["result"]["model"], authored["result"]["model"]);
+        let mut edited = constructed["artifacts"].clone();
+        let entities = edited["expanded-candidate-entities.json"].as_str().unwrap();
+        edited["expanded-candidate-entities.json"] =
+            json!(entities.replace("NP-10001", "NP-10002"));
+        let tampered = call(
+            &mut envelope,
+            "open_repository",
+            json!({"artifacts": edited}),
+        );
+        assert_eq!(tampered["success"], false);
+        assert!(tampered["message"]
+            .as_str()
+            .unwrap()
+            .contains("registry digest mismatch"));
+
+        let mut stale = revision_request;
+        stale["accepted_digest"] = json!("stale");
+        let rejected = call(&mut envelope, "construct_authoring_set", stale);
+        assert_eq!(rejected["outcome"], "Rejected");
+        assert!(rejected.get("result").is_none());
+    }
+}

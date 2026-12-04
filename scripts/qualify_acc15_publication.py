@@ -42,6 +42,7 @@ AI = "architecture-interpretation/1.5/"
 CATALOG = AI + "required-output-derivations"
 RECIPES = AI + "identity-representation-recipes"
 LEDGER = "authoring-construction/1.3/ledger.schema"
+EXPANDED_BINDING = "expanded-composition-binding"
 NAMES = (
     "schema",
     "rules",
@@ -50,6 +51,7 @@ NAMES = (
     "composition-bindings.schema",
     "conformance",
     "conformance.schema",
+    EXPANDED_BINDING,
 )
 CHECKS = (
     "source_and_identity",
@@ -606,6 +608,70 @@ def qualify_binding(
             schema_edges == [{"canonicalResourceKey": key, "contentDigest": digest(companion)}],
             "composition_schema_manifest_edge",
         )
+
+
+def qualify_expanded_binding(root: Path, value: dict[str, Any]) -> None:
+    table = PREFIX + "composition-bindings"
+    coverage = AI + "expanded-source-coverage"
+    parent = "authoring/1.8/schema/adr-logical.schema"
+    child = "authoring/1.8/schema/adr-common.schema"
+    property_name = "normative_propositions"
+    child_pointer = "/definitions/normative_proposition"
+    inherited = read(root, table)["rows"][0]
+    row = value["binding"]
+    delta: dict[str, Any] = {
+        "binding_id": "adr-logical.normative-propositions.contains.entity-normative-proposition",
+        "child_semantic_type": "entity/normative_proposition",
+        "parent_property": property_name,
+        "parent_pointer": "/" + property_name,
+        "parent_schema": qualification(root, parent),
+        "child_schema": qualification(root, child, child_pointer),
+        "semantic_field_key": "adr/logical#/" + property_name,
+        "declaring_context": "contained_np_declaring_identity_without_inherited_lifecycle",
+    }
+    adc_key = inherited["adc_authority"]["canonical_resource_key"]
+    proposition = next(
+        t
+        for t in read(root, adc_key)["types"]
+        if t["key"] == {"kind": "entity", "name": "normative_proposition"}
+    )
+    delta["required_adc_policy"] = {
+        "parent": inherited["required_adc_policy"]["parent"],
+        "child": {name: proposition[name] for name in inherited["adc_policies_consulted"]},
+    }
+    expected = {k: v for k, v in inherited.items() if k != "ai_ownership_authority"} | delta
+    fields = inherited["ai_authority"]["canonical_resource_key"]
+    field: dict[str, Any] = next(
+        (
+            f
+            for t in read(root, fields)["semantic_types"]
+            if t["semantic_type"] == "adr/logical"
+            for f in t["field_dispositions"]
+            if f["semantic_field_key"] == row["semantic_field_key"]
+        ),
+        {},
+    )
+    require(
+        row == expected
+        and all(field.get(key) == rule for key, rule in row["required_ai_disposition"].items())
+        and read(root, parent)["properties"][property_name]["items"]
+        == {"$ref": "adr-common.schema.json#" + child_pointer}
+        and "status" not in pointer(read(root, child), child_pointer)["properties"]
+        and "lifecycle_stage" not in pointer(read(root, child), child_pointer)["properties"],
+        "changed_expanded_np_composition_semantics",
+    )
+    require(
+        value == {
+            "resource": PREFIX + EXPANDED_BINDING,
+            "profile": "expanded-alias-candidate",
+            "source_coverage": qualification(root, coverage),
+            "inherited_binding": qualification(root, table, "/rows/0"),
+            "source_transition": {"from": "accepted", "to": "proposed", "identity": "preserve"},
+            "binding": row,
+            "semanticDependencies": sorted({table, coverage, parent, child, adc_key, fields}),
+        },
+        "changed_expanded_composition_profile",
+    )
 
 
 def qualify_rules(root: Path, raw: dict[str, Any]) -> None:
@@ -1458,6 +1524,7 @@ def _qualify(root: Path, *, published: bool) -> dict[str, Any]:
             "unselected_or_missing_dependency",
         )
     qualify_binding(root, raw)
+    qualify_expanded_binding(root, raw[EXPANDED_BINDING])
     producer_counts = qualify_schema(root, raw)
     qualify_rules(root, raw)
     qualify_compatibility(root, raw["compatibility"])

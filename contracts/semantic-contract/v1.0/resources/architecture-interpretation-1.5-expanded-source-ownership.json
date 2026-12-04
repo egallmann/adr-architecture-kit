@@ -5,7 +5,7 @@
   "output_authority": {
     "family": "normalized-model",
     "version": "2.5",
-    "semantic_contract_fingerprint": "scf:v1:sha256:c54037d28a807656b331250553517074070e67043842d106273204571059cdd0"
+    "semantic_contract_fingerprint": "scf:v1:sha256:8add85ef43f1fec70c93c79e177331b35eaedd6b34622dd68399291f6c26cb3a"
   },
   "semanticDependencies": [
     "architecture-interpretation/1.3/lifecycle-ownership",
@@ -68,23 +68,23 @@
       "child_semantic_type": "entity/boundary",
       "source_schema": {
         "canonical_resource_key": "authoring/1.8/schema/adr-logical.schema",
-        "content_digest": "sha256:7cfba26f72dae9fda89e46a1a1145576e6f2c3f7378bf07aed764558e021f441",
+        "content_digest": "sha256:c3ce54c64219674269ee94305262c94a8d2ca02f8348b5fd78e5c3900c8c7043",
         "schema_pointer": ""
       },
       "parent_schema": {
         "canonical_resource_key": "authoring/1.8/schema/adr-logical.schema",
-        "content_digest": "sha256:7cfba26f72dae9fda89e46a1a1145576e6f2c3f7378bf07aed764558e021f441",
+        "content_digest": "sha256:c3ce54c64219674269ee94305262c94a8d2ca02f8348b5fd78e5c3900c8c7043",
         "schema_pointer": ""
       },
       "child_schema": {
         "canonical_resource_key": "authoring/1.8/schema/adr-common.schema",
-        "content_digest": "sha256:2c5be39c2beacd643a848f834edceb1cd32dfb509d0d1252f502f3da32f9d6e4",
+        "content_digest": "sha256:e7306a240c76531fc2ff5f3c1e3819ca79428cc3fb933ab3a136914b17373be0",
         "schema_pointer": "/definitions/boundary"
       },
       "ownership_schema_path": [
         {
           "canonical_resource_key": "authoring/1.8/schema/adr-logical.schema",
-          "content_digest": "sha256:7cfba26f72dae9fda89e46a1a1145576e6f2c3f7378bf07aed764558e021f441",
+          "content_digest": "sha256:c3ce54c64219674269ee94305262c94a8d2ca02f8348b5fd78e5c3900c8c7043",
           "schema_pointer": "/properties/architectural_boundaries/items"
         }
       ],
@@ -97,7 +97,7 @@
         "family": "authoring",
         "version": "1.8",
         "canonical_resource_key": "authoring/1.8/schema/adr-logical.schema",
-        "content_digest": "sha256:7cfba26f72dae9fda89e46a1a1145576e6f2c3f7378bf07aed764558e021f441",
+        "content_digest": "sha256:c3ce54c64219674269ee94305262c94a8d2ca02f8348b5fd78e5c3900c8c7043",
         "schema_pointer": "/properties/status"
       },
       "governing_rule": "literal_declaring_adr_status",
@@ -112,23 +112,23 @@
       "child_semantic_type": "entity/capability",
       "source_schema": {
         "canonical_resource_key": "authoring/1.8/schema/adr-logical.schema",
-        "content_digest": "sha256:7cfba26f72dae9fda89e46a1a1145576e6f2c3f7378bf07aed764558e021f441",
+        "content_digest": "sha256:c3ce54c64219674269ee94305262c94a8d2ca02f8348b5fd78e5c3900c8c7043",
         "schema_pointer": ""
       },
       "parent_schema": {
         "canonical_resource_key": "authoring/1.8/schema/adr-logical.schema",
-        "content_digest": "sha256:7cfba26f72dae9fda89e46a1a1145576e6f2c3f7378bf07aed764558e021f441",
+        "content_digest": "sha256:c3ce54c64219674269ee94305262c94a8d2ca02f8348b5fd78e5c3900c8c7043",
         "schema_pointer": ""
       },
       "child_schema": {
         "canonical_resource_key": "authoring/1.8/schema/adr-common.schema",
-        "content_digest": "sha256:2c5be39c2beacd643a848f834edceb1cd32dfb509d0d1252f502f3da32f9d6e4",
+        "content_digest": "sha256:e7306a240c76531fc2ff5f3c1e3819ca79428cc3fb933ab3a136914b17373be0",
         "schema_pointer": "/definitions/capability"
       },
       "ownership_schema_path": [
         {
           "canonical_resource_key": "authoring/1.8/schema/adr-logical.schema",
-          "content_digest": "sha256:7cfba26f72dae9fda89e46a1a1145576e6f2c3f7378bf07aed764558e021f441",
+          "content_digest": "sha256:c3ce54c64219674269ee94305262c94a8d2ca02f8348b5fd78e5c3900c8c7043",
           "schema_pointer": "/properties/capabilities/items"
         }
       ],
@@ -141,7 +141,7 @@
         "family": "authoring",
         "version": "1.8",
         "canonical_resource_key": "authoring/1.8/schema/adr-logical.schema",
-        "content_digest": "sha256:7cfba26f72dae9fda89e46a1a1145576e6f2c3f7378bf07aed764558e021f441",
+        "content_digest": "sha256:c3ce54c64219674269ee94305262c94a8d2ca02f8348b5fd78e5c3900c8c7043",
         "schema_pointer": "/properties/status"
       },
       "governing_rule": "literal_declaring_adr_status",
@@ -156,23 +156,23 @@
       "child_semantic_type": "entity/contract",
       "source_schema": {
         "canonical_resource_key": "authoring/1.8/schema/adr-logical.schema",
-        "content_digest": "sha256:7cfba26f72dae9fda89e46a1a1145576e6f2c3f7378bf07aed764558e021f441",
+        "content_digest": "sha256:c3ce54c64219674269ee94305262c94a8d2ca02f8348b5fd78e5c3900c8c7043",
         "schema_pointer": ""
       },
       "parent_schema": {
         "canonical_resource_key": "authoring/1.8/schema/adr-logical.schema",
-        "content_digest": "sha256:7cfba26f72dae9fda89e46a1a1145576e6f2c3f7378bf07aed764558e021f441",
+        "content_digest": "sha256:c3ce54c64219674269ee94305262c94a8d2ca02f8348b5fd78e5c3900c8c7043",
         "schema_pointer": ""
       },
       "child_schema": {
         "canonical_resource_key": "authoring/1.8/schema/adr-common.schema",
-        "content_digest": "sha256:2c5be39c2beacd643a848f834edceb1cd32dfb509d0d1252f502f3da32f9d6e4",
+        "content_digest": "sha256:e7306a240c76531fc2ff5f3c1e3819ca79428cc3fb933ab3a136914b17373be0",
         "schema_pointer": "/definitions/contract"
       },
       "ownership_schema_path": [
         {
           "canonical_resource_key": "authoring/1.8/schema/adr-logical.schema",
-          "content_digest": "sha256:7cfba26f72dae9fda89e46a1a1145576e6f2c3f7378bf07aed764558e021f441",
+          "content_digest": "sha256:c3ce54c64219674269ee94305262c94a8d2ca02f8348b5fd78e5c3900c8c7043",
           "schema_pointer": "/properties/contracts/items"
         }
       ],
@@ -185,7 +185,7 @@
         "family": "authoring",
         "version": "1.8",
         "canonical_resource_key": "authoring/1.8/schema/adr-logical.schema",
-        "content_digest": "sha256:7cfba26f72dae9fda89e46a1a1145576e6f2c3f7378bf07aed764558e021f441",
+        "content_digest": "sha256:c3ce54c64219674269ee94305262c94a8d2ca02f8348b5fd78e5c3900c8c7043",
         "schema_pointer": "/properties/status"
       },
       "governing_rule": "literal_declaring_adr_status",
@@ -200,23 +200,23 @@
       "child_semantic_type": "entity/decision",
       "source_schema": {
         "canonical_resource_key": "authoring/1.8/schema/adr-logical.schema",
-        "content_digest": "sha256:7cfba26f72dae9fda89e46a1a1145576e6f2c3f7378bf07aed764558e021f441",
+        "content_digest": "sha256:c3ce54c64219674269ee94305262c94a8d2ca02f8348b5fd78e5c3900c8c7043",
         "schema_pointer": ""
       },
       "parent_schema": {
         "canonical_resource_key": "authoring/1.8/schema/adr-logical.schema",
-        "content_digest": "sha256:7cfba26f72dae9fda89e46a1a1145576e6f2c3f7378bf07aed764558e021f441",
+        "content_digest": "sha256:c3ce54c64219674269ee94305262c94a8d2ca02f8348b5fd78e5c3900c8c7043",
         "schema_pointer": ""
       },
       "child_schema": {
         "canonical_resource_key": "authoring/1.8/schema/adr-common.schema",
-        "content_digest": "sha256:2c5be39c2beacd643a848f834edceb1cd32dfb509d0d1252f502f3da32f9d6e4",
+        "content_digest": "sha256:e7306a240c76531fc2ff5f3c1e3819ca79428cc3fb933ab3a136914b17373be0",
         "schema_pointer": "/definitions/decision"
       },
       "ownership_schema_path": [
         {
           "canonical_resource_key": "authoring/1.8/schema/adr-logical.schema",
-          "content_digest": "sha256:7cfba26f72dae9fda89e46a1a1145576e6f2c3f7378bf07aed764558e021f441",
+          "content_digest": "sha256:c3ce54c64219674269ee94305262c94a8d2ca02f8348b5fd78e5c3900c8c7043",
           "schema_pointer": "/properties/decisions/items"
         }
       ],
@@ -229,7 +229,7 @@
         "family": "authoring",
         "version": "1.8",
         "canonical_resource_key": "authoring/1.8/schema/adr-logical.schema",
-        "content_digest": "sha256:7cfba26f72dae9fda89e46a1a1145576e6f2c3f7378bf07aed764558e021f441",
+        "content_digest": "sha256:c3ce54c64219674269ee94305262c94a8d2ca02f8348b5fd78e5c3900c8c7043",
         "schema_pointer": "/properties/status"
       },
       "governing_rule": "literal_declaring_adr_status",
@@ -244,23 +244,23 @@
       "child_semantic_type": "entity/evidence_expectation",
       "source_schema": {
         "canonical_resource_key": "authoring/1.8/schema/adr-logical.schema",
-        "content_digest": "sha256:7cfba26f72dae9fda89e46a1a1145576e6f2c3f7378bf07aed764558e021f441",
+        "content_digest": "sha256:c3ce54c64219674269ee94305262c94a8d2ca02f8348b5fd78e5c3900c8c7043",
         "schema_pointer": ""
       },
       "parent_schema": {
         "canonical_resource_key": "authoring/1.8/schema/adr-logical.schema",
-        "content_digest": "sha256:7cfba26f72dae9fda89e46a1a1145576e6f2c3f7378bf07aed764558e021f441",
+        "content_digest": "sha256:c3ce54c64219674269ee94305262c94a8d2ca02f8348b5fd78e5c3900c8c7043",
         "schema_pointer": ""
       },
       "child_schema": {
         "canonical_resource_key": "authoring/1.8/schema/adr-common.schema",
-        "content_digest": "sha256:2c5be39c2beacd643a848f834edceb1cd32dfb509d0d1252f502f3da32f9d6e4",
+        "content_digest": "sha256:e7306a240c76531fc2ff5f3c1e3819ca79428cc3fb933ab3a136914b17373be0",
         "schema_pointer": "/definitions/evidence_expectation"
       },
       "ownership_schema_path": [
         {
           "canonical_resource_key": "authoring/1.8/schema/adr-logical.schema",
-          "content_digest": "sha256:7cfba26f72dae9fda89e46a1a1145576e6f2c3f7378bf07aed764558e021f441",
+          "content_digest": "sha256:c3ce54c64219674269ee94305262c94a8d2ca02f8348b5fd78e5c3900c8c7043",
           "schema_pointer": "/properties/evidence_expectations/items"
         }
       ],
@@ -273,7 +273,7 @@
         "family": "authoring",
         "version": "1.8",
         "canonical_resource_key": "authoring/1.8/schema/adr-logical.schema",
-        "content_digest": "sha256:7cfba26f72dae9fda89e46a1a1145576e6f2c3f7378bf07aed764558e021f441",
+        "content_digest": "sha256:c3ce54c64219674269ee94305262c94a8d2ca02f8348b5fd78e5c3900c8c7043",
         "schema_pointer": "/properties/status"
       },
       "governing_rule": "literal_declaring_adr_status",
@@ -288,23 +288,23 @@
       "child_semantic_type": "entity/gap",
       "source_schema": {
         "canonical_resource_key": "authoring/1.8/schema/adr-logical.schema",
-        "content_digest": "sha256:7cfba26f72dae9fda89e46a1a1145576e6f2c3f7378bf07aed764558e021f441",
+        "content_digest": "sha256:c3ce54c64219674269ee94305262c94a8d2ca02f8348b5fd78e5c3900c8c7043",
         "schema_pointer": ""
       },
       "parent_schema": {
         "canonical_resource_key": "authoring/1.8/schema/adr-logical.schema",
-        "content_digest": "sha256:7cfba26f72dae9fda89e46a1a1145576e6f2c3f7378bf07aed764558e021f441",
+        "content_digest": "sha256:c3ce54c64219674269ee94305262c94a8d2ca02f8348b5fd78e5c3900c8c7043",
         "schema_pointer": ""
       },
       "child_schema": {
         "canonical_resource_key": "authoring/1.8/schema/adr-common.schema",
-        "content_digest": "sha256:2c5be39c2beacd643a848f834edceb1cd32dfb509d0d1252f502f3da32f9d6e4",
+        "content_digest": "sha256:e7306a240c76531fc2ff5f3c1e3819ca79428cc3fb933ab3a136914b17373be0",
         "schema_pointer": "/definitions/gap"
       },
       "ownership_schema_path": [
         {
           "canonical_resource_key": "authoring/1.8/schema/adr-logical.schema",
-          "content_digest": "sha256:7cfba26f72dae9fda89e46a1a1145576e6f2c3f7378bf07aed764558e021f441",
+          "content_digest": "sha256:c3ce54c64219674269ee94305262c94a8d2ca02f8348b5fd78e5c3900c8c7043",
           "schema_pointer": "/properties/gaps/items"
         }
       ],
@@ -317,7 +317,7 @@
         "family": "authoring",
         "version": "1.8",
         "canonical_resource_key": "authoring/1.8/schema/adr-logical.schema",
-        "content_digest": "sha256:7cfba26f72dae9fda89e46a1a1145576e6f2c3f7378bf07aed764558e021f441",
+        "content_digest": "sha256:c3ce54c64219674269ee94305262c94a8d2ca02f8348b5fd78e5c3900c8c7043",
         "schema_pointer": "/properties/status"
       },
       "governing_rule": "literal_declaring_adr_status",
@@ -332,23 +332,23 @@
       "child_semantic_type": "entity/invariant",
       "source_schema": {
         "canonical_resource_key": "authoring/1.8/schema/adr-logical.schema",
-        "content_digest": "sha256:7cfba26f72dae9fda89e46a1a1145576e6f2c3f7378bf07aed764558e021f441",
+        "content_digest": "sha256:c3ce54c64219674269ee94305262c94a8d2ca02f8348b5fd78e5c3900c8c7043",
         "schema_pointer": ""
       },
       "parent_schema": {
         "canonical_resource_key": "authoring/1.8/schema/adr-logical.schema",
-        "content_digest": "sha256:7cfba26f72dae9fda89e46a1a1145576e6f2c3f7378bf07aed764558e021f441",
+        "content_digest": "sha256:c3ce54c64219674269ee94305262c94a8d2ca02f8348b5fd78e5c3900c8c7043",
         "schema_pointer": ""
       },
       "child_schema": {
         "canonical_resource_key": "authoring/1.8/schema/adr-common.schema",
-        "content_digest": "sha256:2c5be39c2beacd643a848f834edceb1cd32dfb509d0d1252f502f3da32f9d6e4",
+        "content_digest": "sha256:e7306a240c76531fc2ff5f3c1e3819ca79428cc3fb933ab3a136914b17373be0",
         "schema_pointer": "/definitions/invariant"
       },
       "ownership_schema_path": [
         {
           "canonical_resource_key": "authoring/1.8/schema/adr-logical.schema",
-          "content_digest": "sha256:7cfba26f72dae9fda89e46a1a1145576e6f2c3f7378bf07aed764558e021f441",
+          "content_digest": "sha256:c3ce54c64219674269ee94305262c94a8d2ca02f8348b5fd78e5c3900c8c7043",
           "schema_pointer": "/properties/invariants/items"
         }
       ],
@@ -361,7 +361,7 @@
         "family": "authoring",
         "version": "1.8",
         "canonical_resource_key": "authoring/1.8/schema/adr-logical.schema",
-        "content_digest": "sha256:7cfba26f72dae9fda89e46a1a1145576e6f2c3f7378bf07aed764558e021f441",
+        "content_digest": "sha256:c3ce54c64219674269ee94305262c94a8d2ca02f8348b5fd78e5c3900c8c7043",
         "schema_pointer": "/properties/status"
       },
       "governing_rule": "literal_declaring_adr_status",
@@ -376,23 +376,23 @@
       "child_semantic_type": "entity/component",
       "source_schema": {
         "canonical_resource_key": "authoring/1.8/schema/adr-physical-component.schema",
-        "content_digest": "sha256:e6eb6075d19f4c2fdfd8389f6f31c45cc7a86dafa6dd7f71abaae865d03e3a58",
+        "content_digest": "sha256:1ab12556b2ec81578d0d3b18c6ef0aa67be9930005ecde6199357db50a481e5a",
         "schema_pointer": ""
       },
       "parent_schema": {
         "canonical_resource_key": "authoring/1.8/schema/adr-physical-component.schema",
-        "content_digest": "sha256:e6eb6075d19f4c2fdfd8389f6f31c45cc7a86dafa6dd7f71abaae865d03e3a58",
+        "content_digest": "sha256:1ab12556b2ec81578d0d3b18c6ef0aa67be9930005ecde6199357db50a481e5a",
         "schema_pointer": ""
       },
       "child_schema": {
         "canonical_resource_key": "authoring/1.8/schema/adr-common.schema",
-        "content_digest": "sha256:2c5be39c2beacd643a848f834edceb1cd32dfb509d0d1252f502f3da32f9d6e4",
+        "content_digest": "sha256:e7306a240c76531fc2ff5f3c1e3819ca79428cc3fb933ab3a136914b17373be0",
         "schema_pointer": "/definitions/component"
       },
       "ownership_schema_path": [
         {
           "canonical_resource_key": "authoring/1.8/schema/adr-physical-component.schema",
-          "content_digest": "sha256:e6eb6075d19f4c2fdfd8389f6f31c45cc7a86dafa6dd7f71abaae865d03e3a58",
+          "content_digest": "sha256:1ab12556b2ec81578d0d3b18c6ef0aa67be9930005ecde6199357db50a481e5a",
           "schema_pointer": "/properties/component_specifications/items"
         }
       ],
@@ -405,7 +405,7 @@
         "family": "authoring",
         "version": "1.8",
         "canonical_resource_key": "authoring/1.8/schema/adr-physical-component.schema",
-        "content_digest": "sha256:e6eb6075d19f4c2fdfd8389f6f31c45cc7a86dafa6dd7f71abaae865d03e3a58",
+        "content_digest": "sha256:1ab12556b2ec81578d0d3b18c6ef0aa67be9930005ecde6199357db50a481e5a",
         "schema_pointer": "/properties/status"
       },
       "governing_rule": "literal_declaring_adr_status",
@@ -420,28 +420,28 @@
       "child_semantic_type": "entity/interface",
       "source_schema": {
         "canonical_resource_key": "authoring/1.8/schema/adr-physical-component.schema",
-        "content_digest": "sha256:e6eb6075d19f4c2fdfd8389f6f31c45cc7a86dafa6dd7f71abaae865d03e3a58",
+        "content_digest": "sha256:1ab12556b2ec81578d0d3b18c6ef0aa67be9930005ecde6199357db50a481e5a",
         "schema_pointer": ""
       },
       "parent_schema": {
         "canonical_resource_key": "authoring/1.8/schema/adr-common.schema",
-        "content_digest": "sha256:2c5be39c2beacd643a848f834edceb1cd32dfb509d0d1252f502f3da32f9d6e4",
+        "content_digest": "sha256:e7306a240c76531fc2ff5f3c1e3819ca79428cc3fb933ab3a136914b17373be0",
         "schema_pointer": "/definitions/component"
       },
       "child_schema": {
         "canonical_resource_key": "authoring/1.8/schema/adr-common.schema",
-        "content_digest": "sha256:2c5be39c2beacd643a848f834edceb1cd32dfb509d0d1252f502f3da32f9d6e4",
+        "content_digest": "sha256:e7306a240c76531fc2ff5f3c1e3819ca79428cc3fb933ab3a136914b17373be0",
         "schema_pointer": "/definitions/interface"
       },
       "ownership_schema_path": [
         {
           "canonical_resource_key": "authoring/1.8/schema/adr-physical-component.schema",
-          "content_digest": "sha256:e6eb6075d19f4c2fdfd8389f6f31c45cc7a86dafa6dd7f71abaae865d03e3a58",
+          "content_digest": "sha256:1ab12556b2ec81578d0d3b18c6ef0aa67be9930005ecde6199357db50a481e5a",
           "schema_pointer": "/properties/component_specifications/items"
         },
         {
           "canonical_resource_key": "authoring/1.8/schema/adr-common.schema",
-          "content_digest": "sha256:2c5be39c2beacd643a848f834edceb1cd32dfb509d0d1252f502f3da32f9d6e4",
+          "content_digest": "sha256:e7306a240c76531fc2ff5f3c1e3819ca79428cc3fb933ab3a136914b17373be0",
           "schema_pointer": "/definitions/component/properties/interfaces/items"
         }
       ],
@@ -454,7 +454,7 @@
         "family": "authoring",
         "version": "1.8",
         "canonical_resource_key": "authoring/1.8/schema/adr-physical-component.schema",
-        "content_digest": "sha256:e6eb6075d19f4c2fdfd8389f6f31c45cc7a86dafa6dd7f71abaae865d03e3a58",
+        "content_digest": "sha256:1ab12556b2ec81578d0d3b18c6ef0aa67be9930005ecde6199357db50a481e5a",
         "schema_pointer": "/properties/status"
       },
       "governing_rule": "literal_declaring_adr_status",
@@ -469,23 +469,23 @@
       "child_semantic_type": "entity/evidence_expectation",
       "source_schema": {
         "canonical_resource_key": "authoring/1.8/schema/adr-physical-component.schema",
-        "content_digest": "sha256:e6eb6075d19f4c2fdfd8389f6f31c45cc7a86dafa6dd7f71abaae865d03e3a58",
+        "content_digest": "sha256:1ab12556b2ec81578d0d3b18c6ef0aa67be9930005ecde6199357db50a481e5a",
         "schema_pointer": ""
       },
       "parent_schema": {
         "canonical_resource_key": "authoring/1.8/schema/adr-physical-component.schema",
-        "content_digest": "sha256:e6eb6075d19f4c2fdfd8389f6f31c45cc7a86dafa6dd7f71abaae865d03e3a58",
+        "content_digest": "sha256:1ab12556b2ec81578d0d3b18c6ef0aa67be9930005ecde6199357db50a481e5a",
         "schema_pointer": ""
       },
       "child_schema": {
         "canonical_resource_key": "authoring/1.8/schema/adr-common.schema",
-        "content_digest": "sha256:2c5be39c2beacd643a848f834edceb1cd32dfb509d0d1252f502f3da32f9d6e4",
+        "content_digest": "sha256:e7306a240c76531fc2ff5f3c1e3819ca79428cc3fb933ab3a136914b17373be0",
         "schema_pointer": "/definitions/evidence_expectation"
       },
       "ownership_schema_path": [
         {
           "canonical_resource_key": "authoring/1.8/schema/adr-physical-component.schema",
-          "content_digest": "sha256:e6eb6075d19f4c2fdfd8389f6f31c45cc7a86dafa6dd7f71abaae865d03e3a58",
+          "content_digest": "sha256:1ab12556b2ec81578d0d3b18c6ef0aa67be9930005ecde6199357db50a481e5a",
           "schema_pointer": "/properties/evidence_expectations/items"
         }
       ],
@@ -498,7 +498,7 @@
         "family": "authoring",
         "version": "1.8",
         "canonical_resource_key": "authoring/1.8/schema/adr-physical-component.schema",
-        "content_digest": "sha256:e6eb6075d19f4c2fdfd8389f6f31c45cc7a86dafa6dd7f71abaae865d03e3a58",
+        "content_digest": "sha256:1ab12556b2ec81578d0d3b18c6ef0aa67be9930005ecde6199357db50a481e5a",
         "schema_pointer": "/properties/status"
       },
       "governing_rule": "literal_declaring_adr_status",
@@ -513,23 +513,23 @@
       "child_semantic_type": "entity/gap",
       "source_schema": {
         "canonical_resource_key": "authoring/1.8/schema/adr-physical-component.schema",
-        "content_digest": "sha256:e6eb6075d19f4c2fdfd8389f6f31c45cc7a86dafa6dd7f71abaae865d03e3a58",
+        "content_digest": "sha256:1ab12556b2ec81578d0d3b18c6ef0aa67be9930005ecde6199357db50a481e5a",
         "schema_pointer": ""
       },
       "parent_schema": {
         "canonical_resource_key": "authoring/1.8/schema/adr-physical-component.schema",
-        "content_digest": "sha256:e6eb6075d19f4c2fdfd8389f6f31c45cc7a86dafa6dd7f71abaae865d03e3a58",
+        "content_digest": "sha256:1ab12556b2ec81578d0d3b18c6ef0aa67be9930005ecde6199357db50a481e5a",
         "schema_pointer": ""
       },
       "child_schema": {
         "canonical_resource_key": "authoring/1.8/schema/adr-common.schema",
-        "content_digest": "sha256:2c5be39c2beacd643a848f834edceb1cd32dfb509d0d1252f502f3da32f9d6e4",
+        "content_digest": "sha256:e7306a240c76531fc2ff5f3c1e3819ca79428cc3fb933ab3a136914b17373be0",
         "schema_pointer": "/definitions/gap"
       },
       "ownership_schema_path": [
         {
           "canonical_resource_key": "authoring/1.8/schema/adr-physical-component.schema",
-          "content_digest": "sha256:e6eb6075d19f4c2fdfd8389f6f31c45cc7a86dafa6dd7f71abaae865d03e3a58",
+          "content_digest": "sha256:1ab12556b2ec81578d0d3b18c6ef0aa67be9930005ecde6199357db50a481e5a",
           "schema_pointer": "/properties/gaps/items"
         }
       ],
@@ -542,7 +542,7 @@
         "family": "authoring",
         "version": "1.8",
         "canonical_resource_key": "authoring/1.8/schema/adr-physical-component.schema",
-        "content_digest": "sha256:e6eb6075d19f4c2fdfd8389f6f31c45cc7a86dafa6dd7f71abaae865d03e3a58",
+        "content_digest": "sha256:1ab12556b2ec81578d0d3b18c6ef0aa67be9930005ecde6199357db50a481e5a",
         "schema_pointer": "/properties/status"
       },
       "governing_rule": "literal_declaring_adr_status",
@@ -557,23 +557,23 @@
       "child_semantic_type": "entity/implementation_decision",
       "source_schema": {
         "canonical_resource_key": "authoring/1.8/schema/adr-physical-component.schema",
-        "content_digest": "sha256:e6eb6075d19f4c2fdfd8389f6f31c45cc7a86dafa6dd7f71abaae865d03e3a58",
+        "content_digest": "sha256:1ab12556b2ec81578d0d3b18c6ef0aa67be9930005ecde6199357db50a481e5a",
         "schema_pointer": ""
       },
       "parent_schema": {
         "canonical_resource_key": "authoring/1.8/schema/adr-physical-component.schema",
-        "content_digest": "sha256:e6eb6075d19f4c2fdfd8389f6f31c45cc7a86dafa6dd7f71abaae865d03e3a58",
+        "content_digest": "sha256:1ab12556b2ec81578d0d3b18c6ef0aa67be9930005ecde6199357db50a481e5a",
         "schema_pointer": ""
       },
       "child_schema": {
         "canonical_resource_key": "authoring/1.8/schema/adr-common.schema",
-        "content_digest": "sha256:2c5be39c2beacd643a848f834edceb1cd32dfb509d0d1252f502f3da32f9d6e4",
+        "content_digest": "sha256:e7306a240c76531fc2ff5f3c1e3819ca79428cc3fb933ab3a136914b17373be0",
         "schema_pointer": "/definitions/implementation_decision"
       },
       "ownership_schema_path": [
         {
           "canonical_resource_key": "authoring/1.8/schema/adr-physical-component.schema",
-          "content_digest": "sha256:e6eb6075d19f4c2fdfd8389f6f31c45cc7a86dafa6dd7f71abaae865d03e3a58",
+          "content_digest": "sha256:1ab12556b2ec81578d0d3b18c6ef0aa67be9930005ecde6199357db50a481e5a",
           "schema_pointer": "/properties/implementation_decisions/items"
         }
       ],
@@ -586,7 +586,7 @@
         "family": "authoring",
         "version": "1.8",
         "canonical_resource_key": "authoring/1.8/schema/adr-physical-component.schema",
-        "content_digest": "sha256:e6eb6075d19f4c2fdfd8389f6f31c45cc7a86dafa6dd7f71abaae865d03e3a58",
+        "content_digest": "sha256:1ab12556b2ec81578d0d3b18c6ef0aa67be9930005ecde6199357db50a481e5a",
         "schema_pointer": "/properties/status"
       },
       "governing_rule": "literal_declaring_adr_status",
@@ -601,23 +601,23 @@
       "child_semantic_type": "entity/data_flow",
       "source_schema": {
         "canonical_resource_key": "authoring/1.8/schema/adr-physical-system.schema",
-        "content_digest": "sha256:6782afcfe7a366596583840690294a9f46adf6d20a86fe9bc6487da430b87b44",
+        "content_digest": "sha256:cc6f4a49ade86159172ee3342b267ef70ace926febcdb6d0c5dd29659a4c45d8",
         "schema_pointer": ""
       },
       "parent_schema": {
         "canonical_resource_key": "authoring/1.8/schema/adr-physical-system.schema",
-        "content_digest": "sha256:6782afcfe7a366596583840690294a9f46adf6d20a86fe9bc6487da430b87b44",
+        "content_digest": "sha256:cc6f4a49ade86159172ee3342b267ef70ace926febcdb6d0c5dd29659a4c45d8",
         "schema_pointer": ""
       },
       "child_schema": {
         "canonical_resource_key": "authoring/1.8/schema/adr-common.schema",
-        "content_digest": "sha256:2c5be39c2beacd643a848f834edceb1cd32dfb509d0d1252f502f3da32f9d6e4",
+        "content_digest": "sha256:e7306a240c76531fc2ff5f3c1e3819ca79428cc3fb933ab3a136914b17373be0",
         "schema_pointer": "/definitions/data_flow"
       },
       "ownership_schema_path": [
         {
           "canonical_resource_key": "authoring/1.8/schema/adr-physical-system.schema",
-          "content_digest": "sha256:6782afcfe7a366596583840690294a9f46adf6d20a86fe9bc6487da430b87b44",
+          "content_digest": "sha256:cc6f4a49ade86159172ee3342b267ef70ace926febcdb6d0c5dd29659a4c45d8",
           "schema_pointer": "/properties/data_flows/items"
         }
       ],
@@ -630,7 +630,7 @@
         "family": "authoring",
         "version": "1.8",
         "canonical_resource_key": "authoring/1.8/schema/adr-physical-system.schema",
-        "content_digest": "sha256:6782afcfe7a366596583840690294a9f46adf6d20a86fe9bc6487da430b87b44",
+        "content_digest": "sha256:cc6f4a49ade86159172ee3342b267ef70ace926febcdb6d0c5dd29659a4c45d8",
         "schema_pointer": "/properties/status"
       },
       "governing_rule": "literal_declaring_adr_status",
@@ -645,23 +645,23 @@
       "child_semantic_type": "entity/evidence_expectation",
       "source_schema": {
         "canonical_resource_key": "authoring/1.8/schema/adr-physical-system.schema",
-        "content_digest": "sha256:6782afcfe7a366596583840690294a9f46adf6d20a86fe9bc6487da430b87b44",
+        "content_digest": "sha256:cc6f4a49ade86159172ee3342b267ef70ace926febcdb6d0c5dd29659a4c45d8",
         "schema_pointer": ""
       },
       "parent_schema": {
         "canonical_resource_key": "authoring/1.8/schema/adr-physical-system.schema",
-        "content_digest": "sha256:6782afcfe7a366596583840690294a9f46adf6d20a86fe9bc6487da430b87b44",
+        "content_digest": "sha256:cc6f4a49ade86159172ee3342b267ef70ace926febcdb6d0c5dd29659a4c45d8",
         "schema_pointer": ""
       },
       "child_schema": {
         "canonical_resource_key": "authoring/1.8/schema/adr-common.schema",
-        "content_digest": "sha256:2c5be39c2beacd643a848f834edceb1cd32dfb509d0d1252f502f3da32f9d6e4",
+        "content_digest": "sha256:e7306a240c76531fc2ff5f3c1e3819ca79428cc3fb933ab3a136914b17373be0",
         "schema_pointer": "/definitions/evidence_expectation"
       },
       "ownership_schema_path": [
         {
           "canonical_resource_key": "authoring/1.8/schema/adr-physical-system.schema",
-          "content_digest": "sha256:6782afcfe7a366596583840690294a9f46adf6d20a86fe9bc6487da430b87b44",
+          "content_digest": "sha256:cc6f4a49ade86159172ee3342b267ef70ace926febcdb6d0c5dd29659a4c45d8",
           "schema_pointer": "/properties/evidence_expectations/items"
         }
       ],
@@ -674,7 +674,7 @@
         "family": "authoring",
         "version": "1.8",
         "canonical_resource_key": "authoring/1.8/schema/adr-physical-system.schema",
-        "content_digest": "sha256:6782afcfe7a366596583840690294a9f46adf6d20a86fe9bc6487da430b87b44",
+        "content_digest": "sha256:cc6f4a49ade86159172ee3342b267ef70ace926febcdb6d0c5dd29659a4c45d8",
         "schema_pointer": "/properties/status"
       },
       "governing_rule": "literal_declaring_adr_status",
@@ -689,23 +689,23 @@
       "child_semantic_type": "entity/gap",
       "source_schema": {
         "canonical_resource_key": "authoring/1.8/schema/adr-physical-system.schema",
-        "content_digest": "sha256:6782afcfe7a366596583840690294a9f46adf6d20a86fe9bc6487da430b87b44",
+        "content_digest": "sha256:cc6f4a49ade86159172ee3342b267ef70ace926febcdb6d0c5dd29659a4c45d8",
         "schema_pointer": ""
       },
       "parent_schema": {
         "canonical_resource_key": "authoring/1.8/schema/adr-physical-system.schema",
-        "content_digest": "sha256:6782afcfe7a366596583840690294a9f46adf6d20a86fe9bc6487da430b87b44",
+        "content_digest": "sha256:cc6f4a49ade86159172ee3342b267ef70ace926febcdb6d0c5dd29659a4c45d8",
         "schema_pointer": ""
       },
       "child_schema": {
         "canonical_resource_key": "authoring/1.8/schema/adr-common.schema",
-        "content_digest": "sha256:2c5be39c2beacd643a848f834edceb1cd32dfb509d0d1252f502f3da32f9d6e4",
+        "content_digest": "sha256:e7306a240c76531fc2ff5f3c1e3819ca79428cc3fb933ab3a136914b17373be0",
         "schema_pointer": "/definitions/gap"
       },
       "ownership_schema_path": [
         {
           "canonical_resource_key": "authoring/1.8/schema/adr-physical-system.schema",
-          "content_digest": "sha256:6782afcfe7a366596583840690294a9f46adf6d20a86fe9bc6487da430b87b44",
+          "content_digest": "sha256:cc6f4a49ade86159172ee3342b267ef70ace926febcdb6d0c5dd29659a4c45d8",
           "schema_pointer": "/properties/gaps/items"
         }
       ],
@@ -718,7 +718,7 @@
         "family": "authoring",
         "version": "1.8",
         "canonical_resource_key": "authoring/1.8/schema/adr-physical-system.schema",
-        "content_digest": "sha256:6782afcfe7a366596583840690294a9f46adf6d20a86fe9bc6487da430b87b44",
+        "content_digest": "sha256:cc6f4a49ade86159172ee3342b267ef70ace926febcdb6d0c5dd29659a4c45d8",
         "schema_pointer": "/properties/status"
       },
       "governing_rule": "literal_declaring_adr_status",
@@ -733,23 +733,23 @@
       "child_semantic_type": "entity/system",
       "source_schema": {
         "canonical_resource_key": "authoring/1.8/schema/adr-physical-system.schema",
-        "content_digest": "sha256:6782afcfe7a366596583840690294a9f46adf6d20a86fe9bc6487da430b87b44",
+        "content_digest": "sha256:cc6f4a49ade86159172ee3342b267ef70ace926febcdb6d0c5dd29659a4c45d8",
         "schema_pointer": ""
       },
       "parent_schema": {
         "canonical_resource_key": "authoring/1.8/schema/adr-physical-system.schema",
-        "content_digest": "sha256:6782afcfe7a366596583840690294a9f46adf6d20a86fe9bc6487da430b87b44",
+        "content_digest": "sha256:cc6f4a49ade86159172ee3342b267ef70ace926febcdb6d0c5dd29659a4c45d8",
         "schema_pointer": ""
       },
       "child_schema": {
         "canonical_resource_key": "authoring/1.8/schema/adr-common.schema",
-        "content_digest": "sha256:2c5be39c2beacd643a848f834edceb1cd32dfb509d0d1252f502f3da32f9d6e4",
+        "content_digest": "sha256:e7306a240c76531fc2ff5f3c1e3819ca79428cc3fb933ab3a136914b17373be0",
         "schema_pointer": "/definitions/system"
       },
       "ownership_schema_path": [
         {
           "canonical_resource_key": "authoring/1.8/schema/adr-physical-system.schema",
-          "content_digest": "sha256:6782afcfe7a366596583840690294a9f46adf6d20a86fe9bc6487da430b87b44",
+          "content_digest": "sha256:cc6f4a49ade86159172ee3342b267ef70ace926febcdb6d0c5dd29659a4c45d8",
           "schema_pointer": "/properties/system"
         }
       ],
@@ -762,7 +762,7 @@
         "family": "authoring",
         "version": "1.8",
         "canonical_resource_key": "authoring/1.8/schema/adr-physical-system.schema",
-        "content_digest": "sha256:6782afcfe7a366596583840690294a9f46adf6d20a86fe9bc6487da430b87b44",
+        "content_digest": "sha256:cc6f4a49ade86159172ee3342b267ef70ace926febcdb6d0c5dd29659a4c45d8",
         "schema_pointer": "/properties/status"
       },
       "governing_rule": "literal_declaring_adr_status",
@@ -777,23 +777,23 @@
       "child_semantic_type": "entity/system_boundary",
       "source_schema": {
         "canonical_resource_key": "authoring/1.8/schema/adr-physical-system.schema",
-        "content_digest": "sha256:6782afcfe7a366596583840690294a9f46adf6d20a86fe9bc6487da430b87b44",
+        "content_digest": "sha256:cc6f4a49ade86159172ee3342b267ef70ace926febcdb6d0c5dd29659a4c45d8",
         "schema_pointer": ""
       },
       "parent_schema": {
         "canonical_resource_key": "authoring/1.8/schema/adr-physical-system.schema",
-        "content_digest": "sha256:6782afcfe7a366596583840690294a9f46adf6d20a86fe9bc6487da430b87b44",
+        "content_digest": "sha256:cc6f4a49ade86159172ee3342b267ef70ace926febcdb6d0c5dd29659a4c45d8",
         "schema_pointer": ""
       },
       "child_schema": {
         "canonical_resource_key": "authoring/1.8/schema/adr-common.schema",
-        "content_digest": "sha256:2c5be39c2beacd643a848f834edceb1cd32dfb509d0d1252f502f3da32f9d6e4",
+        "content_digest": "sha256:e7306a240c76531fc2ff5f3c1e3819ca79428cc3fb933ab3a136914b17373be0",
         "schema_pointer": "/definitions/system_boundary"
       },
       "ownership_schema_path": [
         {
           "canonical_resource_key": "authoring/1.8/schema/adr-physical-system.schema",
-          "content_digest": "sha256:6782afcfe7a366596583840690294a9f46adf6d20a86fe9bc6487da430b87b44",
+          "content_digest": "sha256:cc6f4a49ade86159172ee3342b267ef70ace926febcdb6d0c5dd29659a4c45d8",
           "schema_pointer": "/properties/system_boundaries/items"
         }
       ],
@@ -806,7 +806,7 @@
         "family": "authoring",
         "version": "1.8",
         "canonical_resource_key": "authoring/1.8/schema/adr-physical-system.schema",
-        "content_digest": "sha256:6782afcfe7a366596583840690294a9f46adf6d20a86fe9bc6487da430b87b44",
+        "content_digest": "sha256:cc6f4a49ade86159172ee3342b267ef70ace926febcdb6d0c5dd29659a4c45d8",
         "schema_pointer": "/properties/status"
       },
       "governing_rule": "literal_declaring_adr_status",
@@ -817,7 +817,7 @@
   ],
   "destination_schema": {
     "canonical_resource_key": "normalized-model/2.5/schema/normalized-entity.schema",
-    "content_digest": "sha256:6b3d1e5f6515895c9275393ac76e5059812cd0641a3f3616ddb19f27a87520c3",
+    "content_digest": "sha256:6b9472d5a67a393e2943634c79fafe0389b84c966a0fd8996b05be5adc91d51b",
     "schema_pointer": "/oneOf/0/properties/lifecycle_stage"
   },
   "inherited_ownership": {

@@ -9,10 +9,10 @@
   "destination_authority": {
     "definition": {
       "canonical_resource_key": "normalized-model/2.5/contract",
-      "content_digest": "sha256:2e21afb95620df5c1932f274ea99d21d8202c1dd97ee36d052aabb768172c98e",
+      "content_digest": "sha256:11efe5c6078e9bab77972261a0469ad3c6e3b53fdab663adcddfb0fd8f2f98be",
       "schema_pointer": ""
     },
-    "semantic_contract_fingerprint": "scf:v1:sha256:c54037d28a807656b331250553517074070e67043842d106273204571059cdd0"
+    "semantic_contract_fingerprint": "scf:v1:sha256:8add85ef43f1fec70c93c79e177331b35eaedd6b34622dd68399291f6c26cb3a"
   },
   "applicability": {
     "semantic_types": [

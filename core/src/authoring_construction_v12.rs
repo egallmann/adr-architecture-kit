@@ -529,6 +529,54 @@ fn qualify_row(
     {
         return false;
     }
+    qualify_row_source(definition, sealed, row, "authoring/1.7/schema/")
+}
+
+pub(crate) const EXPANDED_BINDING: &str = "authoring-construction/1.5/expanded-composition-binding";
+
+pub(crate) fn expanded_np_binding<'a>(
+    qualified: &'a crate::candidate_authority::Qualification,
+    definition: &Json,
+) -> Option<&'a Json> {
+    if qualified.status() != crate::candidate_authority::Status::AuthorityQualified
+        || !qualified.authorities().iter().any(|authority| {
+            authority.family == "authoring-construction"
+                && authority.fingerprint == text(definition, "semanticContractFingerprint")
+        })
+    {
+        return None;
+    }
+    let sealed = qualified.resources();
+    let resource = sealed.get(EXPANDED_BINDING)?;
+    let row = resource.get("binding")?;
+    let policy = at(
+        sealed.get("architecture-interpretation/1.3/rules")?,
+        &["normative_proposition_lifecycle_free"],
+    );
+    let child = "entity/normative_proposition";
+    (text(resource, "profile") == "expanded-alias-candidate"
+        && text(at(resource, &["source_transition"]), "from") == "accepted"
+        && text(at(resource, &["source_transition"]), "to") == "proposed"
+        && text(at(resource, &["source_transition"]), "identity") == "preserve"
+        && qualified_resource(definition, sealed, at(resource, &["source_coverage"]))
+        && qualified_resource(definition, sealed, at(resource, &["inherited_binding"]))
+        && text(row, "parent_semantic_type") == "adr/logical"
+        && text(row, "child_semantic_type") == child
+        && text(row, "relation") == "contains"
+        && text(row, "declaring_context") == "contained_np_declaring_identity_without_inherited_lifecycle"
+        && text(policy, "semantic_type") == child
+        && text(policy, "source_schema_presence") == "forbidden"
+        && row.get("ai_ownership_authority").is_none()
+        && qualify_row_source(definition, sealed, row, "authoring/1.8/schema/"))
+    .then_some(row)
+}
+
+fn qualify_row_source(
+    definition: &Json,
+    sealed: &BTreeMap<String, Json>,
+    row: &Json,
+    source_prefix: &str,
+) -> bool {
     for name in [
         "ai_authority",
         "adc_authority",
@@ -595,9 +643,7 @@ fn qualify_row(
     let child = at(row, &["child_schema"]);
     let parent_key = text(parent, "canonical_resource_key");
     let child_key = text(child, "canonical_resource_key");
-    if !parent_key.starts_with("authoring/1.7/schema/")
-        || !child_key.starts_with("authoring/1.7/schema/")
-    {
+    if !parent_key.starts_with(source_prefix) || !child_key.starts_with(source_prefix) {
         return false;
     }
     let Ok((_, parent_schema)) = schema_validation::resolve_reference(

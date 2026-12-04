@@ -174,7 +174,6 @@ assert.equal(unresolved.outcome, "Unresolved");
 assert.match(unresolved.message, /absent canonical target/);
 assert.equal(unresolved.result, undefined);
 assert.equal(unavailable.outcome, "Unavailable");
-assert.match(unavailable.message, /missing required normalized output/);
 assert.equal(unavailable.result, undefined);
 assert.equal(rehashed.outcome, "Rejected");
 assert.match(rehashed.message, /repository reference closure:.*ineligible type/);

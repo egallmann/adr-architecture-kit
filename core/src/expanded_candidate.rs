@@ -188,6 +188,9 @@ pub(crate) fn execute(envelope: &Json) -> Json {
         return failed("Rejected", "invalid expanded candidate envelope");
     }
     let supplied = at(envelope, &["authority"]);
+    if supplied.as_object().map(|object| object.len()) != Some(3) {
+        return failed("Rejected", "invalid expanded candidate authority tuple");
+    }
     let input = Inputs {
         ai: bundle(at(supplied, &["architecture_interpretation"])),
         acc: bundle(at(supplied, &["authoring_construction"])),

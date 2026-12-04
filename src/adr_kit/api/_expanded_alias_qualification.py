@@ -26,7 +26,9 @@ def execute_expanded_alias_qualification(
         }
     )
     if result.get("profile") != PROFILE:
-        raise OperationError("The installed core does not have the expanded-alias qualification route")
+        raise OperationError(
+            "The installed core does not have the expanded-alias qualification route"
+        )
     return result
 
 

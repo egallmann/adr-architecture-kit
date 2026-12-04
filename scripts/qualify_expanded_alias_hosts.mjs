@@ -111,12 +111,15 @@ const changedAuthority = structuredClone(authority);
 changedAuthority.normalized_model.definition.semanticContractFingerprint = "scf:v1:sha256:" + "0".repeat(64);
 const invalidSource = structuredClone(sources);
 invalidSource[0].document.alias_id += "\n";
-const [opened, rejected, mismatched, unavailable, invalid] = await both([
+const missingEndpoint = structuredClone(proposed);
+missingEndpoint[0].document.related_adrs = ["019109a0-b1c2-7def-8a00-1122334455ff"];
+const [opened, rejected, mismatched, unavailable, invalid, unresolved] = await both([
   { directory, authority },
   { directory: await writeBundle("tampered", tampered), authority },
   { directory: await writeBundle("wrong-authority", wrongIndex), authority },
   { directory, authority: changedAuthority },
   { operation: "validate_authoring", authority, request: { sources: invalidSource } },
+  { operation: "compile_architecture", authority, request: { sources: missingEndpoint } },
 ]);
 assert.equal(opened.success, true);
 assert.deepEqual(opened.result.model, output.model);
@@ -125,6 +128,9 @@ assert.match(rejected.message, /registry digest mismatch/);
 assert.match(mismatched.message, /profile or exact authority mismatch/);
 assert.equal(unavailable.outcome, "Unavailable");
 assert.equal(invalid.outcome, "Rejected");
+assert.equal(unresolved.success, false);
+assert.match(unresolved.message, /unresolved or ill-typed reference/);
+assert.equal(unresolved.result, undefined);
 const artifactHashes = Object.fromEntries(Object.entries(output.artifacts).map(([name, body]) =>
   [name, createHash("sha256").update(body).digest("hex")]));
 const evidence = {

@@ -7,7 +7,7 @@ use crate::{
     expanded_normalization::Output,
     materialization, object, schema_validation, string, Json,
 };
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 const MODEL: &str = "normalized-model/2.5/schema/normalized-architecture-model.schema";
 const REGISTRIES: [(&str, &str, &str); 3] = [
@@ -130,8 +130,10 @@ pub(crate) fn reopen(authority: &Qualification, bundle: &Json) -> Result<Json, S
             at(&check, &["diagnostics"])
         ));
     }
+    if !array(&model, "relationships").is_empty() || !array(&model, "unresolved").is_empty() {
+        return Err("repository contains outputs outside the qualified profile".into());
+    }
     let entities = array(&model, "entities");
-    let identities: BTreeSet<_> = entities.iter().map(|entity| text(entity, "id")).collect();
     for entity in entities {
         let alias = at(entity, &["alias_id"]);
         let alias_id = text(entity, "alias_id");
@@ -147,7 +149,18 @@ pub(crate) fn reopen(authority: &Qualification, bundle: &Json) -> Result<Json, S
             "adr" => Some(("adr-logical", "/properties/alias_id")),
             "decision" => Some(("adr-common", "/definitions/decision/properties/alias_id")),
             "invariant" => Some(("adr-common", "/definitions/invariant/properties/alias_id")),
-            "normative_proposition" => None,
+            "normative_proposition" => {
+                let owner = at(entity, &["declaring_adr"]);
+                if !entities.iter().any(|target| {
+                    text(target, "entity_type") == "adr"
+                        && ["id", "alias_id", "alias_name"]
+                            .iter()
+                            .all(|field| at(target, &[*field]) == at(owner, &[*field]))
+                }) {
+                    return Err("normative proposition has no exact declaring ADR".into());
+                }
+                None
+            }
             _ => return Err("repository entity is outside the qualified source profile".into()),
         };
         if let Some((schema_name, pointer)) = leaf {
@@ -158,14 +171,6 @@ pub(crate) fn reopen(authority: &Qualification, bundle: &Json) -> Result<Json, S
                 alias,
             )
             .map_err(|error| format!("alias: {}: {}", error.path, error.message))?;
-        }
-    }
-    for relation in array(&model, "relationships") {
-        if ["from_entity_id", "to_entity_id"]
-            .into_iter()
-            .any(|field| !identities.contains(text(relation, field)))
-        {
-            return Err("unresolved canonical relationship endpoint".into());
         }
     }
     Ok(model)

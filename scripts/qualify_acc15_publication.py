@@ -641,7 +641,7 @@ def qualify_expanded_binding(root: Path, value: dict[str, Any]) -> None:
     }
     expected = {k: v for k, v in inherited.items() if k != "ai_ownership_authority"} | delta
     fields = inherited["ai_authority"]["canonical_resource_key"]
-    field = next(
+    field: dict[str, Any] = next(
         (
             f
             for t in read(root, fields)["semantic_types"]

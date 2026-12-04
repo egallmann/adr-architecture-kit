@@ -100,6 +100,106 @@
       "semantic_type": "entity/normative_proposition",
       "destination": "/source_contract",
       "operation": "qualified_root_schema_digest"
+    },
+    {
+      "semantic_type": "entity/capability",
+      "destination": "/canonical_source",
+      "operation": "sealed_source_envelope"
+    },
+    {
+      "semantic_type": "entity/capability",
+      "destination": "/provenance",
+      "operation": "sealed_source_provenance"
+    },
+    {
+      "semantic_type": "entity/capability",
+      "destination": "/entity_fingerprint",
+      "operation": "released_entity_fingerprint"
+    },
+    {
+      "semantic_type": "entity/capability",
+      "destination": "/completeness",
+      "operation": "verified_required_outputs"
+    },
+    {
+      "semantic_type": "entity/boundary",
+      "destination": "/canonical_source",
+      "operation": "sealed_source_envelope"
+    },
+    {
+      "semantic_type": "entity/boundary",
+      "destination": "/provenance",
+      "operation": "sealed_source_provenance"
+    },
+    {
+      "semantic_type": "entity/boundary",
+      "destination": "/entity_fingerprint",
+      "operation": "released_entity_fingerprint"
+    },
+    {
+      "semantic_type": "entity/boundary",
+      "destination": "/completeness",
+      "operation": "verified_required_outputs"
+    },
+    {
+      "semantic_type": "entity/contract",
+      "destination": "/canonical_source",
+      "operation": "sealed_source_envelope"
+    },
+    {
+      "semantic_type": "entity/contract",
+      "destination": "/provenance",
+      "operation": "sealed_source_provenance"
+    },
+    {
+      "semantic_type": "entity/contract",
+      "destination": "/entity_fingerprint",
+      "operation": "released_entity_fingerprint"
+    },
+    {
+      "semantic_type": "entity/contract",
+      "destination": "/completeness",
+      "operation": "verified_required_outputs"
+    },
+    {
+      "semantic_type": "entity/gap",
+      "destination": "/canonical_source",
+      "operation": "sealed_source_envelope"
+    },
+    {
+      "semantic_type": "entity/gap",
+      "destination": "/provenance",
+      "operation": "sealed_source_provenance"
+    },
+    {
+      "semantic_type": "entity/gap",
+      "destination": "/entity_fingerprint",
+      "operation": "released_entity_fingerprint"
+    },
+    {
+      "semantic_type": "entity/gap",
+      "destination": "/completeness",
+      "operation": "verified_required_outputs"
+    },
+    {
+      "semantic_type": "entity/evidence_expectation",
+      "destination": "/canonical_source",
+      "operation": "sealed_source_envelope"
+    },
+    {
+      "semantic_type": "entity/evidence_expectation",
+      "destination": "/provenance",
+      "operation": "sealed_source_provenance"
+    },
+    {
+      "semantic_type": "entity/evidence_expectation",
+      "destination": "/entity_fingerprint",
+      "operation": "released_entity_fingerprint"
+    },
+    {
+      "semantic_type": "entity/evidence_expectation",
+      "destination": "/completeness",
+      "operation": "verified_required_outputs"
     }
   ],
   "fingerprint_preimages": {

@@ -3,7 +3,8 @@ use crate::{
     architecture_interpretation_v13::qualified_schema_map,
     authoring_construction_v12::{array, at, canonical, expanded_np_binding, insertion, text},
     candidate_source::{self as source, CandidateSourceContainment, CandidateSourceSelector},
-    expanded_normalization::{self, Output},
+    expanded_normalization::{self, Output, RECIPE_KEY},
+    expanded_outcomes::Failure,
     identity_representation::{self as identity, Inputs, OriginalSource, SealedSources},
     schema_validation, string, Json,
 };
@@ -11,7 +12,6 @@ use std::collections::BTreeMap;
 
 const NP: &str = "entity/normative_proposition";
 const FIELDS: &str = "architecture-interpretation/1.3/field-dispositions-1.7-to-2.5";
-pub(crate) const ROOT_SCHEMA: &str = "authoring/1.8/schema/adr-logical.schema";
 pub(crate) const PROVIDER: &str = "architecture-interpretation/1.3/detached-context";
 
 pub(crate) struct Construction {
@@ -27,23 +27,26 @@ pub(crate) fn revise(
     root_id: &str,
     context: &str,
     proposition: &Json,
-) -> Result<Construction, String> {
-    let selected = identity::select_all(inputs, accepted).map_err(|e| format!("{e:?}"))?;
-    let (qualified, all, _, digest) =
-        identity::qualified_occurrences(inputs, Some(accepted), &selected)
-            .map_err(|e| format!("{e:?}"))?;
-    if accepted_digest != digest {
-        return Err("revision requires the exact admitted source basis".into());
+) -> Result<Construction, Failure> {
+    if accepted_digest != accepted.basis().basis_digest {
+        return Err("revision requires the exact supplied accepted source basis".into());
     }
+    let (qualified, all) = identity::sealed_units(inputs, accepted)?;
+    let selected: Vec<_> = all.iter().map(|unit| unit.selection.clone()).collect();
     let binding = expanded_np_binding(&qualified, inputs.acc.definition)
-        .ok_or("expanded NP composition authority is unavailable")?;
+        .ok_or_else(|| Failure::unavailable("expanded NP composition authority is unavailable"))?;
     let prior = all
         .iter()
         .find(|unit| unit.selection.pointer.is_empty() && text(&unit.value, "id") == root_id)
-        .ok_or("revision root is absent from admitted source")?;
+        .ok_or("revision root is absent from the supplied source basis")?;
     if prior.selection.semantic_type != "adr/logical" || text(&prior.value, "status") != "accepted"
     {
-        return Err("revision requires an accepted logical ADR".into());
+        if text(&prior.value, "status") != "accepted" {
+            return Err("revision requires an accepted source ADR".into());
+        }
+        return Err(Failure::unavailable(
+            "No expanded NP composition binding for this ADR type",
+        ));
     }
     let locator = |name| {
         let reference = at(binding, &[name]);
@@ -60,19 +63,27 @@ pub(crate) fn revise(
         .iter()
         .find(|artifact| artifact.source_ref == prior.selection.source_ref)
         .filter(|artifact| artifact.source_schema == parent_schema)
-        .ok_or("the admitted root does not select the qualified source schema")?;
+        .ok_or("the supplied root does not select the qualified source schema")?;
     let map = qualified_schema_map(qualified.resources())?;
-    schema_validation::validate_fragment(
+    let schema_result = schema_validation::validate_fragment(
         &map,
         &child_schema.canonical_resource_key,
         &child_schema.json_pointer,
         proposition,
     )
-    .map_err(|error| format!("{}: {}", error.path, error.message))?;
+    .map_err(|error| Failure::from(format!("{}: {}", error.path, error.message)));
     let child_id = text(proposition, "id");
-    if all.iter().any(|unit| text(&unit.value, "id") == child_id) {
-        return Err("inserted NP must have a distinct canonical identity".into());
+    let mut failures = Failure::default();
+    if let Err(failure) = schema_result {
+        failures.extend(failure);
     }
+    if all.iter().any(|unit| text(&unit.value, "id") == child_id) {
+        failures.extend("inserted NP must have a distinct canonical identity".into());
+    }
+    if let Err(failure) = expanded_normalization::normalize(inputs, accepted, &selected) {
+        failures.extend(failure);
+    }
+    failures.finish()?;
     let property = text(binding, "parent_property");
 
     let mut prepared = prior.value.clone();
@@ -119,58 +130,70 @@ pub(crate) fn revise(
             bytes: artifact.bytes,
         })
         .collect();
-    let proposed = identity::seal_sources(inputs, &revised_sources, Some(PROVIDER))
-        .map_err(|e| format!("{e:?}"))?;
-    let selections = identity::select_all(inputs, &proposed).map_err(|e| format!("{e:?}"))?;
+    let proposed = identity::seal_sources(inputs, &revised_sources, Some(PROVIDER))?;
+    let selections = identity::select_all(inputs, &proposed)?;
     let output = expanded_normalization::normalize(inputs, &proposed, &selections)?;
 
     let catalog = &qualified.resources()[FIELDS];
     let mut expected = Ledger::new();
-    // Apply the request's meaning to the admitted occurrences independently of
+    // Apply the request's meaning to the supplied occurrences independently of
     // the candidate bytes and independently of materialized destinations.
     for unit in &all {
         let unit_id = text(&unit.value, "id");
         let mut value = unit.value.clone();
         if unit_id == root_id {
-            let document = value.as_object_mut().ok_or("invalid admitted ADR")?;
+            let document = value.as_object_mut().ok_or("invalid supplied ADR")?;
             document.insert("status".into(), string("proposed"));
             document.insert("context".into(), string(context));
             let mut members = array(&unit.value, property).to_vec();
             members.push(proposition.clone());
             document.insert(property.into(), Json::Array(members));
         }
-        let context = unit.owner.as_ref().map(|(_, owner, _)| {
-            let lifecycle = if owner == root_id {
+        let ty = &unit.selection.semantic_type;
+        expected_fields(catalog, &mut expected, ty, &value)?;
+        if ty == NP {
+            let (_, owner, _) = unit.owner.as_ref().ok_or("missing proposition owner")?;
+            expected.insert(
+                (ty.clone(), unit_id.into(), "declaring_adr".into()),
+                string(owner),
+            );
+        } else if !ty.starts_with("adr/") {
+            let ownership = identity::native_ownership(&qualified, &all, unit)?;
+            let declaring = all
+                .iter()
+                .find(|candidate| candidate.selection == ownership.declaring.selection)
+                .ok_or("missing declaring occurrence")?;
+            let owner = at(&declaring.value, &["id"]);
+            let lifecycle = if owner.as_str() == Some(root_id) {
                 "proposed"
             } else {
-                all.iter()
-                    .find(|candidate| text(&candidate.value, "id") == owner)
-                    .map_or("", |candidate| text(&candidate.value, "status"))
+                text(&declaring.value, "status")
             };
-            (owner.as_str(), lifecycle)
-        });
-        expected_fields(
-            catalog,
-            &mut expected,
-            &unit.selection.semantic_type,
-            &value,
-            context,
-        )?;
+            let context = Json::Array(vec![
+                owner.clone(),
+                string(&declaring.selection.semantic_type),
+                at(&ownership.rule, &["status_semantic_field_key"]).clone(),
+                at(&ownership.rule, &["rule_id"]).clone(),
+                string(lifecycle),
+            ]);
+            expected.insert(
+                (ty.clone(), unit_id.into(), "declaring_lifecycle".into()),
+                context,
+            );
+        }
     }
-    expected_fields(
-        catalog,
-        &mut expected,
-        NP,
-        proposition,
-        Some((root_id, "proposed")),
-    )?;
+    expected_fields(catalog, &mut expected, NP, proposition)?;
+    expected.insert(
+        (NP.into(), child_id.into(), "declaring_adr".into()),
+        string(root_id),
+    );
     let observed = observed_ledger(qualified.resources(), &output.model)?;
     if expected != observed {
         let mismatch = expected
             .keys()
             .chain(observed.keys())
             .find(|key| expected.get(*key) != observed.get(*key));
-        return Err(format!("whole semantic ledger mismatch at {mismatch:?}"));
+        return Err(format!("whole semantic ledger mismatch at {mismatch:?}").into());
     }
     Ok(Construction {
         output,
@@ -190,7 +213,10 @@ fn dispositions<'a>(catalog: &'a Json, ty: &str) -> Result<&'a [Json], String> {
 }
 
 fn ledger_value(mut value: Json, disposition: &Json) -> Json {
-    if text(disposition, "ordering") == "unordered_multiset" {
+    if matches!(
+        text(disposition, "ordering"),
+        "unordered_multiset" | "identity_keyed_set"
+    ) {
         if let Some(entries) = value.as_array_mut() {
             entries.sort_by_cached_key(canonical);
         }
@@ -203,10 +229,9 @@ fn expected_fields(
     ledger: &mut Ledger,
     ty: &str,
     unit: &Json,
-    owner: Option<(&str, &str)>,
 ) -> Result<(), String> {
     let id = text(unit, "id");
-    for (name, value) in unit.as_object().ok_or("invalid admitted occurrence")? {
+    for (name, value) in unit.as_object().ok_or("invalid supplied occurrence")? {
         let field = format!("{ty}#/{name}");
         let rule = dispositions(catalog, ty)?
             .iter()
@@ -235,14 +260,6 @@ fn expected_fields(
         };
         ledger.insert((ty.into(), id.into(), field), ledger_value(expected, rule));
     }
-    if let Some((owner, lifecycle)) = owner {
-        let (key, value) = if ty == NP {
-            ("declaring_adr", owner)
-        } else {
-            ("declaring_lifecycle", lifecycle)
-        };
-        ledger.insert((ty.into(), id.into(), key.into()), string(value));
-    }
     Ok(())
 }
 
@@ -260,13 +277,15 @@ fn observed_ledger(resources: &BTreeMap<String, Json>, model: &Json) -> Result<L
     }
     for entity in array(model, "entities") {
         let id = text(entity, "id");
-        let types: Vec<_> = ["adr/logical", "entity/decision", "entity/invariant", NP]
-            .into_iter()
+        let types: std::collections::BTreeSet<_> = array(&resources[RECIPE_KEY], "rows")
+            .iter()
+            .map(|row| text(row, "semantic_type"))
             .filter(|ty| text(at(mapping, &[ty]), "output") == text(entity, "entity_type"))
             .collect();
-        let [ty] = types.as_slice() else {
+        if types.len() != 1 {
             return Err("ambiguous observed entity type".into());
-        };
+        }
+        let ty = *types.first().unwrap();
         let mut extensions = at(entity, &["metadata", "semantic_extensions"])
             .as_object()
             .cloned()
@@ -287,7 +306,7 @@ fn observed_ledger(resources: &BTreeMap<String, Json>, model: &Json) -> Result<L
             };
             if let Some(value) = value {
                 ledger.insert(
-                    ((*ty).into(), id.into(), field.into()),
+                    (ty.into(), id.into(), field.into()),
                     ledger_value(value, rule),
                 );
             }
@@ -295,15 +314,22 @@ fn observed_ledger(resources: &BTreeMap<String, Json>, model: &Json) -> Result<L
         if !extensions.is_empty() {
             return Err("unaccounted observed semantic fields".into());
         }
-        if *ty == NP {
+        if ty == NP {
             ledger.insert(
-                ((*ty).into(), id.into(), "declaring_adr".into()),
+                (ty.into(), id.into(), "declaring_adr".into()),
                 at(entity, &["declaring_adr", "id"]).clone(),
             );
-        } else if *ty == "entity/decision" || *ty == "entity/invariant" {
+        } else if !ty.starts_with("adr/") {
+            let context = at(entity, &["metadata", "ai_lifecycle_provenance"]);
             ledger.insert(
-                ((*ty).into(), id.into(), "declaring_lifecycle".into()),
-                at(entity, &["lifecycle_stage"]).clone(),
+                (ty.into(), id.into(), "declaring_lifecycle".into()),
+                Json::Array(vec![
+                    at(context, &["declaring_adr_id"]).clone(),
+                    at(context, &["declaring_adr_semantic_type"]).clone(),
+                    at(context, &["status_semantic_field_key"]).clone(),
+                    at(context, &["ownership_rule", "rule_id"]).clone(),
+                    at(entity, &["lifecycle_stage"]).clone(),
+                ]),
             );
         }
     }

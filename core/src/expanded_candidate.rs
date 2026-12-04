@@ -4,6 +4,7 @@ use crate::{
     candidate_authority::{self, Bundle, Qualification, Status},
     candidate_source::{self, CandidateSourceSelector},
     expanded_bundle, expanded_construction as construction, expanded_normalization,
+    expanded_outcomes::{Failure, Status as Outcome},
     identity_representation::{self as identity, Inputs, OriginalSource, SealedSources},
     number, object, string, Json,
 };
@@ -17,7 +18,7 @@ fn bundle(value: &Json) -> Bundle<'_> {
     }
 }
 
-fn seal(input: Inputs<'_>, sources: &Json) -> Result<SealedSources, String> {
+fn seal(input: Inputs<'_>, sources: &Json) -> Result<SealedSources, Failure> {
     let originals = sources
         .as_array()
         .ok_or("source set must be an array")?
@@ -28,8 +29,12 @@ fn seal(input: Inputs<'_>, sources: &Json) -> Result<SealedSources, String> {
             if source_ref.is_empty() || source.as_object().map(|value| value.len()) != Some(2) {
                 return Err("invalid source document locator".into());
             }
+            let kind = match text(document, "adr_type") {
+                kind @ ("logical" | "physical-system" | "physical-component") => kind,
+                _ => return Err("invalid authored ADR type".into()),
+            };
             let selector = CandidateSourceSelector {
-                canonical_resource_key: construction::ROOT_SCHEMA.into(),
+                canonical_resource_key: format!("authoring/1.8/schema/adr-{kind}.schema"),
                 json_pointer: String::new(),
             };
             Ok(OriginalSource {
@@ -40,8 +45,11 @@ fn seal(input: Inputs<'_>, sources: &Json) -> Result<SealedSources, String> {
             })
         })
         .collect::<Result<Vec<_>, String>>()?;
-    identity::seal_sources(input, &originals, Some(construction::PROVIDER))
-        .map_err(|error| format!("{error:?}"))
+    Ok(identity::seal_sources(
+        input,
+        &originals,
+        Some(construction::PROVIDER),
+    )?)
 }
 
 fn source_basis(sources: &SealedSources) -> Json {
@@ -112,21 +120,24 @@ fn evaluate(
     authority: &Qualification,
     operation: &str,
     request: &Json,
-) -> Result<Json, String> {
+) -> Result<Json, Failure> {
     let field = |name| request.get(name).ok_or_else(|| format!("missing {name}"));
     match operation {
         "compile_architecture" | "validate_authoring"
             if request.as_object().map(|r| r.len()) == Some(1) =>
         {
             let source = seal(input, field("sources")?)?;
-            let selections = identity::select_all(input, &source).map_err(|e| format!("{e:?}"))?;
+            let selections = identity::select_all(input, &source)?;
             let output = expanded_normalization::normalize(input, &source, &selections)?;
             if operation == "validate_authoring" {
                 return Ok(object([("source_basis".into(), source_basis(&source))]));
             }
             Ok(object([
                 ("source_basis".into(), source_basis(&source)),
-                ("artifacts".into(), artifacts(authority, &output)?),
+                (
+                    "artifacts".into(),
+                    artifacts(authority, &output).map_err(Failure::unavailable)?,
+                ),
                 ("model".into(), output.model),
             ]))
         }
@@ -157,7 +168,10 @@ fn evaluate(
                     "qualified_destinations".into(),
                     number(result.output.destinations.len() as u64),
                 ),
-                ("artifacts".into(), artifacts(authority, &result.output)?),
+                (
+                    "artifacts".into(),
+                    artifacts(authority, &result.output).map_err(Failure::unavailable)?,
+                ),
                 ("model".into(), result.output.model),
             ]))
         }
@@ -198,7 +212,19 @@ pub(crate) fn execute(envelope: &Json) -> Json {
     };
     let authority = candidate_authority::qualify(input.nm, input.ai, input.acc);
     if authority.status() != Status::AuthorityQualified {
-        return failed("Unavailable", &format!("{:?}", authority.findings()));
+        let mut failure = Failure::default();
+        for finding in authority.findings() {
+            failure.extend(Failure::one(
+                if finding.status == Status::Rejected {
+                    Outcome::Rejected
+                } else {
+                    Outcome::Unavailable
+                },
+                &finding.key,
+                format!("{}: {}", finding.code, finding.detail),
+            ));
+        }
+        return failed_with_evidence(failure);
     }
     let operation = text(envelope, "operation");
     match evaluate(input, &authority, operation, at(envelope, &["request"])) {
@@ -208,8 +234,18 @@ pub(crate) fn execute(envelope: &Json) -> Json {
             ("success".into(), Json::Bool(true)),
             ("result".into(), result),
         ]),
-        Err(message) => failed("Rejected", &message),
+        Err(failure) => failed_with_evidence(failure),
     }
+}
+
+fn failed_with_evidence(failure: Failure) -> Json {
+    let (status, message, diagnostics) = failure.evidence();
+    let mut response = failed(status, message);
+    response
+        .as_object_mut()
+        .unwrap()
+        .insert("diagnostics".into(), diagnostics);
+    response
 }
 
 #[cfg(test)]
@@ -233,8 +269,12 @@ mod tests {
             "../../tests/fixtures/expanded-alias-snapshots.json"
         ))
         .unwrap();
+        let constituents: Value = serde_json::from_str(include_str!(
+            "../../tests/fixtures/expanded-logical-constituents.json"
+        ))
+        .unwrap();
         let source_set = |name: &str| -> Vec<Value> {
-            fixtures[name]
+            let mut result: Vec<_> = fixtures[name]
                 .as_array()
                 .unwrap()
                 .iter()
@@ -243,7 +283,14 @@ mod tests {
                     document["schema_version"] = json!("1.8");
                     json!({"source_ref": root[0], "document": document})
                 })
-                .collect()
+                .collect();
+            result[0]["document"]
+                .as_object_mut()
+                .unwrap()
+                .extend(constituents.as_object().unwrap().clone());
+            result[0]["document"]["decisions"][0]["alias_id"] = json!("DEC-10000");
+            result[0]["document"]["invariants"][0]["alias_id"] = json!("INV-10000");
+            result
         };
         let accepted = source_set("accepted");
         let mut proposed = source_set("proposed");
@@ -293,12 +340,12 @@ mod tests {
                 .len(),
             2
         );
-        assert_eq!(constructed["qualified_destinations"], 19);
+        assert_eq!(constructed["qualified_destinations"], 39);
         assert!(
             constructed["equal_semantic_ledger_entries"]
                 .as_u64()
                 .unwrap()
-                > 58
+                > 95
         );
 
         let authored = call(
@@ -338,5 +385,86 @@ mod tests {
         let rejected = call(&mut envelope, "construct_authoring_set", stale);
         assert_eq!(rejected["outcome"], "Rejected");
         assert!(rejected.get("result").is_none());
+
+        let mut missing = proposed.clone();
+        missing[0]["document"]["capabilities"][0]["enabled_by_decisions"] =
+            json!(["019109a0-b1c2-7def-8a00-1122334455ff"]);
+        let unresolved = call(
+            &mut envelope,
+            "compile_architecture",
+            json!({"sources": missing}),
+        );
+        assert_eq!(unresolved["outcome"], "Unresolved", "{unresolved}");
+        assert!(unresolved.get("result").is_none());
+        assert_eq!(
+            unresolved["diagnostics"][0]["semantic_key"],
+            "entity/capability#/enabled_by_decisions"
+        );
+
+        missing[0]["document"]["capabilities"][0]["implemented_by_components"] =
+            json!(["019109a0-b1c2-7def-8a00-1122334455ff"]);
+        let unavailable = call(
+            &mut envelope,
+            "compile_architecture",
+            json!({"sources": missing}),
+        );
+        assert_eq!(unavailable["outcome"], "Unavailable", "{unavailable}");
+        assert_eq!(unavailable["diagnostics"][1]["status"], "Unresolved");
+        missing[0]["document"]["related_adrs"] = json!(["01a237d4-37a3-74b3-8e77-caf26a1b7684"]);
+        let invalid = call(
+            &mut envelope,
+            "compile_architecture",
+            json!({"sources": missing}),
+        );
+        assert_eq!(invalid["outcome"], "Rejected", "{invalid}");
+        assert_eq!(invalid["diagnostics"].as_array().unwrap().len(), 3);
+    }
+
+    #[test]
+    fn expanded_physical_sources_report_the_missing_system_proof() {
+        let (definitions, resources) = bundles();
+        let authority = json!({
+            "normalized_model": {"definition": definitions[0], "resources": resources[0]},
+            "architecture_interpretation": {"definition": definitions[1], "resources": resources[1]},
+            "authoring_construction": {"definition": definitions[2], "resources": resources[2]},
+        });
+        let mut system = identity::tests::physical("physical-system");
+        let mut component = identity::tests::physical("physical-component");
+        system["schema_version"] = json!("1.8");
+        system["alias_id"] = json!("ADR-PS-10000");
+        system["system"]["alias_id"] = json!("SYS-10000");
+        component["schema_version"] = json!("1.8");
+        component["id"] = json!("019109a0-b1c2-7def-8a00-1122334455f1");
+        component["alias_id"] = json!("ADR-PC-10000");
+        component["implements_system"] = json!([system["system"]["id"]]);
+        component["component_specifications"][0]["alias_id"] = json!("COMP-10000");
+        component["component_specifications"][0]["interfaces"][0]["alias_id"] =
+            json!("IFACE-10000");
+        let source = json!({
+            "core_contract_version": PROFILE,
+            "authority": authority,
+            "operation": "compile_architecture",
+            "request": {"sources": [
+                {"source_ref": "native:ps", "document": system},
+                {"source_ref": "native:pc", "document": component}
+            ]},
+        });
+        let answer = execute(&serde_json::from_value(source).unwrap());
+        let value: Value = serde_json::to_value(answer).unwrap();
+        assert_eq!(value["outcome"], "Unavailable", "{value}");
+        assert!(
+            value["diagnostics"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|entry| {
+                    entry["detail"]
+                        .as_str()
+                        .unwrap()
+                        .contains("provider-complete")
+                }),
+            "{value}"
+        );
+        assert!(value.get("result").is_none());
     }
 }

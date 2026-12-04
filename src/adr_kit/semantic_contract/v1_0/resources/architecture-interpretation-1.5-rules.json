@@ -119,7 +119,7 @@
   "v0_13_objective": "complete_end_to_end_semantic_execution_for_all_27_types_after_all_BLOCKED_prerequisites_are_resolved",
   "expanded_envelope": {
     "canonical_resource_key": "architecture-interpretation/1.5/expanded-normalized-envelope",
-    "content_digest": "sha256:895c94674837d651e3aedc5d05e4117113da2544a7f4c6f2e5c0c827855d73a1",
+    "content_digest": "sha256:6689b7f26cecaff844242823375d696bfa954638d5c64774552fe44edf272567",
     "schema_pointer": ""
   },
   "expanded_source_ownership": {
@@ -161,7 +161,7 @@
   },
   "expanded_source_coverage": {
     "canonical_resource_key": "architecture-interpretation/1.5/expanded-source-coverage",
-    "content_digest": "sha256:0c1390c48026b6d6f5e7cc9f0757d4422672be65dc88a2cc6492ccbe4f0bab68",
+    "content_digest": "sha256:7a464016132d07371d091b836d078b945e9c190fe03527e5c206c21851552781",
     "schema_pointer": ""
   },
   "retained_lifecycle_destination": {

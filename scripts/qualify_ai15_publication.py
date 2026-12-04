@@ -58,6 +58,17 @@ EXPANDED_OWNERSHIP = "expanded-source-ownership"
 EXPANDED_CARRIER = "expanded-lifecycle-provenance.schema"
 EXPANDED_COVERAGE = "expanded-source-coverage"
 EXPANDED_CONFORMANCE = "expanded-source-conformance"
+EXPANDED_SCOPE = (
+    "adr/logical",
+    "entity/decision",
+    "entity/invariant",
+    "entity/normative_proposition",
+    "entity/capability",
+    "entity/boundary",
+    "entity/contract",
+    "entity/gap",
+    "entity/evidence_expectation",
+)
 EXPANDED_RESOURCES = (
     ENVELOPE,
     EXPANDED_OWNERSHIP,
@@ -752,12 +763,6 @@ def widened_source_qualifications(root: Path, value: Any) -> Any:
 
 
 def qualify_expanded_envelope(root: Path, raw: dict[str, Any]) -> int:
-    names = {
-        "adr/logical",
-        "entity/decision",
-        "entity/invariant",
-        "entity/normative_proposition",
-    }
     common = {
         "/canonical_source": "sealed_source_envelope",
         "/provenance": "sealed_source_provenance",
@@ -775,7 +780,7 @@ def qualify_expanded_envelope(root: Path, raw: dict[str, Any]) -> int:
     expected = {}
     for row in catalog["types"]:
         ty = row["semantic_type"]
-        if ty not in names:
+        if ty not in EXPANDED_SCOPE:
             continue
         proposition = ty == "entity/normative_proposition"
         fields = common | (np if proposition else {})
@@ -943,12 +948,7 @@ def qualify_expanded_source(root: Path, raw: dict[str, Any]) -> None:
                 EXPANDED_AUTHORING + "adr-logical.schema",
                 EXPANDED_AUTHORING + "adr-common.schema",
             ],
-            "required_scope": [
-                "adr/logical",
-                "entity/decision",
-                "entity/invariant",
-                "entity/normative_proposition",
-            ],
+            "required_scope": list(EXPANDED_SCOPE),
             "alias_cases": ALIAS_CASES,
             "literal_lifecycle": ["accepted", "proposed"],
             "envelope": qualification(root, PREFIX + ENVELOPE),

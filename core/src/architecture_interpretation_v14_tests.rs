@@ -1,4 +1,5 @@
 use super::*;
+use crate::authoring_construction_v13::tests::historical_normalized_model_file;
 use std::{fs, path::PathBuf, sync::OnceLock};
 
 fn load(path: &str) -> Json {
@@ -41,9 +42,14 @@ fn fixture() -> &'static Fixture {
                         name.trim_end_matches("-contract")
                     )
                 };
+                let content = if key.starts_with("normalized-model/2.5/") {
+                    serde_json::from_value(historical_normalized_model_file(&path)).unwrap()
+                } else {
+                    load(&path)
+                };
                 object([
                     ("canonicalResourceKey".into(), string(key)),
-                    ("content".into(), load(&path)),
+                    ("content".into(), content),
                 ])
             })
             .collect();
@@ -51,7 +57,10 @@ fn fixture() -> &'static Fixture {
             ai: load(
                 "contracts/semantic-contract/v1.0/definitions/architecture-interpretation-1.4.json",
             ),
-            nm: load("contracts/semantic-contract/v1.0/definitions/normalized-model-2.5.json"),
+            nm: serde_json::from_value(historical_normalized_model_file(
+                "contracts/semantic-contract/v1.0/definitions/normalized-model-2.5.json",
+            ))
+            .unwrap(),
             acc,
             resources,
         }

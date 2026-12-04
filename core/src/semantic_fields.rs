@@ -112,7 +112,22 @@ fn prepare(
     selected: &[Selection],
 ) -> Result<Prepared, Vec<Finding>> {
     let (q, all, units, basis) = identity::qualified_occurrences(i, s, selected)?;
-    let engine = Authority::from_candidate(&q).map_err(|e| unavailable(FD, e))?;
+    let source_versions: std::collections::BTreeSet<_> = all
+        .iter()
+        .filter_map(|unit| {
+            text(get(&unit.row, "source_schema"), "canonical_resource_key")
+                .split('/')
+                .nth(1)
+        })
+        .collect();
+    if source_versions.len() != 1 {
+        return Err(unavailable(
+            FD,
+            "Complete semantic projection requires one exact source selection",
+        ));
+    }
+    let engine = Authority::from_candidate_source(&q, source_versions.first().unwrap())
+        .map_err(|e| unavailable(FD, e))?;
     // Selecting a parent requires execution of every discovered child unit. A
     // membership list can never conceal omitted child semantics.
     for parent in &units {
@@ -217,21 +232,44 @@ fn context(
         .engine
         .lifecycle(declaring_type, get(&declaring.value, "status"))
         .map_err(|e| rejected(status_key, e))?;
-    // Actual inherited authority identity is preserved. The enclosing candidate
-    // remains AI1.5; no fabricated AI1.5 ownership rule is introduced.
-    let inherited = &p.q.resources()["architecture-interpretation/1.3/contract"];
-    let carrier = fields::lifecycle_carrier(
+    let (governing_version, ownership_key, carrier_key, scf) = if text(source, "version") == "1.8" {
+        let rules = &p.q.resources()["architecture-interpretation/1.5/rules"];
+        let reference = get(rules, "expanded_source_ownership");
+        check_reference(p, reference)?;
+        let authority =
+            p.q.authorities()
+                .iter()
+                .find(|a| a.family == "architecture-interpretation")
+                .ok_or_else(|| unavailable(OWN, "Missing selected candidate interpretation"))?;
+        (
+            authority.version.as_str(),
+            text(reference, "canonical_resource_key"),
+            "architecture-interpretation/1.5/expanded-lifecycle-provenance.schema",
+            authority.fingerprint.as_str(),
+        )
+    } else {
+        let inherited = &p.q.resources()["architecture-interpretation/1.3/contract"];
+        (
+            "1.3",
+            OWN,
+            CARRIER,
+            text(inherited, "semanticContractFingerprint"),
+        )
+    };
+    let carrier = fields::lifecycle_carrier_for(
         rule,
         get(&declaring.value, "id"),
-        text(inherited, "semanticContractFingerprint"),
+        scf,
         &format!(
             "sha256:{}",
-            crate::authoring_construction_v12::digest(&p.q.resources()[OWN])
+            crate::authoring_construction_v12::digest(&p.q.resources()[ownership_key])
         ),
+        governing_version,
+        ownership_key,
     );
-    crate::schema_validation::preflight_fragment(&map, CARRIER, "")
-        .map_err(|e| unavailable(CARRIER, e.message))?;
-    crate::schema_validation::validate(&map, CARRIER, &carrier).map_err(schema_error)?;
+    crate::schema_validation::preflight_fragment(&map, carrier_key, "")
+        .map_err(|e| unavailable(carrier_key, e.message))?;
+    crate::schema_validation::validate(&map, carrier_key, &carrier).map_err(schema_error)?;
     let facts = array(&p.q.resources()[FACTS], "facts");
     if facts.len() != 1 {
         return Err(rejected(FACTS, "Competing contextual facts"));
@@ -408,7 +446,18 @@ pub(crate) fn verify(
             || out.source_qualification
                 != object([
                     ("family".into(), string("authoring")),
-                    ("version".into(), string("1.7")),
+                    (
+                        "version".into(),
+                        string(
+                            text(
+                                get(&original.row, "source_schema"),
+                                "canonical_resource_key",
+                            )
+                            .split('/')
+                            .nth(1)
+                            .unwrap_or(""),
+                        ),
+                    ),
                     (
                         "canonical_resource_key".into(),
                         get(

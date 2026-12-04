@@ -10,6 +10,7 @@ import pytest
 import yaml
 
 from adr_kit.semantic_contract import validate_semantic_resource_closure, verify_semantic_contract
+from scripts.candidate_contract_assets import historical_resource
 from tests.candidate_authority_source import (
     get_semantic_contract_for_qualification as get_semantic_contract,
     load_semantic_resource_for_qualification as load_semantic_resource,
@@ -119,7 +120,7 @@ def test_exact_historical_authorities_remain_qualified(
     resources = [
         {
             "canonicalResourceKey": member.canonical_resource_key,
-            "content": load_semantic_resource(member.canonical_resource_key),
+            "content": historical_resource(ROOT, member.canonical_resource_key),
         }
         for member in definition.resource_manifest
     ]

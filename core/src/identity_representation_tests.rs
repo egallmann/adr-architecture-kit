@@ -33,7 +33,13 @@ pub(crate) fn uuid(ms: u64, n: u64) -> String {
 pub(crate) fn document(ms: u64) -> Value {
     json!({"schema_version":"1.7","adr_type":"logical","id":uuid(ms,1),"alias_id":"ADR-L-0001","alias_name":"native-logical","title":"Native source","status":"accepted","created_date":"2026-01-01","authors":["author"],"context":"Unicode 🧭\n  exact content","decisions":[{"id":uuid(1000,2),"alias_id":"DEC-0001","alias_name":"authored-decision","summary":"Exact Unicode π","rationale":"Reason"}],"normative_propositions":[{"id":uuid(2000,3),"alias_id":"NP-0001","alias_name":"authored-proposition","statement":"Preserve meaning","normative_force":"MUST","scope":"architecture"}]})
 }
-pub(crate) fn original(v: Value, source_ref: &str, key: &str, pointer: &str, kind: &str) -> OriginalSource {
+pub(crate) fn original(
+    v: Value,
+    source_ref: &str,
+    key: &str,
+    pointer: &str,
+    kind: &str,
+) -> OriginalSource {
     let selector = CandidateSourceSelector {
         canonical_resource_key: key.into(),
         json_pointer: pointer.into(),
@@ -77,6 +83,93 @@ fn assert_failure(p: &Projection, status: Status) {
     assert!(p.authorities.is_empty());
     assert!(p.basis_digest.is_empty());
     assert_eq!(p.complete_interpretation(), Status::Unavailable)
+}
+
+#[test]
+fn expanded_alias_candidate_produces_complete_normalized_snapshots() {
+    let snapshots: Value = serde_json::from_str(include_str!(
+        "../../tests/fixtures/expanded-alias-snapshots.json"
+    ))
+    .unwrap();
+    let mut bases = Vec::new();
+    for state in ["accepted", "proposed"] {
+        let mut originals = Vec::new();
+        let mut selections = Vec::new();
+        for root in snapshots[state].as_array().unwrap() {
+            let source_ref = root[0].as_str().unwrap();
+            let mut doc = root[1].clone();
+            doc["schema_version"] = json!("1.8");
+            selections.push(Selection {
+                source_ref: source_ref.into(),
+                pointer: "".into(),
+                semantic_type: "adr/logical".into(),
+            });
+            for (property, ty) in [
+                ("decisions", "entity/decision"),
+                ("invariants", "entity/invariant"),
+                ("normative_propositions", "entity/normative_proposition"),
+            ] {
+                for (index, _) in doc[property].as_array().into_iter().flatten().enumerate() {
+                    selections.push(Selection {
+                        source_ref: source_ref.into(),
+                        pointer: format!("/{property}/{index}"),
+                        semantic_type: ty.into(),
+                    });
+                }
+            }
+            originals.push(original(
+                doc,
+                source_ref,
+                "authoring/1.8/schema/adr-logical.schema",
+                "",
+                "authoring_document",
+            ));
+        }
+        let sealed = seal_sources(inputs(), &originals, Some(CONTEXT)).unwrap();
+        bases.push(sealed.basis().basis_digest.clone());
+        let result = crate::expanded_normalization::normalize(inputs(), &sealed, &selections)
+            .expect("exact widened-source normalized model");
+        assert_eq!(result.destinations.len(), 19);
+        let entities = array(&result.model, "entities");
+        assert_eq!(entities.len(), 7);
+        let root = entities
+            .iter()
+            .find(|e| text(e, "alias_id") == "ADR-L-10000")
+            .unwrap();
+        let np = entities
+            .iter()
+            .find(|e| text(e, "alias_id") == "NP-10000")
+            .unwrap();
+        assert_eq!(text(root, "lifecycle_stage"), state);
+        assert_eq!(text(field(np, "/declaring_adr"), "id"), text(root, "id"));
+        assert_eq!(text(field(np, "/source_contract"), "version"), "1.8");
+        assert!(np.get("lifecycle_stage").is_none());
+        for child in entities
+            .iter()
+            .filter(|e| matches!(text(e, "entity_type"), "decision" | "invariant"))
+        {
+            let carrier = field(child, "/metadata/ai_lifecycle_provenance");
+            let declaring = entities
+                .iter()
+                .find(|e| text(e, "id") == text(carrier, "declaring_adr_id"))
+                .expect("resolved declaring ADR");
+            assert_eq!(
+                text(child, "lifecycle_stage"),
+                text(declaring, "lifecycle_stage")
+            );
+            assert_eq!(
+                text(field(carrier, "/status_source_authority"), "version"),
+                "1.8"
+            );
+        }
+        selections.reverse();
+        let replay =
+            crate::expanded_normalization::normalize(inputs(), &sealed, &selections).unwrap();
+        assert_eq!(replay.model, result.model);
+        selections.pop();
+        assert!(crate::expanded_normalization::normalize(inputs(), &sealed, &selections).is_err());
+    }
+    assert_ne!(bases[0], bases[1]);
 }
 
 #[test]

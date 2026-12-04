@@ -257,37 +257,72 @@ struct SchemaCatalog {
     resources: BTreeMap<&'static str, OrderedValue>,
 }
 
+const AUTHORING_SCHEMA_ASSETS: &[(&str, &str)] = &[
+    (
+        "authoring/1.7/schema/adr-common.schema",
+        authoring_construction::AUTHORING_COMMON_SCHEMA,
+    ),
+    (
+        "authoring/1.7/schema/adr-logical.schema",
+        authoring_construction::AUTHORING_LOGICAL_SCHEMA,
+    ),
+    (
+        "authoring/1.7/schema/adr-physical-base.schema",
+        authoring_construction::AUTHORING_PHYSICAL_BASE_SCHEMA,
+    ),
+    (
+        "authoring/1.7/schema/adr-physical-component.schema",
+        authoring_construction::AUTHORING_PHYSICAL_COMPONENT_SCHEMA,
+    ),
+    (
+        "authoring/1.7/schema/adr-physical-system.schema",
+        authoring_construction::AUTHORING_PHYSICAL_SYSTEM_SCHEMA,
+    ),
+    (
+        "authoring/1.7/schema/types.schema",
+        authoring_construction::AUTHORING_TYPES_SCHEMA,
+    ),
+    // Expanded Authoring is a native development candidate. Packaged WASM
+    // continues to carry only supported authoring resources.
+    #[cfg(not(target_arch = "wasm32"))]
+    (
+        "authoring/1.8/schema/adr-common.schema",
+        include_str!("../../schema/authoring/v1.8/adr-common.schema.json"),
+    ),
+    #[cfg(not(target_arch = "wasm32"))]
+    (
+        "authoring/1.8/schema/adr-logical.schema",
+        include_str!("../../schema/authoring/v1.8/adr-logical.schema.json"),
+    ),
+    #[cfg(not(target_arch = "wasm32"))]
+    (
+        "authoring/1.8/schema/adr-physical-base.schema",
+        include_str!("../../schema/authoring/v1.8/adr-physical-base.schema.json"),
+    ),
+    #[cfg(not(target_arch = "wasm32"))]
+    (
+        "authoring/1.8/schema/adr-physical-component.schema",
+        include_str!("../../schema/authoring/v1.8/adr-physical-component.schema.json"),
+    ),
+    #[cfg(not(target_arch = "wasm32"))]
+    (
+        "authoring/1.8/schema/adr-physical-system.schema",
+        include_str!("../../schema/authoring/v1.8/adr-physical-system.schema.json"),
+    ),
+    #[cfg(not(target_arch = "wasm32"))]
+    (
+        "authoring/1.8/schema/types.schema",
+        include_str!("../../schema/authoring/v1.8/types.schema.json"),
+    ),
+];
+
 impl SchemaCatalog {
     fn load() -> Result<Self, String> {
-        let resources = [
-            (
-                "authoring/1.7/schema/adr-common.schema",
-                authoring_construction::AUTHORING_COMMON_SCHEMA,
-            ),
-            (
-                "authoring/1.7/schema/adr-logical.schema",
-                authoring_construction::AUTHORING_LOGICAL_SCHEMA,
-            ),
-            (
-                "authoring/1.7/schema/adr-physical-base.schema",
-                authoring_construction::AUTHORING_PHYSICAL_BASE_SCHEMA,
-            ),
-            (
-                "authoring/1.7/schema/adr-physical-component.schema",
-                authoring_construction::AUTHORING_PHYSICAL_COMPONENT_SCHEMA,
-            ),
-            (
-                "authoring/1.7/schema/adr-physical-system.schema",
-                authoring_construction::AUTHORING_PHYSICAL_SYSTEM_SCHEMA,
-            ),
-            (
-                "authoring/1.7/schema/types.schema",
-                authoring_construction::AUTHORING_TYPES_SCHEMA,
-            ),
-        ]
-        .into_iter()
-        .map(|(key, source)| OrderedJsonParser::parse(source).map(|value| (key, value)))
-        .collect::<Result<BTreeMap<_, _>, _>>()?;
+        let resources = AUTHORING_SCHEMA_ASSETS
+            .iter()
+            .copied()
+            .map(|(key, source)| OrderedJsonParser::parse(source).map(|value| (key, value)))
+            .collect::<Result<BTreeMap<_, _>, _>>()?;
         Ok(Self { resources })
     }
 
@@ -370,11 +405,11 @@ impl SchemaCatalog {
             .map_or((reference, ""), |(resource, pointer)| (resource, pointer));
         let resource_key = if resource.is_empty() {
             current_resource.to_owned()
-        } else if resource.ends_with(".json") {
-            format!(
-                "authoring/1.7/schema/{}",
-                resource.trim_end_matches(".json")
-            )
+        } else if let Some(file) = resource.strip_suffix(".json") {
+            let (prefix, _) = current_resource
+                .rsplit_once('/')
+                .ok_or("Schema resource has no namespace")?;
+            format!("{prefix}/{file}")
         } else {
             resource.to_owned()
         };
@@ -932,46 +967,35 @@ fn ensure_acyclic_containment(
 }
 
 pub(crate) fn authoring_schema_resources() -> Result<BTreeMap<String, Json>, String> {
-    [
-        (
-            "authoring/1.7/schema/adr-common.schema",
-            authoring_construction::AUTHORING_COMMON_SCHEMA,
-        ),
-        (
-            "authoring/1.7/schema/adr-logical.schema",
-            authoring_construction::AUTHORING_LOGICAL_SCHEMA,
-        ),
-        (
-            "authoring/1.7/schema/adr-physical-base.schema",
-            authoring_construction::AUTHORING_PHYSICAL_BASE_SCHEMA,
-        ),
-        (
-            "authoring/1.7/schema/adr-physical-component.schema",
-            authoring_construction::AUTHORING_PHYSICAL_COMPONENT_SCHEMA,
-        ),
-        (
-            "authoring/1.7/schema/adr-physical-system.schema",
-            authoring_construction::AUTHORING_PHYSICAL_SYSTEM_SCHEMA,
-        ),
-        (
-            "authoring/1.7/schema/types.schema",
-            authoring_construction::AUTHORING_TYPES_SCHEMA,
-        ),
-    ]
-    .into_iter()
-    .map(|(key, source)| {
-        serde_json::from_str::<Json>(source)
-            .map(|value| (key.to_owned(), value))
-            .map_err(|error| format!("authoring schema {key} is invalid JSON: {error}"))
-    })
-    .collect()
+    authoring_schema_resources_for("1.7")
+}
+
+pub(crate) fn authoring_schema_resources_for(
+    version: &str,
+) -> Result<BTreeMap<String, Json>, String> {
+    let prefix = format!("authoring/{version}/schema/");
+    AUTHORING_SCHEMA_ASSETS
+        .iter()
+        .copied()
+        .filter(|(key, _)| key.starts_with(&prefix))
+        .map(|(key, source)| {
+            serde_json::from_str::<Json>(source)
+                .map(|value| (key.to_owned(), value))
+                .map_err(|error| format!("authoring schema {key} is invalid JSON: {error}"))
+        })
+        .collect()
 }
 
 fn validate_selected_authoring_schema(
     selector: &CandidateSourceSelector,
     source: &Json,
 ) -> Result<(), String> {
-    let resources = authoring_schema_resources()?;
+    let version = selector
+        .canonical_resource_key
+        .split('/')
+        .nth(1)
+        .ok_or("Source selector is missing its Authoring version")?;
+    let resources = authoring_schema_resources_for(version)?;
     schema_validation::validate_fragment(
         &resources,
         &selector.canonical_resource_key,

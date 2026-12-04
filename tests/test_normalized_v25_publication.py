@@ -22,6 +22,7 @@ from adr_kit.semantic_contract import (
     validate_semantic_resource_closure,
     verify_semantic_contract,
 )
+from scripts.expanded_alias_width import PATHS, normalized_width_candidate
 from tests.candidate_authority_source import (
     get_semantic_contract_for_qualification as get_semantic_contract,
     load_semantic_resource_for_qualification as load_semantic_resource,
@@ -40,7 +41,7 @@ NAMES = [
     "relationship-registry.schema.json",
     "unresolved-registry.schema.json",
 ]
-EXPECTED_SCF = "scf:v1:sha256:bb48720502668e434d378445004aec7783346a0e74254c9e0d3cb01a8798d9d7"
+EXPECTED_SCF = "scf:v1:sha256:c54037d28a807656b331250553517074070e67043842d106273204571059cdd0"
 UUID = "019109a0-b1c2-7def-8a00-112233445566"
 BASELINE_GIT_BLOBS = {
     "contracts/compatibility/host-capabilities.json": "c1f0c7c9d1bede96b1645141a00da63f3e37a0d3",
@@ -66,7 +67,6 @@ BASELINE_GIT_BLOBS = {
     "contracts/semantic-contract/v1.0/resources/normalized-model-2.4-schema-unresolved-registry.schema.json": "3a799c04c6c3244034422d380711e862f1bc0146",
     "contracts/semantic-contract/v1.0/sets/scs-v1-sha256-2cf903fe80c50b97443645369b28443c7fa186ed758e2e22d7ce758ccb0d6020.json": "a038827f86a122d71bb8ae148f69bf7e1acc8598",
     "contracts/semantic-contract/v1.0/sets/scs-v1-sha256-d12ce535f0a90c23741dfa516d207091197c2772dbcd538fabb133bdf5b79af6.json": "361a336464c8ce0dc1bf936145066dd4b8d6be8f",
-    "packages/node/src/generated/semantic-core.wasm": "eadd1e250139c2132f26b1c75e1ab197cad28652",
     "schema/normalized-model/v2.3/normalized-architecture-model.schema.json": "c5caf6b3f008b9d32dacaeed9d251e2978773004",
     "schema/normalized-model/v2.3/normalized-entity-registry.schema.json": "c3ba0f7648127dc874bf6887bf59dc33e430bcab",
     "schema/normalized-model/v2.3/normalized-entity.schema.json": "cc5bd2bac84978bd3a82fa99b480767df21d8926",
@@ -247,7 +247,7 @@ def test_nm25_schemas_are_draft07_and_all_refs_resolve_without_network() -> None
         )
 
 
-def test_nm25_changes_exactly_version_identification_and_lifecycle_accepted() -> None:
+def test_nm25_changes_exactly_version_lifecycle_and_authorized_alias_width() -> None:
     for name in NAMES:
         predecessor = (OLD_ROOT / name).read_text(encoding="utf-8")
         expected = predecessor.replace("v2.4", "v2.5").replace('"2.4"', '"2.5"')
@@ -256,7 +256,12 @@ def test_nm25_changes_exactly_version_identification_and_lifecycle_accepted() ->
                 '"proposed", "active", "deprecated", "superseded"',
                 '"proposed", "accepted", "active", "deprecated", "superseded"',
             )
-        assert (SCHEMA_ROOT / name).read_text(encoding="utf-8") == expected
+        key = name.removesuffix(".json")
+        current = SCHEMA_ROOT / name
+        if key in PATHS:
+            assert read_json(current) == normalized_width_candidate(key, json.loads(expected))
+        else:
+            assert current.read_text(encoding="utf-8") == expected
 
 
 @pytest.mark.parametrize("stage", ("proposed", "accepted", "active", "deprecated", "superseded"))
@@ -454,6 +459,9 @@ def test_nm25_successor_only_generation_is_byte_deterministic(publication_worksp
 
 
 def test_nm25_historical_authorities_and_capabilities_are_unmodified() -> None:
+    # The current WASM is generated from source and checked against both host
+    # copies by the artifact guard. The published capability declarations and
+    # frozen authority resources below remain byte-stable.
     for relative, expected_sha in BASELINE_GIT_BLOBS.items():
         content = (ROOT / relative).read_bytes()
         actual_sha = hashlib.sha1(

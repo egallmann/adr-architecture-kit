@@ -1,0 +1,144 @@
+{
+  "resource": "architecture-interpretation/1.5/expanded-normalized-envelope",
+  "semanticDependencies": [
+    "normalized-model/2.5/schema/normalized-entity.schema",
+    "architecture-interpretation/1.5/required-output-derivations"
+  ],
+  "basis": "exact_sealed_source_and_independently_verified_authored_fields",
+  "rows": [
+    {
+      "semantic_type": "adr/logical",
+      "destination": "/canonical_source",
+      "operation": "sealed_source_envelope"
+    },
+    {
+      "semantic_type": "adr/logical",
+      "destination": "/provenance",
+      "operation": "sealed_source_provenance"
+    },
+    {
+      "semantic_type": "adr/logical",
+      "destination": "/entity_fingerprint",
+      "operation": "released_entity_fingerprint"
+    },
+    {
+      "semantic_type": "adr/logical",
+      "destination": "/completeness",
+      "operation": "verified_required_outputs"
+    },
+    {
+      "semantic_type": "entity/decision",
+      "destination": "/canonical_source",
+      "operation": "sealed_source_envelope"
+    },
+    {
+      "semantic_type": "entity/decision",
+      "destination": "/provenance",
+      "operation": "sealed_source_provenance"
+    },
+    {
+      "semantic_type": "entity/decision",
+      "destination": "/entity_fingerprint",
+      "operation": "released_entity_fingerprint"
+    },
+    {
+      "semantic_type": "entity/decision",
+      "destination": "/completeness",
+      "operation": "verified_required_outputs"
+    },
+    {
+      "semantic_type": "entity/invariant",
+      "destination": "/canonical_source",
+      "operation": "sealed_source_envelope"
+    },
+    {
+      "semantic_type": "entity/invariant",
+      "destination": "/provenance",
+      "operation": "sealed_source_provenance"
+    },
+    {
+      "semantic_type": "entity/invariant",
+      "destination": "/entity_fingerprint",
+      "operation": "released_entity_fingerprint"
+    },
+    {
+      "semantic_type": "entity/invariant",
+      "destination": "/completeness",
+      "operation": "verified_required_outputs"
+    },
+    {
+      "semantic_type": "entity/normative_proposition",
+      "destination": "/canonical_source",
+      "operation": "sealed_source_envelope"
+    },
+    {
+      "semantic_type": "entity/normative_proposition",
+      "destination": "/provenance",
+      "operation": "sealed_source_provenance"
+    },
+    {
+      "semantic_type": "entity/normative_proposition",
+      "destination": "/entity_fingerprint",
+      "operation": "released_entity_fingerprint"
+    },
+    {
+      "semantic_type": "entity/normative_proposition",
+      "destination": "/completeness",
+      "operation": "verified_required_outputs"
+    },
+    {
+      "semantic_type": "entity/normative_proposition",
+      "destination": "/declaring_adr",
+      "operation": "contained_proposition_owner"
+    },
+    {
+      "semantic_type": "entity/normative_proposition",
+      "destination": "/source_artifact",
+      "operation": "sealed_source_artifact"
+    },
+    {
+      "semantic_type": "entity/normative_proposition",
+      "destination": "/source_contract",
+      "operation": "qualified_root_schema_digest"
+    }
+  ],
+  "fingerprint_preimages": {
+    "regular": [
+      "id",
+      "alias_id",
+      "alias_name",
+      "entity_type",
+      "name",
+      "extension"
+    ],
+    "normative-proposition": [
+      "id",
+      "alias_id",
+      "alias_name",
+      "entity_type",
+      "name",
+      "statement",
+      "normative_force",
+      "scope",
+      "rationale",
+      "declaring_adr",
+      "source_artifact",
+      "source_contract"
+    ]
+  },
+  "completeness": {
+    "basis": "verified_source_coverage_and_exact_required_destination_values",
+    "status": "complete",
+    "missing_fields": []
+  },
+  "catalog": {
+    "canonical_resource_key": "architecture-interpretation/1.5/required-output-derivations",
+    "content_digest": "sha256:6598e9fc6900476ffac119c00a1fa6d70b468db120ba8bb1695ff4e1fe2fe417",
+    "schema_pointer": ""
+  },
+  "normalized_entity": {
+    "canonical_resource_key": "normalized-model/2.5/schema/normalized-entity.schema",
+    "content_digest": "sha256:6b3d1e5f6515895c9275393ac76e5059812cd0641a3f3616ddb19f27a87520c3",
+    "schema_pointer": ""
+  }
+}

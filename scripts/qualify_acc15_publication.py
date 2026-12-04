@@ -664,13 +664,13 @@ def qualify_rules(root: Path, raw: dict[str, Any]) -> None:
         "inherited_rule_qualification_weakened",
     )
     ledger = copy.deepcopy(old["ledger"])
-    ledger["expected_side"][
-        "field_meaning_source"
-    ] = "actual qualified AI 1.3 dispositions inherited through exact AI 1.5; required-output authority and identity representations are separately qualified"
+    ledger["expected_side"]["field_meaning_source"] = (
+        "actual qualified AI 1.3 dispositions inherited through exact AI 1.5; required-output authority and identity representations are separately qualified"
+    )
     ledger["observed_side"]["source_chain"][3] = "exact Architecture Interpretation 1.5"
-    ledger["observed_side"]["source_chain"][
-        5
-    ] = "actual inherited AI 1.3 semantic projection qualified through AI 1.5"
+    ledger["observed_side"]["source_chain"][5] = (
+        "actual inherited AI 1.3 semantic projection qualified through AI 1.5"
+    )
     require(value["ledger"] == ledger, "independent_ledger_semantics_weakened")
     eq = value["equivalence"]
     same_except(
@@ -769,9 +769,9 @@ def qualify_rules(root: Path, raw: dict[str, Any]) -> None:
         "wrong_recipe_failure_classification",
     )
     evidence = copy.deepcopy(old["qualification_evidence"])
-    evidence["required_for_constructed"][
-        -2
-    ] = "all applicable AI 1.5 required-output destinations independently qualified with no BLOCKED or competing producer"
+    evidence["required_for_constructed"][-2] = (
+        "all applicable AI 1.5 required-output destinations independently qualified with no BLOCKED or competing producer"
+    )
     evidence["required_for_constructed"].append(
         "each selected identity recipe independently verified against original sealed source aliases established UUID and exact qualified provider context; no asserted namespace receipt or changed digest substitutes"
     )
@@ -1527,7 +1527,9 @@ def _qualify(root: Path, *, published: bool) -> dict[str, Any]:
                 else (
                     "source-contract-schema"
                     if n == "schema" or n.endswith(".schema")
-                    else "normative-definition" if n == "compatibility" else "interpretation-rule"
+                    else "normative-definition"
+                    if n == "compatibility"
+                    else "interpretation-rule"
                 )
             )
         for m in manifest:
@@ -1536,7 +1538,14 @@ def _qualify(root: Path, *, published: bool) -> dict[str, Any]:
             require(
                 content == canonical_resource(root, key), "selected_resource_canonical_mismatch"
             )
-            if not key.startswith((PREFIX, AI, "normalized-model/2.5/")):
+            # The widened source belongs to the exact AI closure already qualified
+            # above. All remaining inherited resources still compare to history.
+            expanded_ai_source = key.startswith("authoring/1.8/schema/") and any(
+                member["canonicalResourceKey"] == key
+                and member["contentDigest"] == m["contentDigest"]
+                for member in predecessors[1]["resourceManifest"]
+            )
+            if not key.startswith((PREFIX, AI, "normalized-model/2.5/")) and not expanded_ai_source:
                 require(
                     content == historical_resource(root, key),
                     "changed_historical_selected_resource",
@@ -1575,6 +1584,7 @@ def _qualify(root: Path, *, published: bool) -> dict[str, Any]:
         "output_branches": ai_report["output_branches"],
         "qualified_producer_definitions": sum(producer_counts.values()),
         "BLOCKED_definitions": ai_report["output_accounting"]["BLOCKED"],
+        "expanded_envelope_definitions": ai_report["expanded_envelope_definitions"],
         "literal_copy_label_rules": ai_report["literal_string_copy_rules"],
         "identity_recipe_transitions": sum(ai_report["transitions"].values()),
         "active_blocker_categories": ai_report["active_blocker_categories"],

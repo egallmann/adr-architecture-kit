@@ -39,7 +39,7 @@ def resource(name: str) -> Any:
 
 @pytest.fixture(scope="module")
 def snapshot_baseline() -> dict[str, Any]:
-    values = {P + n: resource(n) for n in publication.NAMES}
+    values = {P + n: resource(n) for n in (*publication.NAMES, *publication.EXPANDED_RESOURCES)}
     values[P + "contract"] = publication.read(ROOT, P + "contract")
     return values
 
@@ -70,6 +70,7 @@ def test_independent_authority_and_derived_accounting() -> None:
         "semantic_types": 27,
         "output_branches": 6,
         "output_accounting": {"QUALIFIED": 240, "BLOCKED": 215},
+        "expanded_envelope_definitions": 19,
         "transitions": {"/alias_ref": 18, "/created_at": 18, "/uri": 18},
         "literal_string_copy_rules": 26,
         "active_blocker_categories": 11,
@@ -100,6 +101,8 @@ TYPES = [t["semantic_type"] for t in resource(publication.CATALOG)["types"]]
 def test_every_inherited_declaration_and_type_is_preserved(semantic_type: str) -> None:
     previous = load_semantic_resource(B + publication.CATALOG)
     old = next(t for t in previous["types"] if t["semantic_type"] == semantic_type)
+    # The qualified same-version NM revision refreshes exact selector digests.
+    old = publication.current_nm_qualifications(ROOT, old)
     current = next(
         t for t in resource(publication.CATALOG)["types"] if t["semantic_type"] == semantic_type
     )
@@ -330,8 +333,9 @@ def test_recomputed_valid_closure_cannot_authorize_an_invalid_recipe(
                 refresh(v)
 
     for _ in range(4):
-        for key in [P + n for n in publication.NAMES]:
-            refresh(snapshot[key])
+        for key, value in snapshot.items():
+            if key != P + "contract":
+                refresh(value)
     original = snapshot[P + "contract"]
     manifest = []
     for member in original["resourceManifest"]:

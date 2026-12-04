@@ -11,6 +11,22 @@ fn read(path: &str) -> Value {
         .to_owned();
     serde_json::from_slice(&fs::read(root.join(path)).unwrap()).unwrap()
 }
+pub(crate) fn historical_normalized_model_file(path: &str) -> Value {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..");
+    // The 1.3 and 1.4 closures select the recorded NM 2.5 revision.
+    // The current 2.5 files belong to the mutable candidate cohort.
+    let reference = format!("6ddc8c2b6d66531ff3ecefb0bba7b15616ac4f0c:{path}");
+    let output = std::process::Command::new("git")
+        .args(["show", &reference])
+        .current_dir(root)
+        .output()
+        .expect("read historical NM authority");
+    assert!(
+        output.status.success(),
+        "missing historical resource {reference}"
+    );
+    serde_json::from_slice(&output.stdout).unwrap()
+}
 fn j(v: &Value) -> Json {
     serde_json::from_value(v.clone()).unwrap()
 }
@@ -21,12 +37,31 @@ pub(crate) fn bundle() -> &'static (Json, Vec<Json>, Json) {
     static BUNDLE: OnceLock<(Json, Vec<Json>, Json)> = OnceLock::new();
     BUNDLE.get_or_init(|| {
         let d = read("contracts/authoring-construction/v1.3/contract.json");
-        let resources = d["resourceManifest"].as_array().unwrap().iter().map(|m| {
-            let key = m["canonicalResourceKey"].as_str().unwrap();
-            let filename = key.replace("architecture-interpretation/1.0/source-", "architecture-interpretation/source-").replace('/', "-");
-            j(&json!({"canonicalResourceKey":key,"content":read(&format!("contracts/semantic-contract/v1.0/resources/{filename}.json"))}))
-        }).collect();
-        (j(&d), resources, j(&read("contracts/semantic-contract/v1.0/definitions/normalized-model-2.5.json")))
+        let resources = d["resourceManifest"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|m| {
+                let key = m["canonicalResourceKey"].as_str().unwrap();
+                let filename = key
+                    .replace(
+                        "architecture-interpretation/1.0/source-",
+                        "architecture-interpretation/source-",
+                    )
+                    .replace('/', "-");
+                let path = format!("contracts/semantic-contract/v1.0/resources/{filename}.json");
+                let content = if key.starts_with("normalized-model/2.5/") {
+                    historical_normalized_model_file(&path)
+                } else {
+                    read(&path)
+                };
+                j(&json!({"canonicalResourceKey":key,"content":content}))
+            })
+            .collect();
+        let normalized = historical_normalized_model_file(
+            "contracts/semantic-contract/v1.0/definitions/normalized-model-2.5.json",
+        );
+        (j(&d), resources, j(&normalized))
     })
 }
 fn qualification(family: &str, version: &str, prefix: &str) -> Value {

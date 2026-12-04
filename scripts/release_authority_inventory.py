@@ -15,6 +15,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any, Iterator, cast
 import rfc8785
 
+from scripts.candidate_contract_assets import historical_resource
 from scripts.check_semantic_contract_lifecycle_design import (
     canonical_bytes,
     digest,
@@ -266,6 +267,16 @@ class AuthorityIndex:
             )
             identity = family, version
             require(identity not in self.definitions, "duplicate source definition")
+            historical_nm = version in {"1.3", "1.4"} and family in {
+                "architecture-interpretation",
+                "authoring-construction",
+            }
+            if historical_nm:
+                # These manifests select the recorded NM 2.5 revision.
+                require(
+                    definition == historical_resource(root, f"{family}/{version}/contract"),
+                    f"historical definition changed: {identity}",
+                )
             resources = []
             for entry in definition["resourceManifest"]:
                 key = entry["canonicalResourceKey"]
@@ -273,7 +284,9 @@ class AuthorityIndex:
                 if not resource_path.is_file() and len(key.split("/")) == 3:
                     f, _, name = key.split("/")
                     resource_path = canonical / "resources" / f"{f}-{name}.json"
-                if resource_path.is_file():
+                if historical_nm and key.startswith("normalized-model/2.5/"):
+                    value = historical_resource(root, key)
+                elif resource_path.is_file():
                     value = read_json(resource_path.read_bytes())
                 elif key.endswith("/contract") and tuple(key.split("/")[:2]) in by_identity:
                     value = by_identity[tuple(key.split("/")[:2])]

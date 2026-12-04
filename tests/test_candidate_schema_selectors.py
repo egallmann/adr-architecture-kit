@@ -76,6 +76,30 @@ def test_all_type_branches_preserve_original_fragment_validation() -> None:
         assert not before.is_valid(invalid) and not after.is_valid(invalid)
 
 
+def test_widened_selector_rejects_rehashed_unrelated_schema_change(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    raw = {
+        name: copy.deepcopy(ai.read(ROOT, ai.PREFIX + name))
+        for name in (ai.EXPANDED_COVERAGE, ai.EXPANDED_CONFORMANCE)
+    }
+    key = ai.EXPANDED_AUTHORING + "adr-logical.schema"
+    source = copy.deepcopy(ai.read(ROOT, key))
+    source["properties"]["adr_type"] = {"type": "string"}
+    binding = next(
+        pair["expanded"]
+        for pair in raw[ai.EXPANDED_COVERAGE]["selectors"]
+        if pair["expanded"]["canonical_resource_key"] == key
+    )
+    binding["content_digest"] = assets.digest(source)
+    read = ai.read
+    monkeypatch.setattr(
+        ai, "read", lambda root, member: source if member == key else read(root, member)
+    )
+    with pytest.raises(ai.PublicationError, match="unauthorized_expanded_authoring_schema_delta"):
+        ai.qualify_expanded_source(ROOT, raw)
+
+
 @pytest.mark.parametrize("version", ["1.3", "1.4", "1.6"])
 def test_predecessor_or_unselected_schema_cannot_supply_the_local_fragment(version: str) -> None:
     raw = raw_schemas()

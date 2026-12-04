@@ -1,15 +1,16 @@
 //! Deterministic projection and reopening of the exact expanded candidate.
 use crate::{
-    architecture_interpretation_v13::qualified_schema_map,
+    architecture_interpretation_v13::{lifecycle_carrier_for, qualified_schema_map},
     authoring_construction_v12::{array, at, text},
     candidate_authority::{Qualification, Status},
     expanded_candidate::PROFILE,
-    expanded_normalization::Output,
+    expanded_normalization::{reference_findings, Output},
     materialization, object, schema_validation, string, Json,
 };
 use std::collections::BTreeMap;
 
 const MODEL: &str = "normalized-model/2.5/schema/normalized-architecture-model.schema";
+const OWNERSHIP: &str = "architecture-interpretation/1.5/expanded-source-ownership";
 const REGISTRIES: [(&str, &str, &str); 3] = [
     (
         "entities",
@@ -134,6 +135,17 @@ pub(crate) fn reopen(authority: &Qualification, bundle: &Json) -> Result<Json, S
         return Err("repository contains outputs outside the qualified profile".into());
     }
     let entities = array(&model, "entities");
+    let ownership = authority
+        .resources()
+        .get(OWNERSHIP)
+        .ok_or("missing ownership authority")?;
+    let ownership_digest = materialization::digest_json(ownership)?;
+    let ai = authority
+        .authorities()
+        .iter()
+        .find(|selected| selected.family == "architecture-interpretation")
+        .ok_or("missing interpretation authority")?;
+    let mut occurrences = Vec::new();
     for entity in entities {
         let alias = at(entity, &["alias_id"]);
         let alias_id = text(entity, "alias_id");
@@ -143,35 +155,117 @@ pub(crate) fn reopen(authority: &Qualification, bundle: &Json) -> Result<Json, S
         {
             return Err("invalid literal canonical identity presentation".into());
         }
-        // Regular NM entities also represent symbolic IDs. In this source
-        // profile these three types select their exact authored numeric leaves.
-        let leaf = match text(entity, "entity_type") {
-            "adr" => Some(("adr-logical", "/properties/alias_id")),
-            "decision" => Some(("adr-common", "/definitions/decision/properties/alias_id")),
-            "invariant" => Some(("adr-common", "/definitions/invariant/properties/alias_id")),
+        let kind = text(entity, "entity_type");
+        let (ty, schema_name, pointer) = match kind {
+            "adr" => (
+                "adr/logical".into(),
+                "adr-logical",
+                "/properties/alias_id".into(),
+            ),
+            "decision"
+            | "invariant"
+            | "capability"
+            | "boundary"
+            | "contract"
+            | "gap"
+            | "evidence_expectation"
+            | "normative_proposition" => (
+                format!("entity/{kind}"),
+                "adr-common",
+                format!("/definitions/{kind}/properties/alias_id"),
+            ),
+            _ => return Err("repository entity is outside the qualified source profile".into()),
+        };
+        let fields = entity.as_object().ok_or("invalid normalized entity")?;
+        let fingerprint = if kind == "normative_proposition" {
+            materialization::normative_proposition_fingerprint(fields)
+        } else {
+            materialization::regular_entity_fingerprint(fields)
+        };
+        if fingerprint != text(entity, "entity_fingerprint") {
+            return Err("entity fingerprint mismatch".into());
+        }
+        let source = at(entity, &["canonical_source"]);
+        let same_source = |target: &Json| {
+            let root_source = at(target, &["canonical_source"]);
+            ["provider", "source_ref", "artifact_path", "content_digest"]
+                .iter()
+                .all(|field| at(root_source, &[*field]) == at(source, &[*field]))
+        };
+        let is_member = |root: &Json, property: &str| {
+            let key = format!("adr/logical#/{property}");
+            array(at(root, &["metadata", "semantic_extensions"]), &key)
+                .iter()
+                .any(|member| member == at(entity, &["id"]))
+        };
+        match kind {
+            "adr" => (),
             "normative_proposition" => {
                 let owner = at(entity, &["declaring_adr"]);
                 if !entities.iter().any(|target| {
                     text(target, "entity_type") == "adr"
+                        && same_source(target)
+                        && is_member(target, "normative_propositions")
                         && ["id", "alias_id", "alias_name"]
                             .iter()
                             .all(|field| at(target, &[*field]) == at(owner, &[*field]))
                 }) {
                     return Err("normative proposition has no exact declaring ADR".into());
                 }
-                None
             }
-            _ => return Err("repository entity is outside the qualified source profile".into()),
-        };
-        if let Some((schema_name, pointer)) = leaf {
-            schema_validation::validate_fragment(
-                &schemas,
-                &format!("authoring/1.8/schema/{schema_name}.schema"),
-                pointer,
-                alias,
-            )
-            .map_err(|error| format!("alias: {}: {}", error.path, error.message))?;
+            _ => {
+                let owner = at(entity, &["metadata", "ai_lifecycle_provenance"]);
+                let rule = array(ownership, "rows")
+                    .iter()
+                    .find(|row| {
+                        text(row, "declaring_adr_semantic_type") == "adr/logical"
+                            && text(row, "child_semantic_type") == ty
+                    })
+                    .ok_or("missing exact entity ownership rule")?;
+                let property = text(rule, "source_instance_pattern")
+                    .strip_prefix('/')
+                    .and_then(|path| path.strip_suffix("/*"))
+                    .ok_or("unexpected ownership pattern in logical profile")?;
+                if !entities.iter().any(|target| {
+                    text(target, "entity_type") == "adr"
+                        && same_source(target)
+                        && is_member(target, property)
+                        && at(target, &["id"]) == at(owner, &["declaring_adr_id"])
+                        && at(target, &["lifecycle_stage"]) == at(entity, &["lifecycle_stage"])
+                        && &lifecycle_carrier_for(
+                            rule,
+                            at(target, &["id"]),
+                            &ai.fingerprint,
+                            &ownership_digest,
+                            &ai.version,
+                            OWNERSHIP,
+                        ) == owner
+                }) {
+                    return Err("entity has no exact declaring ADR and lifecycle".into());
+                }
+            }
         }
+        schema_validation::validate_fragment(
+            &schemas,
+            &format!("authoring/1.8/schema/{schema_name}.schema"),
+            &pointer,
+            alias,
+        )
+        .map_err(|error| format!("alias: {}: {}", error.path, error.message))?;
+        occurrences.push((ty, text(entity, "id"), entity));
+    }
+    if let Err(failure) = reference_findings(
+        occurrences
+            .iter()
+            .map(|(ty, id, entity)| (ty.as_str(), *id, *entity)),
+        true,
+    )
+    .finish()
+    {
+        return Err(format!(
+            "repository reference closure: {}",
+            failure.evidence().1
+        ));
     }
     Ok(model)
 }

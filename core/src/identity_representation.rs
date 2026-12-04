@@ -550,11 +550,20 @@ pub(crate) fn qualified_occurrences(
 
 /// Select every discovered occurrence from the independently replayed source basis.
 pub(crate) fn select_all(i: Inputs<'_>, s: &SealedSources) -> Result<Vec<Selection>, Failure> {
-    let (q, decoded) = replay_sources(i, s)?;
-    Ok(units(&q, s, &decoded)?
+    Ok(sealed_units(i, s)?
+        .1
         .into_iter()
         .map(|unit| unit.selection)
         .collect())
+}
+
+pub(crate) fn sealed_units(
+    i: Inputs<'_>,
+    s: &SealedSources,
+) -> Result<(Qualification, Vec<Unit>), Failure> {
+    let (q, decoded) = replay_sources(i, s)?;
+    let occurrences = units(&q, s, &decoded)?;
+    Ok((q, occurrences))
 }
 
 #[derive(Clone)]

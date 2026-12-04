@@ -9,7 +9,12 @@
     "adr/logical",
     "entity/decision",
     "entity/invariant",
-    "entity/normative_proposition"
+    "entity/normative_proposition",
+    "entity/capability",
+    "entity/boundary",
+    "entity/contract",
+    "entity/gap",
+    "entity/evidence_expectation"
   ],
   "alias_cases": {
     "accepted": [
@@ -47,7 +52,7 @@
   ],
   "envelope": {
     "canonical_resource_key": "architecture-interpretation/1.5/expanded-normalized-envelope",
-    "content_digest": "sha256:895c94674837d651e3aedc5d05e4117113da2544a7f4c6f2e5c0c827855d73a1",
+    "content_digest": "sha256:6689b7f26cecaff844242823375d696bfa954638d5c64774552fe44edf272567",
     "schema_pointer": ""
   },
   "root_schema": {

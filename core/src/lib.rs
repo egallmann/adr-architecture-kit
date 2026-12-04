@@ -2212,6 +2212,9 @@ mod semantic_fields;
 #[allow(dead_code)]
 mod expanded_normalization;
 
+#[allow(dead_code)]
+mod expanded_outcomes;
+
 #[cfg(any(test, feature = "expanded-alias-candidate"))]
 mod expanded_construction;
 

@@ -1,7 +1,9 @@
 //! Bounded candidate normalized output. No production transport registration.
 use crate::{
-    architecture_interpretation_v13::qualified_schema_map, identity_representation as identity,
-    materialization as released, schema_validation as schema, semantic_fields, string, Json,
+    architecture_interpretation_v13::qualified_schema_map,
+    expanded_outcomes::{Failure, Status},
+    identity_representation as identity, materialization as released, schema_validation as schema,
+    semantic_fields, string, Json,
 };
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -10,6 +12,116 @@ const AI_RULES: &str = "architecture-interpretation/1.5/rules";
 const NP: &str = "entity/normative_proposition";
 const ENTITY_SCHEMA: &str = "normalized-model/2.5/schema/normalized-entity.schema";
 const MODEL_SCHEMA: &str = "normalized-model/2.5/schema/normalized-architecture-model.schema";
+pub(crate) const RECIPE_KEY: &str = RECIPES;
+
+// Only ordinary reference-valued fields selected for this profile. A reference
+// keeps its source owner and never creates a canonical relationship occurrence.
+const REFERENCES: &[(&str, &str, &str, &str)] = &[
+    ("adr/logical", "related_adrs", "", "adr"),
+    ("entity/decision", "related_invariants", "", "invariant"),
+    ("entity/decision", "enforces_invariants", "", "invariant"),
+    ("entity/decision", "enables_capabilities", "", "capability"),
+    ("entity/invariant", "upheld_by_decisions", "", "decision"),
+    ("entity/capability", "enabled_by_decisions", "", "decision"),
+    ("entity/contract", "parties", "", ""),
+    ("entity/gap", "affects", "", ""),
+    (
+        "entity/evidence_expectation",
+        "related_entities",
+        "related_entity_ids",
+        "",
+    ),
+];
+
+const DEFERRED_REFERENCES: &[&str] = &[
+    "related_implementations",
+    "extension_relationships",
+    "supersedes",
+    "superseded_by",
+    "refines",
+    "governs_components",
+    "implemented_by_components",
+];
+
+pub(crate) fn reference_findings<'a>(
+    occurrences: impl IntoIterator<Item = (&'a str, &'a str, &'a Json)>,
+    normalized: bool,
+) -> Failure {
+    let occurrences: Vec<_> = occurrences.into_iter().collect();
+    let mut findings = Failure::default();
+    for &(ty, id, value) in &occurrences {
+        let extensions = get(get(value, "metadata"), "semantic_extensions");
+        for field in DEFERRED_REFERENCES {
+            let key = format!("{ty}#/{field}");
+            if (if normalized {
+                extensions.get(&key)
+            } else {
+                value.get(field)
+            })
+            .is_some()
+            {
+                findings.extend(Failure::one(
+                    Status::Unavailable,
+                    &key,
+                    "Reference producer is outside the qualified scope",
+                ));
+            }
+        }
+        for &(_, field, destination, target_kind) in REFERENCES.iter().filter(|row| row.0 == ty) {
+            let key = format!("{ty}#/{field}");
+            let references = if !normalized {
+                get(value, field)
+            } else if !destination.is_empty() {
+                get(value, destination)
+            } else {
+                get(extensions, &key)
+            };
+            let Some(values) = references.as_array() else {
+                if references != &Json::Null {
+                    findings.extend(Failure::one(
+                        Status::Rejected,
+                        &key,
+                        "Invalid reference collection",
+                    ));
+                }
+                continue;
+            };
+            for reference in values {
+                let Some(target) = reference.as_str() else {
+                    findings.extend(Failure::one(
+                        Status::Rejected,
+                        &key,
+                        "Invalid canonical reference",
+                    ));
+                    continue;
+                };
+                match occurrences
+                    .iter()
+                    .find(|(_, candidate, _)| *candidate == target)
+                {
+                    None => findings.extend(Failure::one(
+                        Status::Unresolved,
+                        &key,
+                        format!("{id} references absent canonical target {target}"),
+                    )),
+                    Some((target_type, _, _))
+                        if !target_kind.is_empty()
+                            && target_type.rsplit('/').next().unwrap_or("") != target_kind
+                            && !(target_kind == "adr" && target_type.starts_with("adr/")) =>
+                    {
+                        findings.extend(Failure::one(
+                            Status::Rejected,
+                            &key,
+                            format!("{id} references {target} with ineligible type {target_type}"),
+                        ));
+                    }
+                    _ => (),
+                }
+            }
+        }
+    }
+    findings
+}
 
 fn text<'a>(v: &'a Json, key: &str) -> &'a str {
     v.get(key).and_then(Json::as_str).unwrap_or("")
@@ -39,6 +151,71 @@ pub(crate) fn normalize(
     i: identity::Inputs<'_>,
     s: &identity::SealedSources,
     selections: &[identity::Selection],
+) -> Result<Output, Failure> {
+    let (authority, source_units) = identity::sealed_units(i, s)?;
+    let mut failures = reference_findings(
+        source_units.iter().map(|unit| {
+            (
+                unit.selection.semantic_type.as_str(),
+                text(&unit.value, "id"),
+                &unit.value,
+            )
+        }),
+        false,
+    );
+    let scope = array(&authority.resources()[RECIPES], "rows");
+    for unit in &source_units {
+        let ty = &unit.selection.semantic_type;
+        if !scope.iter().any(|row| text(row, "semantic_type") == ty) {
+            failures.extend(Failure::one(
+                Status::Unavailable,
+                ty,
+                "No complete output producer is qualified for this occurrence",
+            ));
+        }
+    }
+    let prepared = identity::qualified_occurrences(i, Some(s), selections);
+    if let Err(findings) = &prepared {
+        failures.extend(findings.clone().into());
+    }
+    failures.finish()?;
+    let (q, all, units, _) = prepared?;
+    if all.len() != units.len() {
+        return Err(Failure::unavailable(
+            "A complete model must cover every sealed source occurrence",
+        ));
+    }
+    normalize_verified(i, s, selections, &q, &units)
+}
+
+fn normalize_verified(
+    i: identity::Inputs<'_>,
+    s: &identity::SealedSources,
+    selections: &[identity::Selection],
+    q: &crate::candidate_authority::Qualification,
+    units: &[identity::Unit],
+) -> Result<Output, Failure> {
+    let attrs = identity::execute(i, Some(s), selections);
+    let ids = identity::verify(i, Some(s), selections, &attrs);
+    let fields = semantic_fields::execute(i, Some(s), selections);
+    let verified = semantic_fields::verify(i, Some(s), selections, &fields);
+    let mut failures = Failure::default();
+    if ids.status() != identity::Status::Verified {
+        failures.extend(ids.findings().to_vec().into());
+    }
+    if verified.status() != identity::Status::Verified {
+        failures.extend(verified.findings().to_vec().into());
+    }
+    failures.finish()?;
+    project(s, q, units, &attrs, &fields).map_err(Failure::unavailable)
+}
+
+fn project(
+    s: &identity::SealedSources,
+    q: &crate::candidate_authority::Qualification,
+    units: &[identity::Unit],
+    attrs: &identity::Projection,
+    fields: &semantic_fields::Projection,
 ) -> Result<Output, String> {
     if s.basis().artifacts.is_empty()
         || s.basis().artifacts.iter().any(|artifact| {
@@ -50,21 +227,6 @@ pub(crate) fn normalize(
         return Err(
             "Expanded normalized output requires the selected logical source profile".into(),
         );
-    }
-    let (q, all, units, _) =
-        identity::qualified_occurrences(i, Some(s), selections).map_err(|e| format!("{e:?}"))?;
-    if all.len() != units.len() {
-        return Err("a complete model must cover every sealed source occurrence".into());
-    }
-    let attrs = identity::execute(i, Some(s), selections);
-    let ids = identity::verify(i, Some(s), selections, &attrs);
-    if ids.status() != identity::Status::Verified {
-        return Err(format!("{:?}", ids.findings()));
-    }
-    let fields = semantic_fields::execute(i, Some(s), selections);
-    let verified = semantic_fields::verify(i, Some(s), selections, &fields);
-    if verified.status() != identity::Status::Verified {
-        return Err(format!("{:?}", verified.findings()));
     }
     let resources = q.resources();
     let map = qualified_schema_map(resources)?;
@@ -88,7 +250,7 @@ pub(crate) fn normalize(
     let catalog = &resources["architecture-interpretation/1.5/required-output-derivations"];
     let mut entities = vec![];
     let mut qualified = BTreeSet::new();
-    for unit in &units {
+    for unit in units {
         let ty = unit.selection.semantic_type.as_str();
         let proposition = ty == NP;
         let branch = if proposition { 1 } else { 0 };
@@ -256,47 +418,6 @@ pub(crate) fn normalize(
         }
         if !metadata.is_empty() {
             entity.insert("metadata".into(), Json::Object(metadata));
-        }
-        // Authored reference carriers are retained with their exact UUID values. Require
-        // the target's qualified identity and type in this bounded resolved-source profile.
-        for (field_name, target_type) in [
-            ("adr/logical#/related_adrs", "adr/logical"),
-            ("entity/invariant#/upheld_by_decisions", "entity/decision"),
-        ] {
-            if let Some(value) = field.semantic_extensions.get(field_name) {
-                for endpoint in value.as_array().ok_or("invalid reference carrier")? {
-                    if !units.iter().any(|r| {
-                        r.selection.semantic_type == target_type
-                            && Some(text(&r.value, "id")) == endpoint.as_str()
-                    }) {
-                        return Err(format!(
-                            "unresolved or ill-typed reference in {field_name}: {endpoint:?}"
-                        ));
-                    }
-                }
-            }
-        }
-        for link in [
-            "adr/logical#/supersedes",
-            "adr/logical#/superseded_by",
-            "adr/logical#/extension_relationships",
-            "entity/decision#/related_invariants",
-            "entity/decision#/enforces_invariants",
-            "entity/decision#/enables_capabilities",
-            "entity/decision#/governs_components",
-            "entity/decision#/supersedes",
-            "entity/decision#/refines",
-            "entity/invariant#/supersedes",
-        ] {
-            if field
-                .semantic_extensions
-                .get(link)
-                .is_some_and(|value| !value.as_array().is_some_and(Vec::is_empty))
-            {
-                return Err(format!(
-                    "Unqualified relationship carrier in the logical source profile: {link}"
-                ));
-            }
         }
         let fingerprint = fingerprint(recipe, &entity, proposition)?;
         put(

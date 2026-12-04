@@ -15,10 +15,16 @@ const readJson = async (path) => JSON.parse(await readFile(path, "utf8"));
 const authority = await readJson(authorityFile);
 const fixture = await readJson(new URL("expanded-alias-snapshots.json", paths));
 const proposition = await readJson(new URL("expanded-alias-revision.json", paths));
-const sourceSet = (snapshot) => fixture[snapshot].map(([source_ref, original]) => ({
-  source_ref,
-  document: { ...original, schema_version: "1.8" },
-}));
+const constituents = await readJson(new URL("expanded-logical-constituents.json", paths));
+const sourceSet = (snapshot) => fixture[snapshot].map(([source_ref, original], index) => {
+  const document = { ...structuredClone(original), schema_version: "1.8" };
+  if (index === 0) {
+    Object.assign(document, structuredClone(constituents));
+    document.decisions[0].alias_id = "DEC-10000";
+    document.invariants[0].alias_id = "INV-10000";
+  }
+  return { source_ref, document };
+});
 const sources = sourceSet("accepted");
 const proposed = sourceSet("proposed");
 proposed[0].document.normative_propositions.push(proposition);
@@ -78,15 +84,17 @@ const request = {
   accepted_digest: accepted.result.source_basis.digest,
   root_id: proposed[0].document.id, context: proposed[0].document.context,
 };
-const [construction, independent] = await both([
+const [construction, independent, acceptedCompilation] = await both([
   { operation: "construct_authoring_set", authority, request },
   { operation: "compile_architecture", authority, request: { sources: proposed } },
+  { operation: "compile_architecture", authority, request: { sources } },
 ]);
 assert.equal(construction.success, true, JSON.stringify(construction));
 assert.equal(independent.success, true, JSON.stringify(independent));
+assert.equal(acceptedCompilation.success, true, JSON.stringify(acceptedCompilation));
 const output = construction.result;
 assert.equal(output.outcome, "Constructed");
-assert.equal(output.qualified_destinations, 19);
+assert.equal(output.qualified_destinations, 39);
 assert.deepEqual(output.accepted_basis, accepted.result.source_basis);
 assert.equal(output.candidate_basis.roots.length, 2);
 assert.deepEqual(output.candidate_basis, independent.result.source_basis);
@@ -99,6 +107,16 @@ assert.equal(inserted.declaring_adr.id, root.id);
 assert.equal(inserted.alias_ref, `${inserted.alias_id}:${inserted.alias_name}`);
 assert.equal(inserted.lifecycle_stage, undefined);
 assert.deepEqual(root.metadata.semantic_extensions["adr/logical#/related_adrs"], proposed[0].document.related_adrs);
+for (const expected of Object.values(constituents).flat()) {
+  const observed = output.model.entities.find(({ id }) => id === expected.id);
+  assert.equal(observed.alias_id, expected.alias_id);
+  assert.equal(observed.alias_ref, `${expected.alias_id}:${expected.alias_name}`);
+  assert.equal(observed.lifecycle_stage, "proposed");
+  assert.equal(observed.metadata.ai_lifecycle_provenance.declaring_adr_id, root.id);
+  const prior = acceptedCompilation.result.model.entities.find(({ id }) => id === expected.id);
+  assert.equal(prior.lifecycle_stage, "accepted");
+  assert.equal(prior.metadata.ai_lifecycle_provenance.declaring_adr_id, root.id);
+}
 
 const directory = await writeBundle("constructed", output.artifacts);
 const tampered = structuredClone(output.artifacts);
@@ -113,32 +131,66 @@ const invalidSource = structuredClone(sources);
 invalidSource[0].document.alias_id += "\n";
 const missingEndpoint = structuredClone(proposed);
 missingEndpoint[0].document.related_adrs = ["019109a0-b1c2-7def-8a00-1122334455ff"];
-const [opened, rejected, mismatched, unavailable, invalid, unresolved] = await both([
+const incomplete = structuredClone(proposed);
+delete incomplete[0].document.evidence_expectations[0].related_entities;
+function canonical(value) {
+  if (Array.isArray(value)) return "[" + value.map(canonical).join(",") + "]";
+  if (value !== null && typeof value === "object") {
+    return "{" + Object.keys(value).sort().map(key => JSON.stringify(key) + ":" + canonical(value[key])).join(",") + "}";
+  }
+  return JSON.stringify(value);
+}
+const digest = (value) => "sha256:" + createHash("sha256").update(canonical(value)).digest("hex");
+const inconsistent = structuredClone(output.artifacts);
+const entities = JSON.parse(inconsistent["expanded-candidate-entities.json"]);
+const capability = entities.entities.find(({ entity_type }) => entity_type === "capability");
+capability.metadata.semantic_extensions["entity/capability#/enabled_by_decisions"] = [root.id];
+const model = { ...structuredClone(output.model), entities: entities.entities };
+delete model.fingerprint;
+const rehashedIndex = JSON.parse(inconsistent["expanded-candidate-index.json"]);
+rehashedIndex.registries.entities = digest(entities);
+rehashedIndex.model.fingerprint = digest(model);
+inconsistent["expanded-candidate-index.json"] = canonical(rehashedIndex) + "\n";
+inconsistent["expanded-candidate-entities.json"] = canonical(entities) + "\n";
+const [opened, rejected, mismatched, authorityFailure, invalid, unresolved, unavailable, rehashed] = await both([
   { directory, authority },
   { directory: await writeBundle("tampered", tampered), authority },
   { directory: await writeBundle("wrong-authority", wrongIndex), authority },
   { directory, authority: changedAuthority },
   { operation: "validate_authoring", authority, request: { sources: invalidSource } },
   { operation: "compile_architecture", authority, request: { sources: missingEndpoint } },
+  { operation: "compile_architecture", authority, request: { sources: incomplete } },
+  { directory: await writeBundle("rehashed-invalid-reference", inconsistent), authority },
 ]);
 assert.equal(opened.success, true);
 assert.deepEqual(opened.result.model, output.model);
 assert.equal(rejected.success, false);
 assert.match(rejected.message, /registry digest mismatch/);
 assert.match(mismatched.message, /profile or exact authority mismatch/);
-assert.equal(unavailable.outcome, "Unavailable");
+assert.equal(authorityFailure.success, false);
 assert.equal(invalid.outcome, "Rejected");
 assert.equal(unresolved.success, false);
-assert.match(unresolved.message, /unresolved or ill-typed reference/);
+assert.equal(unresolved.outcome, "Unresolved");
+assert.match(unresolved.message, /absent canonical target/);
 assert.equal(unresolved.result, undefined);
+assert.equal(unavailable.outcome, "Unavailable");
+assert.equal(unavailable.result, undefined);
+assert.equal(rehashed.outcome, "Rejected");
+assert.match(rehashed.message, /repository reference closure:.*ineligible type/);
 const artifactHashes = Object.fromEntries(Object.entries(output.artifacts).map(([name, body]) =>
   [name, createHash("sha256").update(body).digest("hex")]));
 const evidence = {
   ledger_entries: output.equal_semantic_ledger_entries,
+  qualified_destinations: output.qualified_destinations,
+  entity_count: output.model.entities.length,
+  covered_types: [...new Set(output.model.entities.map(({ entity_type }) => entity_type))].sort(),
   source_roots: output.candidate_basis.roots.length,
   model_fingerprint: output.model.fingerprint,
   artifact_sha256: artifactHashes,
   profile: opened.profile,
+  negative_outcomes: { authority: authorityFailure.outcome, malformed_alias: invalid.outcome,
+    missing_reference: unresolved.outcome, missing_producer: unavailable.outcome,
+    rehashed_invalid_reference: rehashed.outcome },
 };
 await writeFile(join(staged, "host-evidence.json"), JSON.stringify(evidence, null, 2) + "\n");
 console.log(JSON.stringify(evidence, null, 2));

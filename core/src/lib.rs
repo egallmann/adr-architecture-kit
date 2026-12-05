@@ -2223,3 +2223,7 @@ mod expanded_bundle;
 
 #[cfg(any(test, feature = "expanded-alias-candidate"))]
 mod expanded_candidate;
+
+#[cfg(any(test, feature = "expanded-alias-candidate"))]
+#[allow(dead_code)] // The candidate transaction adapter is a separate integration slice.
+mod alias_allocation;

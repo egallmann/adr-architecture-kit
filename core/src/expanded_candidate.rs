@@ -290,6 +290,9 @@ mod tests {
                 .extend(constituents.as_object().unwrap().clone());
             result[0]["document"]["decisions"][0]["alias_id"] = json!("DEC-10000");
             result[0]["document"]["invariants"][0]["alias_id"] = json!("INV-10000");
+            result[0]["document"]["supersedes"] = json!([result[1]["document"]["id"]]);
+            result[1]["document"]["superseded_by"] = result[0]["document"]["id"].clone();
+            result[1]["document"]["status"] = json!("superseded");
             result
         };
         let accepted = source_set("accepted");
@@ -418,6 +421,20 @@ mod tests {
         );
         assert_eq!(invalid["outcome"], "Rejected", "{invalid}");
         assert_eq!(invalid["diagnostics"].as_array().unwrap().len(), 3);
+
+        let mut succession = proposed;
+        succession[1]["document"]["superseded_by"] = json!("019109a0-b1c2-7def-8a00-1122334455ff");
+        let unresolved = call(
+            &mut envelope,
+            "compile_architecture",
+            json!({"sources": succession}),
+        );
+        assert_eq!(unresolved["outcome"], "Unresolved", "{unresolved}");
+        assert_eq!(
+            unresolved["diagnostics"][0]["semantic_key"],
+            "adr/logical#/superseded_by"
+        );
+        assert!(unresolved.get("result").is_none());
     }
 
     #[test]

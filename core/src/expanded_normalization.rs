@@ -18,6 +18,8 @@ pub(crate) const RECIPE_KEY: &str = RECIPES;
 // keeps its source owner and never creates a canonical relationship occurrence.
 const REFERENCES: &[(&str, &str, &str, &str)] = &[
     ("adr/logical", "related_adrs", "", "adr"),
+    ("adr/logical", "supersedes", "", "adr"),
+    ("adr/logical", "superseded_by", "", "adr"),
     ("entity/decision", "related_invariants", "", "invariant"),
     ("entity/decision", "enforces_invariants", "", "invariant"),
     ("entity/decision", "enables_capabilities", "", "capability"),
@@ -51,7 +53,10 @@ pub(crate) fn reference_findings<'a>(
     let mut findings = Failure::default();
     for &(ty, id, value) in &occurrences {
         let extensions = get(get(value, "metadata"), "semantic_extensions");
-        for field in DEFERRED_REFERENCES {
+        for &field in DEFERRED_REFERENCES {
+            if REFERENCES.iter().any(|row| (row.0, row.1) == (ty, field)) {
+                continue;
+            }
             let key = format!("{ty}#/{field}");
             if (if normalized {
                 extensions.get(&key)
@@ -69,25 +74,35 @@ pub(crate) fn reference_findings<'a>(
         }
         for &(_, field, destination, target_kind) in REFERENCES.iter().filter(|row| row.0 == ty) {
             let key = format!("{ty}#/{field}");
-            let references = if !normalized {
-                get(value, field)
+            let authored = if !normalized {
+                value.get(field)
             } else if !destination.is_empty() {
-                get(value, destination)
+                value.get(destination)
             } else {
-                get(extensions, &key)
+                extensions.get(&key)
             };
-            let Some(values) = references.as_array() else {
-                if references != &Json::Null {
-                    findings.extend(Failure::one(
-                        Status::Rejected,
-                        &key,
-                        "Invalid reference collection",
-                    ));
-                }
+            let Some(references) = authored else {
+                continue;
+            };
+            // The exact ADR successor selector is scalar. The predecessor
+            // selector and the other in-scope selectors are arrays.
+            let values = if field == "superseded_by" {
+                std::slice::from_ref(references)
+            } else if let Some(values) = references.as_array() {
+                values.as_slice()
+            } else {
+                findings.extend(Failure::one(
+                    Status::Rejected,
+                    &key,
+                    "Invalid reference collection",
+                ));
                 continue;
             };
             for reference in values {
-                let Some(target) = reference.as_str() else {
+                let Some(target) = reference
+                    .as_str()
+                    .filter(|id| crate::authoring_construction_basis_v11::is_uuid_v7(id))
+                else {
                     findings.extend(Failure::one(
                         Status::Rejected,
                         &key,
@@ -171,6 +186,14 @@ pub(crate) fn normalize(
                 Status::Unavailable,
                 ty,
                 "No complete output producer is qualified for this occurrence",
+            ));
+        } else if ty == "entity/evidence_expectation"
+            && unit.value.get("related_entities").is_none()
+        {
+            failures.extend(Failure::one(
+                Status::Unavailable,
+                "entity/evidence_expectation#/related_entities",
+                "No qualified producer for required /related_entity_ids when the authored reference field is absent",
             ));
         }
     }

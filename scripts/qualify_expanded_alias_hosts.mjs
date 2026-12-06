@@ -16,15 +16,19 @@ const authority = await readJson(authorityFile);
 const fixture = await readJson(new URL("expanded-alias-snapshots.json", paths));
 const proposition = await readJson(new URL("expanded-alias-revision.json", paths));
 const constituents = await readJson(new URL("expanded-logical-constituents.json", paths));
-const sourceSet = (snapshot) => fixture[snapshot].map(([source_ref, original], index) => {
-  const document = { ...structuredClone(original), schema_version: "1.8" };
-  if (index === 0) {
-    Object.assign(document, structuredClone(constituents));
-    document.decisions[0].alias_id = "DEC-10000";
-    document.invariants[0].alias_id = "INV-10000";
-  }
-  return { source_ref, document };
-});
+const sourceSet = (snapshot) => {
+  const result = fixture[snapshot].map(([source_ref, original]) => ({
+    source_ref, document: { ...structuredClone(original), schema_version: "1.8" },
+  }));
+  const [current, prior] = result.map(({ document }) => document);
+  Object.assign(current, structuredClone(constituents));
+  current.decisions[0].alias_id = "DEC-10000";
+  current.invariants[0].alias_id = "INV-10000";
+  current.supersedes = [prior.id];
+  prior.superseded_by = current.id;
+  prior.status = "superseded";
+  return result;
+};
 const sources = sourceSet("accepted");
 const proposed = sourceSet("proposed");
 proposed[0].document.normative_propositions.push(proposition);
@@ -107,6 +111,11 @@ assert.equal(inserted.declaring_adr.id, root.id);
 assert.equal(inserted.alias_ref, `${inserted.alias_id}:${inserted.alias_name}`);
 assert.equal(inserted.lifecycle_stage, undefined);
 assert.deepEqual(root.metadata.semantic_extensions["adr/logical#/related_adrs"], proposed[0].document.related_adrs);
+const predecessor = output.model.entities.find(({ id }) => id === proposed[1].document.id);
+assert.deepEqual(root.metadata.semantic_extensions["adr/logical#/supersedes"], [predecessor.id]);
+assert.equal(predecessor.metadata.semantic_extensions["adr/logical#/superseded_by"], root.id);
+assert.equal(predecessor.lifecycle_stage, "superseded");
+assert.deepEqual(output.model.relationships, []);
 for (const expected of Object.values(constituents).flat()) {
   const observed = output.model.entities.find(({ id }) => id === expected.id);
   assert.equal(observed.alias_id, expected.alias_id);
@@ -143,8 +152,8 @@ function canonical(value) {
 const digest = (value) => "sha256:" + createHash("sha256").update(canonical(value)).digest("hex");
 const inconsistent = structuredClone(output.artifacts);
 const entities = JSON.parse(inconsistent["expanded-candidate-entities.json"]);
-const capability = entities.entities.find(({ entity_type }) => entity_type === "capability");
-capability.metadata.semantic_extensions["entity/capability#/enabled_by_decisions"] = [root.id];
+const rehashedPredecessor = entities.entities.find(({ id }) => id === predecessor.id);
+rehashedPredecessor.metadata.semantic_extensions["adr/logical#/superseded_by"] = proposed[0].document.decisions[0].id;
 const model = { ...structuredClone(output.model), entities: entities.entities };
 delete model.fingerprint;
 const rehashedIndex = JSON.parse(inconsistent["expanded-candidate-index.json"]);
@@ -174,6 +183,7 @@ assert.equal(unresolved.outcome, "Unresolved");
 assert.match(unresolved.message, /absent canonical target/);
 assert.equal(unresolved.result, undefined);
 assert.equal(unavailable.outcome, "Unavailable");
+assert.match(unavailable.message, /required \/related_entity_ids/);
 assert.equal(unavailable.result, undefined);
 assert.equal(rehashed.outcome, "Rejected");
 assert.match(rehashed.message, /repository reference closure:.*ineligible type/);

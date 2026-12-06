@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import hashlib
-import json
 import re
 from importlib.resources import files
 from pathlib import Path
 from typing import TypedDict
+
+import yaml
 
 
 class CuratedEntry(TypedDict):
@@ -27,8 +28,8 @@ class CuratedCatalog(TypedDict):
 
 def list_curated_entries() -> CuratedCatalog:
     """Return the installed index, including namespace and exact source digests."""
-    payload: CuratedCatalog = json.loads(
-        files("adr_kit").joinpath("curated_data", "catalog.json").read_text(encoding="utf-8")
+    payload: CuratedCatalog = yaml.safe_load(
+        files("adr_kit").joinpath("curated_data", "catalog.yaml").read_text(encoding="utf-8")
     )
     return payload
 

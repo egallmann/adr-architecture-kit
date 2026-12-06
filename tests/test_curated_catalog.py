@@ -31,7 +31,7 @@ def test_curated_catalog_validates_and_exports_exact_sources(tmp_path: Path) -> 
         "operational"
     ] * 4
     assert sorted(entry["filename"] for entry in entries) == sorted(
-        path.name for path in directory.glob("*.yaml")
+        path.name for path in directory.glob("ADR-*.yaml")
     )
 
     identities = {}

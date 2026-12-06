@@ -1,6 +1,7 @@
 /** Read and export the installed, offline ADR-Kit curated corpus. */
 import { createHash } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
+import { parse } from "yaml";
 
 export interface CuratedEntry {
   id: string;
@@ -20,7 +21,7 @@ export interface CuratedCatalog {
 const directory = new URL("../generated/curated/", import.meta.url);
 
 export async function listCuratedEntries(): Promise<CuratedCatalog> {
-  return JSON.parse(await readFile(new URL("catalog.json", directory), "utf8")) as CuratedCatalog;
+  return parse(await readFile(new URL("catalog.yaml", directory), "utf8")) as CuratedCatalog;
 }
 
 export async function getCuratedSource(namespace: string, identity: string): Promise<Uint8Array> {

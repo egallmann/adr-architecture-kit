@@ -7,9 +7,10 @@ import yaml
 from jsonschema import Draft7Validator
 from referencing import Registry, Resource
 
-from adr_kit.api.curated import export_curated_source, get_curated_source, list_curated_entries
+from adr_kit.curated import export_curated_source, get_curated_source, list_curated_entries
 
 
+@pytest.mark.fast
 def test_curated_catalog_validates_and_exports_exact_sources(tmp_path: Path) -> None:
     root = Path(__file__).resolve().parents[1]
     directory = root / "src/adr_kit/curated_data"

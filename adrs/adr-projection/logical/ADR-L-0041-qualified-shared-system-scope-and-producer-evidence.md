@@ -5,8 +5,8 @@ artifact_kind: rendered_adr_markdown
 generator_id: adr-projection-markdown
 generator_version: 3
 hash_algorithm: sha256
-source_hash: 42683fb67b07bb5b64d533c0c9071f463bde4c2272dfcd69454633f55c78856b
-rendered_hash: fa0c1398841bdcd222570f3b442aa8cdc583a777946f87e1e213d046d70943a4
+source_hash: 8bf5e7e5f43707a13bed3cbfa078853fdddbdf6a06a43eece07dcfca5e5d55a8
+rendered_hash: 492d03daea2457478403da1cd75a9a72b94e851e639912bf503f68cecf54f7f3
 -->
 
 # ADR-L-0041: Qualified Shared-System Scope and Producer Evidence
@@ -463,7 +463,7 @@ ACC 1.5 rules/qualification evidence and closed contract schema must require the
 snapshot/unit proof wherever shared-System semantics are claimed; compatibility/exact
 interpretation selection, conformance and generated manifests/definitions must select
 the revised AI closure. Inspect current ACC schema references, not only version labels.
-No new composition binding or ledger algorithm. Retain the normative ACC 1.3 ledger
+Shared reuse adds no composition binding or ledger algorithm. Retain the normative ACC 1.3 ledger
 schema and independent expected/observed whole-ledger obligations. Exact inherited
 AI 1.3 rule keys, digests and qualification identities stay intact.
 
@@ -479,6 +479,36 @@ The follow-up evidence/context revision must preserve the P/E/C/B distinction ab
 It does not, by itself, supply an unpublished-candidate comparison rule or make any
 provider operational. Keep the unqualified C-to-P System handoff Unavailable. Neither
 that revision nor this ADR admits cross-ADR declaring-context coalescence.
+
+For the explicitly selected successor under ADR-L-0037 DEC-9006 and INV-0298,
+qualify a local System defining occurrence separately from shared descriptor reuse.
+The interpreter may materialize a typed local definition from the original, explicit
+direct /system occurrence of its declaring Physical System ADR. Independently
+establish the namespace and competent source scope, the defining source role, exact
+schema and occurrence, canonical UUID and entity type, declaring ADR, containment,
+and literal lifecycle. Qualify the applicable identity and duplicate-definition rules.
+Selection, source order, and absence of a second descriptor in the request do not
+establish the defining role or namespace-wide uniqueness. Interpretation establishes
+neither authoritative establishment, admission, nor governing effectivity. A qualified
+local defining role does not depend on pre-established shared reuse producer evidence.
+Root/System UUID role coincidence remains Unavailable unless independently qualified
+by existing authority. An established identity or duplicate-definition violation is Rejected.
+
+For an explicitly qualified local revision, ACC may bind the direct single /system
+slot and its typed System definition to the declaring Physical System ADR under
+ADR-L-0035. Require the exact supplied accepted basis and keep it intact. Preserve
+the System UUID, declaring ownership, unaffected authored semantics and literal
+lifecycle from each source. The revised ADR declares proposed status explicitly.
+Apply ADR-L-0032 minimal sealed source accounting and ADR-L-0034 independently
+established whole-ledger equality before reporting Constructed. Construction returns
+detached proposed intent. It grants neither admission nor a governing producer role.
+
+Source role is established by independent qualification under the exact selected route.
+A caller flag, a lone descriptor, or a reference cannot designate a defining occurrence.
+A reference resolves a qualified canonical target without adding an occurrence, an
+owner or a producer. Shared descriptor reuse and any unpublished candidate-to-provider
+comparison retain DEC-9029 through DEC-9034 and INV-0321 through INV-0326 in full.
+Qualify the distinct candidate bindings and resources under ADR-L-0040 before use.
 
 **Traceability**
 - Refines: Freeze exact snapshots; promote compatibility explicitly (DEC-9023)
@@ -557,7 +587,7 @@ contradictions remain Rejected; missing authorized evidence remains Unavailable.
 
 | Invariant | Requirement | Enforcement | Verification |
 | --- | --- | --- | --- |
-| INV-0321 | System applicability MUST require independently reconstructed complete membership of the externally authorized… | MUST / design | automated |
+| INV-0321 | Shared-System descriptor reuse MUST require independently reconstructed complete membership of the externally… | MUST / design | automated |
 | INV-0322 | System reuse MUST bind an already-established namespace-qualified entity/system UUID to exactly one independently… | MUST / design | automated |
 | INV-0323 | Every relevant same-identity descriptor MUST preserve all governed semantic values and literal declaring-context… | MUST / design | automated |
 | INV-0324 | Independent verification MUST bind exact scope, snapshot, sources, existing unit, defining producer, every reuse… | MUST / design | automated |
@@ -568,7 +598,7 @@ contradictions remain Rejected; missing authorized evidence remains Unavailable.
 
 **Statement**
 
-System applicability MUST require independently reconstructed complete membership of the externally authorized immutable provider source collection; retained input integrity alone MUST NOT prove completeness.
+Shared-System descriptor reuse MUST require independently reconstructed complete membership of the externally authorized immutable provider source collection; retained input integrity alone MUST NOT prove completeness.
 
 **Scope:** architecture
 

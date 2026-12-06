@@ -238,6 +238,11 @@ decisions:
     Regular custom entity/extension needs exact current CEC qualification and retains
     its independent custom lifecycle gap. Shared System identity must resolve to one
     unit/producer before recipe applicability; no second system descriptor is created.
+    A separately qualified local defining occurrence follows ADR-L-0041 DEC-9033
+    under ADR-L-0037 DEC-9006 and INV-0298. It uses the same applicable representation
+    recipes after local role, identity and ownership qualify. A canonical reference alone
+    supplies no defining occurrence. Retain the shared-reuse evidence obligations and
+    all historical selections.
     Normative propositions may receive these three common representation fields but
     retain their separate declaration/source requirements and MUST NOT gain lifecycle,
     independent approval, applicability or admission. The seven relationship types

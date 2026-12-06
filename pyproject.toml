@@ -61,7 +61,7 @@ where = ["src"]
 include-package-data = false
 
 [tool.setuptools.package-data]
-"adr_kit" = ["py.typed"]
+"adr_kit" = ["py.typed", "curated_data/*.yaml"]
 "adr_kit.schema.v1_0" = ["*.json"]
 "adr_kit.schema.v1_1" = ["*.json"]
 "adr_kit.schema.v1_2" = ["*.json"]

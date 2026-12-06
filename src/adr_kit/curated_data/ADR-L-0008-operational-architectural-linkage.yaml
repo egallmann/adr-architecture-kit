@@ -1,0 +1,70 @@
+schema_version: '1.7'
+adr_type: logical
+id: 01a24902-91d8-75d2-ba98-28c40c1acf5f
+alias_id: ADR-L-0008
+alias_name: operational-architectural-linkage
+title: Architectural Linkage
+status: proposed
+created_date: '2026-12-05'
+authors:
+- ADR-Kit curated content draft
+related_adrs:
+- 01a237d4-37a3-74b3-8e77-cae57dfd7497
+context: Keep realization and dependency claims discoverable across the artifacts that collectively
+  embody an architecture.
+decisions:
+- id: 01a24902-91d8-75d2-ba98-28c5e1653094
+  alias_id: DEC-0107
+  alias_name: link-material-realizations
+  summary: Declare meaningful architectural links where the realization can be located and reviewed.
+  rationale: Executable code, infrastructure, configuration, security controls and deployment artifacts
+    can collectively embody a component. Meaningful links identify the claim and its eligible canonical
+    target. Use supported behavior-preserving attribution where it can express the claim.
+- id: 01a24902-91d8-75d2-ba98-28c6294456fd
+  alias_id: DEC-0108
+  alias_name: maintain-proportionate-linkage
+  summary: Maintain linkage at the granularity needed to recover the architectural claim.
+  rationale: A component may need several complementary declarations. Annotating every fragment can
+    obscure the effective boundary. Keep material deployment relationships discoverable and maintain
+    the set as realizations move, split or retire.
+invariants:
+- id: 01a24902-91d8-75d2-ba98-28c7448aff08
+  alias_id: INV-0104
+  alias_name: linkage-preserves-business-behavior
+  statement: Adding or maintaining no-op attribution preserves runtime business behavior.
+  scope: architectural linkage
+  enforcement_level: must
+  enforcement_mechanism: policy
+  verification_method: manual
+  rationale: Attribution supplies a declaration for inspection. Observed embodiment and a conformance
+    assessment require their own evidence.
+  upheld_by_decisions:
+  - 01a24902-91d8-75d2-ba98-28c5e1653094
+  - 01a24902-91d8-75d2-ba98-28c6294456fd
+normative_propositions:
+- id: 01a24902-91d8-75d2-ba98-28c835c40c9c
+  alias_id: NP-0113
+  alias_name: attribute-material-embodiment
+  statement: Use supported behavior-preserving canonical attribution where code, infrastructure,
+    configuration or deployment artifacts materially realize addressable architectural intent.
+  normative_force: SHOULD
+  scope: implementing or materially changing a realization
+  rationale: Choose the eligible relation and smallest meaningful target. Link the complementary
+    parts needed to understand composite embodiment without claiming each part realizes the whole.
+- id: 01a24902-91d8-75d2-ba98-28c9293b7a77
+  alias_id: NP-0114
+  alias_name: maintain-linkage-with-realization
+  statement: Keep material realization links and deployment relationships discoverable and current
+    when the underlying artifacts or boundaries change.
+  normative_force: SHOULD
+  scope: changing the placement, ownership, deployment, or decomposition of a realization
+  rationale: Stale links misdirect review and evidence collection. Update or retire affected claims
+    alongside the change.
+- id: 01a24902-91d8-75d2-ba98-28ca556f2ee3
+  alias_id: NP-0115
+  alias_name: avoid-mechanical-overannotation
+  statement: Duplicate attribution where it adds no new claim, target, or useful evidence locus.
+  normative_force: SHOULD NOT
+  scope: choosing attribution granularity
+  rationale: Proportionate annotation makes the actual architectural commitment easier to find and
+    maintain.

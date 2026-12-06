@@ -1,0 +1,59 @@
+schema_version: '1.7'
+adr_type: logical
+id: 01a237d4-37a3-74b3-8e77-cae24edd5e78
+alias_id: ADR-L-0001
+alias_name: foundation-architectural-authoring
+title: Architectural Authoring
+status: proposed
+created_date: '2026-12-02'
+authors: [ADR-Kit foundation draft]
+related_adrs: [01a237d4-37a3-74b3-8e77-cae3f2ff5bff]
+context: >-
+  Engineering choices become architectural commitments when later work must rely on
+  them, including significant choices internal to a component. An architecture
+  decision record (ADR) gives future authors and reviewers the commitment and its rationale.
+decisions:
+  - id: 01a237d4-37a3-74b3-8e77-cae6d0f61c9d
+    alias_id: DEC-0001
+    alias_name: record-material-commitments
+    summary: Record commitments that materially constrain later decisions.
+    rationale: >-
+      Ask who would need to know if the choice changed and what changes it rules out.
+      A compatibility promise, failure boundary, or component's internal recovery
+      guarantee can shape later work. A local substitution with no material effect
+      can stay in the implementation. Record the deciding trade-off so a reasoner
+      facing new facts can test whether the
+      reason still holds. State commitments explicitly and discover the SDK's
+      supported authoring and validation operations for their representation.
+  - id: 01a237d4-37a3-74b3-8e77-cae751a874f6
+    alias_id: DEC-0002
+    alias_name: decompose-by-architectural-responsibility
+    summary: Put each commitment at the level that owns the choice.
+    rationale: >-
+      A logical ADR states what must hold and why, such as protecting a payment
+      from duplicate effects on retry. A physical-system ADR chooses boundaries and
+      interactions that realize that intent. A physical-component ADR commits
+      responsibilities, interfaces, and significant internal design within those
+      boundaries. Code, configuration, and deployment embody the commitments.
+      Decompose where responsibilities,
+      independently changing contracts, or failure boundaries make the distinction
+      useful.
+invariants:
+  - id: 01a237d4-37a3-74b3-8e77-cae864dc88f5
+    alias_id: INV-0001
+    alias_name: refinement-preserves-governing-commitments
+    statement: An architectural refinement preserves each applicable commitment it realizes.
+    scope: architectural refinement
+    enforcement_level: must
+    enforcement_mechanism: design
+    verification_method: manual
+    rationale: A lower-level decision cannot silently amend the intent it realizes.
+    upheld_by_decisions: [01a237d4-37a3-74b3-8e77-cae751a874f6]
+normative_propositions:
+  - id: 01a237d4-37a3-74b3-8e77-cae990027256
+    alias_id: NP-0001
+    alias_name: prefer-fewer-cross-boundary-commitments
+    statement: Prefer fewer cross-boundary commitments among decompositions that equally satisfy the declared design drivers.
+    normative_force: SHOULD
+    scope: comparison of otherwise suitable architectural decompositions
+    rationale: Each shared commitment adds coordination cost when either side changes.

@@ -21,7 +21,9 @@ def test_curated_catalog_validates_and_exports_exact_sources(tmp_path: Path) -> 
     registry = Registry().with_resources(
         (schema["$id"], Resource.from_contents(schema)) for schema in schemas
     )
-    logical = next(schema for schema in schemas if schema["$id"].endswith("/adr-logical.schema.json"))
+    logical = next(
+        schema for schema in schemas if schema["$id"].endswith("/adr-logical.schema.json")
+    )
     validator = Draft7Validator(logical, registry=registry)
     catalog = list_curated_entries()
     entries = catalog["entries"]

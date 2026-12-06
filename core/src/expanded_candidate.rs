@@ -293,6 +293,9 @@ mod tests {
             result[0]["document"]["supersedes"] = json!([result[1]["document"]["id"]]);
             result[1]["document"]["superseded_by"] = result[0]["document"]["id"].clone();
             result[1]["document"]["status"] = json!("superseded");
+            let earlier_decision = result[1]["document"]["decisions"][0]["id"].clone();
+            result[0]["document"]["decisions"][0]["supersedes"] = json!([earlier_decision]);
+            result[0]["document"]["decisions"][1]["refines"] = json!([earlier_decision]);
             result
         };
         let accepted = source_set("accepted");

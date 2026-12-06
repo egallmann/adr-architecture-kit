@@ -23,6 +23,8 @@ const REFERENCES: &[(&str, &str, &str, &str)] = &[
     ("entity/decision", "related_invariants", "", "invariant"),
     ("entity/decision", "enforces_invariants", "", "invariant"),
     ("entity/decision", "enables_capabilities", "", "capability"),
+    ("entity/decision", "refines", "", "decision"),
+    ("entity/decision", "supersedes", "", "decision"),
     ("entity/invariant", "upheld_by_decisions", "", "decision"),
     ("entity/capability", "enabled_by_decisions", "", "decision"),
     ("entity/contract", "parties", "", ""),

@@ -1,0 +1,63 @@
+schema_version: '1.7'
+adr_type: logical
+id: 01a24902-91cc-72c5-a7da-7bcd77938490
+alias_id: ADR-L-0005
+alias_name: operational-engineering-economy
+title: Engineering Economy
+status: proposed
+created_date: '2026-12-05'
+authors:
+- ADR-Kit curated content draft
+related_adrs:
+- 01a237d4-37a3-74b3-8e77-cae24edd5e78
+context: Keep the cost of understanding and changing a realization proportionate to the obligations
+  it serves.
+decisions:
+- id: 01a24902-91cc-72c5-a7da-7bce674618cd
+  alias_id: DEC-0101
+  alias_name: justify-abstraction
+  summary: Introduce abstraction in response to an established need.
+  rationale: A useful abstraction protects a meaningful invariant or separates responsibilities with
+    independent reasons to change. Similar syntax can hide different guarantees. The cost includes
+    indirection, coordination, ordering and future verification.
+- id: 01a24902-91cc-72c5-a7da-7bcf80187b5a
+  alias_id: DEC-0102
+  alias_name: keep-realization-proportionate
+  summary: Make the complexity of a realization explainable from its constraints.
+  rationale: Complexity can be justified by required behavior, compatibility, reliability or a known
+    variation point. Extra machinery adds ways to fail and obligations to maintain even when its
+    intended flexibility is unused.
+invariants:
+- id: 01a24902-91cc-72c5-a7da-7bd05f5093af
+  alias_id: INV-0101
+  alias_name: abstraction-preserves-obligations
+  statement: A change in abstraction preserves the applicable behavioral and architectural obligations
+    of the realization.
+  scope: engineering economy
+  enforcement_level: must
+  enforcement_mechanism: policy
+  verification_method: manual
+  rationale: An abstraction boundary changes how a commitment is realized. It does not amend the
+    commitment.
+  upheld_by_decisions:
+  - 01a24902-91cc-72c5-a7da-7bce674618cd
+  - 01a24902-91cc-72c5-a7da-7bcf80187b5a
+normative_propositions:
+- id: 01a24902-91cc-72c5-a7da-7bd1760f767c
+  alias_id: NP-0101
+  alias_name: prefer-smallest-sufficient-realization
+  statement: Prefer the least complex realization that satisfies the applicable obligations and established
+    change needs.
+  normative_force: SHOULD
+  scope: selecting or revising a realization among feasible alternatives
+  rationale: Count cognitive, coordination, migration and verification costs alongside the amount
+    of code. A more explicit design may cost less to operate or change.
+- id: 01a24902-91cc-72c5-a7da-7bd280aa2b7f
+  alias_id: NP-0102
+  alias_name: avoid-speculative-extension-mechanisms
+  statement: Introduce extension machinery whose complexity is justified only by hypothetical future
+    variations.
+  normative_force: SHOULD NOT
+  scope: adding an abstraction or extension point
+  rationale: A presently governed variation or a credible concrete change can justify the machinery.
+    Speculation alone does not show that a shared boundary is stable.

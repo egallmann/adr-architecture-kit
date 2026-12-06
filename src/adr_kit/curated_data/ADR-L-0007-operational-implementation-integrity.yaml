@@ -1,0 +1,61 @@
+schema_version: '1.7'
+adr_type: logical
+id: 01a24902-91d4-71e3-b76e-2ea23c77cabd
+alias_id: ADR-L-0007
+alias_name: operational-implementation-integrity
+title: Implementation Integrity
+status: proposed
+created_date: '2026-12-05'
+authors:
+- ADR-Kit curated content draft
+related_adrs:
+- 01a237d4-37a3-74b3-8e77-cae4d59ccc75
+context: Preserve the meaning of committed architecture through execution, integration and reporting.
+decisions:
+- id: 01a24902-91d4-71e3-b76e-2ea375091309
+  alias_id: DEC-0105
+  alias_name: realize-the-applicable-contract
+  summary: Judge a realization across the boundaries that give its contract meaning.
+  rationale: A component can satisfy a local check while its peer, persistence path or consumer receives
+    a different meaning. Account for failure, retries, identity and applicability wherever those
+    properties belong to the contract.
+- id: 01a24902-91d4-71e3-b76e-2ea4fdda6997
+  alias_id: DEC-0106
+  alias_name: claim-only-demonstrated-capability
+  summary: Keep capability reports grounded in the actual supported path.
+  rationale: A declaration, local test, format check and installed end-to-end result establish different
+    facts. Claiming a wider outcome hides dependencies and makes downstream reasoning unreliable.
+invariants:
+- id: 01a24902-91d4-71e3-b76e-2ea56b9133c1
+  alias_id: INV-0103
+  alias_name: realization-preserves-canonical-meaning
+  statement: Equivalent supported paths preserve canonical identity, semantic constraints and meaning-bearing
+    outcomes.
+  scope: implementation integrity
+  enforcement_level: must
+  enforcement_mechanism: policy
+  verification_method: manual
+  rationale: Host or storage choices may change representation. They do not change the obligations
+    or what a reported result signifies.
+  upheld_by_decisions:
+  - 01a24902-91d4-71e3-b76e-2ea375091309
+  - 01a24902-91d4-71e3-b76e-2ea4fdda6997
+normative_propositions:
+- id: 01a24902-91d4-71e3-b76e-2ea695b9677c
+  alias_id: NP-0109
+  alias_name: preserve-meaning-at-boundaries
+  statement: Preserve applicable canonical identity, semantic constraints, and outcome distinctions
+    when handing a realization across supported boundaries.
+  normative_force: MUST
+  scope: implementing or changing a boundary or adapter
+  rationale: Mechanical conversion may be necessary. Losing a distinction such as unavailable versus
+    invalid changes the contract available to the consumer.
+- id: 01a24902-91d4-71e3-b76e-2ea7e4cf0471
+  alias_id: NP-0110
+  alias_name: bound-capability-claims
+  statement: Qualify capability and success claims by the exercised operation, conditions, and known
+    limitations.
+  normative_force: MUST
+  scope: reporting a capability, test result, or implementation checkpoint
+  rationale: A reproducible claim lets another party decide whether the evidence covers its use.
+    Material absent evidence remains visible.

@@ -1,0 +1,63 @@
+schema_version: '1.7'
+adr_type: logical
+id: 01a237d4-37a3-74b3-8e77-cae57dfd7497
+alias_id: ADR-L-0004
+alias_name: foundation-architectural-linkage
+title: Architectural Linkage
+status: proposed
+created_date: '2026-12-02'
+authors: [ADR-Kit foundation draft]
+related_adrs: [01a237d4-37a3-74b3-8e77-cae24edd5e78, 01a237d4-37a3-74b3-8e77-cae4d59ccc75]
+context: >-
+  A useful link makes a material relationship available to later reasoning.
+  A link's direction, target, and kind determine what it says.
+decisions:
+  - id: 01a237d4-37a3-74b3-8e77-caf26a1b7684
+    alias_id: DEC-0007
+    alias_name: link-realization-and-justification
+    summary: Link architectural commitments at the level at which they are realized or justified.
+    rationale: >-
+      Use implements_logical from a physical ADR to the logical ADR it realizes.
+      Application code, infrastructure, configuration, security controls, and
+      deployment artifacts can collectively embody a component. Components work
+      together as physical systems, and physical systems work together as solutions.
+      Use upheld_by_decisions from an invariant to the decisions that uphold it.
+      A related_adrs link aids navigation between ADRs. The selected endpoints and
+      relationship determine the claim. Navigation establishes no precedence or applicability.
+  - id: 01a237d4-37a3-74b3-8e77-caf34f49a91e
+    alias_id: DEC-0008
+    alias_name: declare-no-op-implementation-attribution
+    summary: Declare implementation attribution to canonical UUID targets without changing business behavior.
+    rationale: >-
+      Use implements for ADRs, decisions, capabilities, contracts, interfaces, or
+      implementation decisions. Use enforces for invariants and embodies for systems,
+      components, or boundaries. A retry guard can declare enforces against the
+      UUID of the invariant it protects. Discover the installed Python or TypeScript
+      shim and applicable evidence rules through SDK capabilities. A no-op shim
+      leaves an inspectable declaration while preserving business behavior.
+      Find individual NPs through the declaring ADR and its scope. Direct code-to-NP
+      edges would multiply links to maintain as propositions change and still leave
+      applicability to be determined. The attribution matrices exclude those edges.
+      Graph processing and STE Runtime are optional consumers.
+invariants:
+  - id: 01a237d4-37a3-74b3-8e77-caf45626f57b
+    alias_id: INV-0004
+    alias_name: attribution-carries-no-conformance-verdict
+    statement: An attribution declaration alone establishes neither concrete applicability nor conformance.
+    scope: assessment of declared implementation attribution
+    enforcement_level: must
+    enforcement_mechanism: policy
+    verification_method: manual
+    rationale: >-
+      A declaration identifies claimed embodiment. Observation establishes what
+      exists or occurs in a given context. Conformance compares that evidence with
+      applicable intent. Scope limits where intent may apply.
+    upheld_by_decisions: [01a237d4-37a3-74b3-8e77-caf34f49a91e]
+normative_propositions:
+  - id: 01a23821-86e8-75be-a7d1-1008378afe17
+    alias_id: NP-0007
+    alias_name: declare-attribution-for-material-realization
+    statement: Use supported no-op UUID attribution when implementation materially realizes addressable intent and the declaration gives meaningful traceability.
+    normative_force: SHOULD
+    scope: implementing or materially changing architectural realizations
+    rationale: Choose the precise eligible target that matches the claim. An invariant target can focus observation on a property without implying coverage of an entire ADR.

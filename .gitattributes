@@ -5,4 +5,5 @@ tests/golden/expected/legacy_entity_registry.yaml text eol=lf
 schema/v1.0/*.json text eol=lf
 src/adr_kit/schema/v1_0/*.json text eol=lf
 schema/**/*.json text eol=lf
+src/adr_kit/curated_data/* text eol=lf
 src/adr_kit/schema/**/*.json text eol=lf

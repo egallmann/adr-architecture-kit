@@ -5,8 +5,8 @@ artifact_kind: rendered_adr_markdown
 generator_id: adr-projection-markdown
 generator_version: 3
 hash_algorithm: sha256
-source_hash: dd080ccea4a48222461fb93e76419fbc027e16a4d64a6e59c2614b89c2f1e7a2
-rendered_hash: 1b1dbcd0579868ce3bd04c2e9ac8a58f1137875c6b7050897d04b2defb293fed
+source_hash: 03cdc8bd2cea9fc080f591cbc3da64eaee26f14d93b435b326c45ff335e2da94
+rendered_hash: 0eaee8a93e49a7a2cbb77b3be283196a3fb685c05a545ce107c386c94166b72e
 -->
 
 # ADR-L-0039: Forward Identity Representation Recipes
@@ -260,6 +260,11 @@ this ADR removes none. Other current blockers are not discharged.
 Regular custom entity/extension needs exact current CEC qualification and retains
 its independent custom lifecycle gap. Shared System identity must resolve to one
 unit/producer before recipe applicability; no second system descriptor is created.
+A separately qualified local defining occurrence follows ADR-L-0041 DEC-9033
+under ADR-L-0037 DEC-9006 and INV-0298. It uses the same applicable representation
+recipes after local role, identity and ownership qualify. A canonical reference alone
+supplies no defining occurrence. Retain the shared-reuse evidence obligations and
+all historical selections.
 Normative propositions may receive these three common representation fields but
 retain their separate declaration/source requirements and MUST NOT gain lifecycle,
 independent approval, applicability or admission. The seven relationship types

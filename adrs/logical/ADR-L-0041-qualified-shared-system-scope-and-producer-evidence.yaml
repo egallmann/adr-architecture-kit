@@ -444,7 +444,7 @@ decisions:
     snapshot/unit proof wherever shared-System semantics are claimed; compatibility/exact
     interpretation selection, conformance and generated manifests/definitions must select
     the revised AI closure. Inspect current ACC schema references, not only version labels.
-    No new composition binding or ledger algorithm. Retain the normative ACC 1.3 ledger
+    Shared reuse adds no composition binding or ledger algorithm. Retain the normative ACC 1.3 ledger
     schema and independent expected/observed whole-ledger obligations. Exact inherited
     AI 1.3 rule keys, digests and qualification identities stay intact.
 
@@ -460,6 +460,36 @@ decisions:
     It does not, by itself, supply an unpublished-candidate comparison rule or make any
     provider operational. Keep the unqualified C-to-P System handoff Unavailable. Neither
     that revision nor this ADR admits cross-ADR declaring-context coalescence.
+
+    For the explicitly selected successor under ADR-L-0037 DEC-9006 and INV-0298,
+    qualify a local System defining occurrence separately from shared descriptor reuse.
+    The interpreter may materialize a typed local definition from the original, explicit
+    direct /system occurrence of its declaring Physical System ADR. Independently
+    establish the namespace and competent source scope, the defining source role, exact
+    schema and occurrence, canonical UUID and entity type, declaring ADR, containment,
+    and literal lifecycle. Qualify the applicable identity and duplicate-definition rules.
+    Selection, source order, and absence of a second descriptor in the request do not
+    establish the defining role or namespace-wide uniqueness. Interpretation establishes
+    neither authoritative establishment, admission, nor governing effectivity. A qualified
+    local defining role does not depend on pre-established shared reuse producer evidence.
+    Root/System UUID role coincidence remains Unavailable unless independently qualified
+    by existing authority. An established identity or duplicate-definition violation is Rejected.
+
+    For an explicitly qualified local revision, ACC may bind the direct single /system
+    slot and its typed System definition to the declaring Physical System ADR under
+    ADR-L-0035. Require the exact supplied accepted basis and keep it intact. Preserve
+    the System UUID, declaring ownership, unaffected authored semantics and literal
+    lifecycle from each source. The revised ADR declares proposed status explicitly.
+    Apply ADR-L-0032 minimal sealed source accounting and ADR-L-0034 independently
+    established whole-ledger equality before reporting Constructed. Construction returns
+    detached proposed intent. It grants neither admission nor a governing producer role.
+
+    Source role is established by independent qualification under the exact selected route.
+    A caller flag, a lone descriptor, or a reference cannot designate a defining occurrence.
+    A reference resolves a qualified canonical target without adding an occurrence, an
+    owner or a producer. Shared descriptor reuse and any unpublished candidate-to-provider
+    comparison retain DEC-9029 through DEC-9034 and INV-0321 through INV-0326 in full.
+    Qualify the distinct candidate bindings and resources under ADR-L-0040 before use.
   refines:
   - 01a178e3-6103-76ba-a5b3-4f3b49f0ad33
 - id: 01a1b9be-d7dc-773b-913e-352410848c0e
@@ -531,7 +561,7 @@ invariants:
 - id: 01a1b9be-d7df-74f4-8dae-189b4ae502cf
   alias_id: INV-0321
   alias_name: system-qualify-complete-provider-source-snapshots
-  statement: System applicability MUST require independently reconstructed complete membership of the
+  statement: Shared-System descriptor reuse MUST require independently reconstructed complete membership of the
     externally authorized immutable provider source collection; retained input integrity alone MUST NOT
     prove completeness.
   scope: architecture

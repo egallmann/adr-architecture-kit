@@ -578,6 +578,25 @@ fn escape(s: &str) -> String {
     s.replace('~', "~0").replace('/', "~1")
 }
 
+pub(crate) fn source_fields(source: &Json, expanded_system: bool) -> Vec<(String, &Json)> {
+    let mut fields = Vec::new();
+    for (name, value) in source.as_object().into_iter().flatten() {
+        let path = format!("/{}", escape(name));
+        if expanded_system && name == "component_topology" {
+            if let Some(nested) = value.as_object().filter(|object| !object.is_empty()) {
+                fields.extend(
+                    nested
+                        .iter()
+                        .map(|(key, value)| (format!("{path}/{}", escape(key)), value)),
+                );
+                continue;
+            }
+        }
+        fields.push((path, value));
+    }
+    fields
+}
+
 fn project_fields(
     authority: &Authority,
     ty: &str,
@@ -671,12 +690,15 @@ fn project_fields_mode(
         result.issue(Status::Unavailable, ty, error(e));
     }
     unit.placements.insert("/entity_type".into(), entity_type);
-    let Some(fields) = source.as_object() else {
+    if source.as_object().is_none() {
         result.issue(Status::Rejected, ty, "Object source required");
         return None;
-    };
-    for (name, value) in fields {
-        let pointer = format!("/{}", escape(name));
+    }
+    let expanded_system = cfg!(any(test, feature = "expanded-alias-candidate"))
+        && native
+        && authority.source_version == "1.8"
+        && ty == "adr/physical-system";
+    for (pointer, value) in source_fields(source, expanded_system) {
         let f = match authority.field(ty, &pointer) {
             Ok(f) => f,
             Err(e) => {
@@ -723,11 +745,12 @@ fn project_fields_mode(
                 unit.semantic_extensions.insert(fk.into(), value.clone());
             }
             ("direct_semantic_value", "child_membership") => {
-                let direct_system_membership = cfg!(any(test, feature = "expanded-alias-candidate"))
-                    && native
-                    && authority.source_version == "1.8"
-                    && fk == "adr/physical-system#/system"
-                    && value.as_object().is_some();
+                let direct_system_membership =
+                    cfg!(any(test, feature = "expanded-alias-candidate"))
+                        && native
+                        && authority.source_version == "1.8"
+                        && fk == "adr/physical-system#/system"
+                        && value.as_object().is_some();
                 let members = if direct_system_membership {
                     std::slice::from_ref(value)
                 } else {
@@ -745,7 +768,7 @@ fn project_fields_mode(
                 if value.as_array().is_none() && !direct_system_membership {
                     result.issue(Status::Rejected, fk, "Child membership is not an array");
                 }
-                if !native && name != "decisions" && !ids.is_empty() {
+                if !native && pointer != "/decisions" && !ids.is_empty() {
                     result.issue(
                         Status::Unavailable,
                         fk,
@@ -755,6 +778,8 @@ fn project_fields_mode(
                 unit.semantic_extensions.insert(fk.into(), Json::Array(ids));
             }
             ("deterministic_ceremony", "no_normalized_value") => {}
+            ("compatibility_projection", "compatibility_projection")
+                if expanded_system && pointer == "/component_topology/relationships" => {}
             _ => result.issue(
                 Status::Unavailable,
                 fk,

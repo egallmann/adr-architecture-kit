@@ -12,6 +12,10 @@ const AI_RULES: &str = "architecture-interpretation/1.5/rules";
 const NP: &str = "entity/normative_proposition";
 const ENTITY_SCHEMA: &str = "normalized-model/2.5/schema/normalized-entity.schema";
 const MODEL_SCHEMA: &str = "normalized-model/2.5/schema/normalized-architecture-model.schema";
+const TOPOLOGY_COMPONENTS: &str = "adr/physical-system#/component_topology/components";
+pub(crate) const TOPOLOGY_RELATIONSHIPS: &str =
+    "adr/physical-system#/component_topology/relationships";
+const PATH_MAPPING: &str = "architecture-interpretation/1.3/source-mapping-1.7-to-2.5";
 pub(crate) const RECIPE_KEY: &str = RECIPES;
 
 pub(crate) fn normalized_type(entity: &Json) -> Option<String> {
@@ -108,8 +112,86 @@ pub(crate) fn reference_findings<'a>(
 ) -> Failure {
     let occurrences: Vec<_> = occurrences.into_iter().collect();
     let mut findings = Failure::default();
+    let mut topology = BTreeMap::new();
     for &(ty, id, value) in &occurrences {
         let extensions = get(get(value, "metadata"), "semantic_extensions");
+        if ty == "adr/physical-system" {
+            let components = if normalized {
+                extensions.get(TOPOLOGY_COMPONENTS)
+            } else {
+                get(value, "component_topology").get("components")
+            };
+            if let Some(components) = components {
+                let mut handles = BTreeSet::new();
+                let system_id = if normalized {
+                    array(extensions, "adr/physical-system#/system")
+                        .first()
+                        .and_then(Json::as_str)
+                } else {
+                    get(get(value, "system"), "id").as_str()
+                };
+                let Some(components) = components.as_array() else {
+                    findings.extend(Failure::one(
+                        Status::Rejected,
+                        TOPOLOGY_COMPONENTS,
+                        "Invalid topology component collection",
+                    ));
+                    continue;
+                };
+                for component in components {
+                    let handle = text(component, "topology_key");
+                    let target = text(component, "component_ref");
+                    if handle.is_empty()
+                        || !handles.insert(handle)
+                        || !crate::authoring_construction_basis_v11::is_uuid_v7(target)
+                    {
+                        findings.extend(Failure::one(
+                            Status::Rejected,
+                            TOPOLOGY_COMPONENTS,
+                            "Invalid or duplicate owner-local topology member",
+                        ));
+                        continue;
+                    }
+                    let endpoint = occurrences
+                        .iter()
+                        .find(|(_, candidate, _)| *candidate == target);
+                    let Some((kind, _, endpoint)) = endpoint else {
+                        findings.extend(Failure::one(
+                            Status::Unresolved,
+                            TOPOLOGY_COMPONENTS,
+                            format!("Missing Component {target}"),
+                        ));
+                        continue;
+                    };
+                    let owned = occurrences.iter().any(|(kind, owner_id, owner)| {
+                        if *kind != "adr/physical-component" {
+                            return false;
+                        }
+                        let owner_fields = get(get(owner, "metadata"), "semantic_extensions");
+                        if normalized {
+                            text(
+                                get(get(endpoint, "metadata"), "ai_lifecycle_provenance"),
+                                "declaring_adr_id",
+                            ) == *owner_id
+                                && array(owner_fields, "adr/physical-component#/implements_system")
+                                    .iter()
+                                    .any(|entry| entry.as_str() == system_id)
+                        } else {
+                            array(owner, "component_specifications")
+                                .iter()
+                                .any(|entry| text(entry, "id") == target)
+                                && array(owner, "implements_system")
+                                    .iter()
+                                    .any(|entry| entry.as_str() == system_id)
+                        }
+                    });
+                    if *kind != "entity/component" || !owned || system_id.is_none() {
+                        findings.extend(Failure::one(Status::Rejected, TOPOLOGY_COMPONENTS, "Component does not belong to a Physical Component ADR implementing this System"));
+                    }
+                }
+                topology.insert(id, handles);
+            }
+        }
         for &field in DEFERRED_REFERENCES {
             if REFERENCES.iter().any(|row| (row.0, row.1) == (ty, field)) {
                 continue;
@@ -194,6 +276,60 @@ pub(crate) fn reference_findings<'a>(
                         ));
                     }
                     _ => (),
+                }
+            }
+        }
+    }
+    for &(_, _, flow) in occurrences
+        .iter()
+        .filter(|(ty, _, _)| *ty == "entity/data_flow")
+    {
+        let Some(path) = flow.get("path") else {
+            continue;
+        };
+        let owner = if normalized {
+            text(
+                get(get(flow, "metadata"), "ai_lifecycle_provenance"),
+                "declaring_adr_id",
+            )
+        } else {
+            occurrences
+                .iter()
+                .find_map(|(ty, id, root)| {
+                    (*ty == "adr/physical-system" && array(root, "data_flows").contains(flow))
+                        .then_some(*id)
+                })
+                .unwrap_or("")
+        };
+        if !path.as_array().is_some_and(|values| {
+            values.iter().all(|handle| {
+                handle
+                    .as_str()
+                    .is_some_and(|key| topology.get(owner).is_some_and(|keys| keys.contains(key)))
+            })
+        }) {
+            findings.extend(Failure::one(
+                Status::Unresolved,
+                "entity/data_flow#/path",
+                "Data Flow path has an unresolved owner-local topology key",
+            ));
+        }
+    }
+    if !normalized {
+        for &(_, owner, root) in occurrences
+            .iter()
+            .filter(|(ty, _, _)| *ty == "adr/physical-system")
+        {
+            for relationship in array(get(root, "component_topology"), "relationships") {
+                for name in ["from_key", "to_key"] {
+                    let key = text(relationship, name);
+                    if !topology.get(owner).is_some_and(|keys| keys.contains(key)) {
+                        findings.extend(Failure::one(
+                            Status::Unresolved,
+                            TOPOLOGY_RELATIONSHIPS,
+                            format!("Missing owner-local topology relationship key {key}"),
+                        ));
+                    }
                 }
             }
         }
@@ -340,6 +476,7 @@ fn project(
     let catalog = &resources["architecture-interpretation/1.5/required-output-derivations"];
     let mut entities = vec![];
     let mut qualified = BTreeSet::new();
+    let mut relationships = vec![];
     for unit in units {
         let ty = unit.selection.semantic_type.as_str();
         let proposition = ty == NP;
@@ -373,6 +510,32 @@ fn project(
             .find(|r| text(r, "semantic_type") == ty)
             .ok_or("missing output catalog row")?;
         put_literal_labels(row, field, &mut entity, &map, resources)?;
+        if ty == "entity/data_flow" && entity.contains_key("path") {
+            let authority = array(row, "outputs")
+                .iter()
+                .find(|entry| text(entry, "destination") == "/path_semantics")
+                .ok_or("missing path authority")?;
+            let producer = get(authority, "producer");
+            let rule = get(producer, "rule");
+            let mapping = &resources[PATH_MAPPING];
+            if text(authority, "status") != "QUALIFIED"
+                || text(producer, "kind") != "mapping_constant"
+                || text(rule, "canonical_resource_key") != PATH_MAPPING
+                || text(rule, "schema_pointer") != "/mappings/entity~1data_flow/path_semantics"
+                || text(rule, "content_digest") != released::digest_json(mapping)?
+            {
+                return Err("unqualified Data Flow path semantics".into());
+            }
+            let marker = get(get(get(mapping, "mappings"), ty), "path_semantics");
+            schema::validate_fragment(
+                &map,
+                ENTITY_SCHEMA,
+                "/oneOf/0/properties/path_semantics",
+                marker,
+            )
+            .map_err(schema_error)?;
+            entity.insert("path_semantics".into(), marker.clone());
+        }
         let root = units
             .iter()
             .find(|r| {
@@ -390,6 +553,19 @@ fn project(
             .iter()
             .find(|r| text(r, "source_ref") == artifact.source_ref)
             .ok_or("missing qualified root locator")?;
+        if ty == "adr/physical-system" {
+            let topology = get(&unit.value, "component_topology");
+            let components = array(topology, "components");
+            for (index, authored) in array(topology, "relationships").iter().enumerate() {
+                relationships.push(topology_record(
+                    id,
+                    &artifact.source_ref,
+                    components,
+                    index,
+                    authored,
+                )?);
+            }
+        }
         let source_type = if proposition {
             "authoring_adr".into()
         } else {
@@ -565,7 +741,7 @@ fn project(
         ("scope_root".into(), string(text(ctx, "scope_root"))),
         ("architecture_namespace".into(), string(namespace)),
         ("entities".into(), Json::Array(entities)),
-        ("relationships".into(), Json::Array(vec![])),
+        ("relationships".into(), Json::Array(relationships)),
         ("unresolved".into(), Json::Array(vec![])),
     ]);
     let fingerprint = released::digest_json(&Json::Object(model.clone()))?;
@@ -576,6 +752,50 @@ fn project(
         model,
         destinations: qualified,
     })
+}
+
+pub(crate) fn topology_record(
+    owner: &str,
+    source_ref: &str,
+    components: &[Json],
+    occurrence: usize,
+    authored: &Json,
+) -> Result<Json, String> {
+    let endpoint = |selector| -> Result<&str, String> {
+        let key = text(authored, selector);
+        components
+            .iter()
+            .find(|component| text(component, "topology_key") == key)
+            .map(|component| text(component, "component_ref"))
+            .ok_or_else(|| format!("Missing owner-local topology relationship key {key}"))
+    };
+    let mut record = released::compatibility_relationship(
+        text(authored, "type"),
+        endpoint("from_key")?,
+        endpoint("to_key")?,
+        source_ref,
+        owner,
+        &format!("/component_topology/relationships/{occurrence}"),
+        Some(Json::Array(vec![authored.clone()])),
+    );
+    record.as_object_mut().unwrap().insert(
+        "source_provenance".into(),
+        object([
+            ("source_contract", string("authoring@1.8")),
+            (
+                "source_pointer",
+                string(format!("/component_topology/relationships/{occurrence}")),
+            ),
+            (
+                "topology_key_endpoints",
+                object([
+                    ("from_key", string(text(authored, "from_key"))),
+                    ("to_key", string(text(authored, "to_key"))),
+                ]),
+            ),
+        ]),
+    );
+    Ok(record)
 }
 
 fn put(

@@ -4,10 +4,12 @@ use crate::{
     authoring_construction_v12::{array, at, text},
     candidate_authority::{Qualification, Status},
     expanded_candidate::PROFILE,
-    expanded_normalization::{normalized_type, reference_findings, Output, RECIPE_KEY},
+    expanded_normalization::{
+        normalized_type, reference_findings, topology_record, Output, RECIPE_KEY,
+    },
     materialization, object, schema_validation, string, Json,
 };
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 const MODEL: &str = "normalized-model/2.5/schema/normalized-architecture-model.schema";
 const OWNERSHIP: &str = "architecture-interpretation/1.5/expanded-source-ownership";
@@ -131,7 +133,7 @@ pub(crate) fn reopen(authority: &Qualification, bundle: &Json) -> Result<Json, S
             at(&check, &["diagnostics"])
         ));
     }
-    if !array(&model, "relationships").is_empty() || !array(&model, "unresolved").is_empty() {
+    if !array(&model, "unresolved").is_empty() {
         return Err("repository contains outputs outside the qualified profile".into());
     }
     let entities = array(&model, "entities");
@@ -181,6 +183,22 @@ pub(crate) fn reopen(authority: &Qualification, bundle: &Json) -> Result<Json, S
             return Err("entity fingerprint mismatch".into());
         }
         let source = at(entity, &["canonical_source"]);
+        if ty == "adr/physical-system" {
+            let extensions = at(entity, &["metadata", "semantic_extensions"]);
+            if let Some(components) =
+                extensions.get("adr/physical-system#/component_topology/components")
+            {
+                schema_validation::validate_fragment(
+                    &schemas,
+                    "authoring/1.8/schema/adr-physical-system.schema",
+                    "/properties/component_topology/properties/components",
+                    components,
+                )
+                .map_err(|error| {
+                    format!("topology components: {}: {}", error.path, error.message)
+                })?;
+            }
+        }
         let same_source = |target: &Json| {
             let root_source = at(target, &["canonical_source"]);
             ["provider", "source_ref", "artifact_path", "content_digest"]
@@ -285,6 +303,46 @@ pub(crate) fn reopen(authority: &Qualification, bundle: &Json) -> Result<Json, S
             "repository reference closure: {}",
             failure.evidence().1
         ));
+    }
+    let mut occurrences_by_owner = BTreeMap::<&str, BTreeSet<usize>>::new();
+    for record in array(&model, "relationships") {
+        let owner = text(record, "source_owner_id");
+        let root = entities
+            .iter()
+            .find(|entity| {
+                text(entity, "id") == owner
+                    && normalized_type(entity).as_deref() == Some("adr/physical-system")
+            })
+            .ok_or("topology relationship has no physical owner")?;
+        let fields = at(root, &["metadata", "semantic_extensions"]);
+        let components = array(fields, "adr/physical-system#/component_topology/components");
+        let source_ref = text(at(root, &["canonical_source"]), "source_ref");
+        let index = text(record, "source_pointer")
+            .strip_prefix("/component_topology/relationships/")
+            .and_then(|suffix| suffix.parse::<usize>().ok())
+            .ok_or("invalid topology occurrence locator")?;
+        let evidence = array(record, "evidence");
+        if !occurrences_by_owner.entry(owner).or_default().insert(index) || evidence.len() != 1 {
+            return Err("ambiguous topology occurrence or evidence".into());
+        }
+        schema_validation::validate_fragment(
+            &schemas,
+            "authoring/1.8/schema/adr-physical-system.schema",
+            "/properties/component_topology/properties/relationships/items",
+            &evidence[0],
+        )
+        .map_err(|error| format!("topology relationship: {}: {}", error.path, error.message))?;
+        if record != &topology_record(owner, source_ref, components, index, &evidence[0])? {
+            return Err(
+                "topology relationship disagrees with owner, projection or provenance".into(),
+            );
+        }
+    }
+    if occurrences_by_owner
+        .values()
+        .any(|indices| !indices.iter().copied().eq(0..indices.len()))
+    {
+        return Err("noncontiguous topology occurrences".into());
     }
     Ok(model)
 }

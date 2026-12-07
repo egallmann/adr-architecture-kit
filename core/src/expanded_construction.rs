@@ -5,7 +5,7 @@ use crate::{
         array, at, canonical, expanded_np_binding, expanded_system_binding, insertion, text,
     },
     candidate_source::{self as source, CandidateSourceContainment, CandidateSourceSelector},
-    expanded_normalization::{self, Output, RECIPE_KEY},
+    expanded_normalization::{self, Output, RECIPE_KEY, TOPOLOGY_RELATIONSHIPS},
     expanded_outcomes::Failure,
     identity_representation::{self as identity, Inputs, OriginalSource, SealedSources},
     schema_validation, string, Json,
@@ -268,8 +268,13 @@ fn expected_fields(
     unit: &Json,
 ) -> Result<(), String> {
     let id = text(unit, "id");
-    for (name, value) in unit.as_object().ok_or("invalid supplied occurrence")? {
-        let field = format!("{ty}#/{name}");
+    if unit.as_object().is_none() {
+        return Err("invalid supplied occurrence".into());
+    }
+    for (path, value) in
+        crate::architecture_interpretation_v13::source_fields(unit, ty == "adr/physical-system")
+    {
+        let field = format!("{ty}#{path}");
         let rule = dispositions(catalog, ty)?
             .iter()
             .find(|entry| text(entry, "semantic_field_key") == field)
@@ -282,7 +287,7 @@ fn expected_fields(
             "no_normalized_value" if text(rule, "disposition") == "deterministic_ceremony" => {
                 continue
             }
-            "child_membership" if ty == "adr/physical-system" && name == "system" => {
+            "child_membership" if ty == "adr/physical-system" && path == "/system" => {
                 Json::Array(vec![string(text(value, "id"))])
             }
             "child_membership" => Json::Array(
@@ -296,9 +301,50 @@ fn expected_fields(
             "normalized_entity" | "normalized_normative_proposition" | "semantic_extension" => {
                 value.clone()
             }
+            "compatibility_projection" if field == TOPOLOGY_RELATIONSHIPS => {
+                let members: BTreeMap<_, _> =
+                    array(at(unit, &["component_topology"]), "components")
+                        .iter()
+                        .map(|component| {
+                            (
+                                text(component, "topology_key"),
+                                at(component, &["component_ref"]),
+                            )
+                        })
+                        .collect();
+                let relationships = value.as_array().ok_or("invalid authored topology")?;
+                if relationships.is_empty() {
+                    continue;
+                }
+                Json::Array(
+                    relationships
+                        .iter()
+                        .map(|authored| {
+                            let from = members
+                                .get(text(authored, "from_key"))
+                                .ok_or("missing expected topology source")?;
+                            let to = members
+                                .get(text(authored, "to_key"))
+                                .ok_or("missing expected topology target")?;
+                            Ok(Json::Array(vec![
+                                (*from).clone(),
+                                (*to).clone(),
+                                at(authored, &["type"]).clone(),
+                                authored.clone(),
+                            ]))
+                        })
+                        .collect::<Result<Vec<_>, &str>>()?,
+                )
+            }
             _ => return Err(format!("unsupported ledger destination for {field}")),
         };
         ledger.insert((ty.into(), id.into(), field), ledger_value(expected, rule));
+    }
+    if ty == "entity/data_flow" && unit.get("path").is_some() {
+        ledger.insert(
+            (ty.into(), id.into(), "path_semantics".into()),
+            string("owner_local_ordered_topology_path"),
+        );
     }
     Ok(())
 }
@@ -310,7 +356,7 @@ fn observed_ledger(resources: &BTreeMap<String, Json>, model: &Json) -> Result<L
         &["mappings"],
     );
     let mut ledger = Ledger::new();
-    if !array(model, "relationships").is_empty() || !array(model, "unresolved").is_empty() {
+    if !array(model, "unresolved").is_empty() {
         return Err(
             "the bounded revision has no qualified ledger for this output collection".into(),
         );
@@ -339,8 +385,6 @@ fn observed_ledger(resources: &BTreeMap<String, Json>, model: &Json) -> Result<L
             );
             let value = match text(dest, "kind") {
                 "no_normalized_value" => None,
-                // The complete model was checked to contain no relationship records.
-                // Any authored projection still requires its own qualified producer.
                 "compatibility_projection" => continue,
                 "semantic_extension" | "child_membership" => extensions.remove(field),
                 "normalized_entity" | "normalized_normative_proposition" => entity
@@ -357,6 +401,12 @@ fn observed_ledger(resources: &BTreeMap<String, Json>, model: &Json) -> Result<L
         }
         if !extensions.is_empty() {
             return Err("unaccounted observed semantic fields".into());
+        }
+        if ty == "entity/data_flow" && entity.get("path").is_some() {
+            ledger.insert(
+                (ty.into(), id.into(), "path_semantics".into()),
+                at(entity, &["path_semantics"]).clone(),
+            );
         }
         if ty == NP {
             ledger.insert(
@@ -376,6 +426,39 @@ fn observed_ledger(resources: &BTreeMap<String, Json>, model: &Json) -> Result<L
                 ]),
             );
         }
+    }
+    let rule = dispositions(catalog, "adr/physical-system")?
+        .iter()
+        .find(|row| text(row, "semantic_field_key") == TOPOLOGY_RELATIONSHIPS)
+        .ok_or("missing topology ledger disposition")?;
+    let mut observed = BTreeMap::<&str, Vec<Json>>::new();
+    for record in array(model, "relationships") {
+        let evidence = array(record, "evidence");
+        let [authored] = evidence else {
+            return Err("missing exact topology semantic evidence".into());
+        };
+        if text(record, "record_kind") != "compatibility" {
+            return Err("unqualified relationship ledger branch".into());
+        }
+        observed
+            .entry(text(record, "source_owner_id"))
+            .or_default()
+            .push(Json::Array(vec![
+                at(record, &["from_entity_id"]).clone(),
+                at(record, &["to_entity_id"]).clone(),
+                at(record, &["relationship_type"]).clone(),
+                authored.clone(),
+            ]));
+    }
+    for (owner, occurrences) in observed {
+        ledger.insert(
+            (
+                "adr/physical-system".into(),
+                owner.into(),
+                TOPOLOGY_RELATIONSHIPS.into(),
+            ),
+            ledger_value(Json::Array(occurrences), rule),
+        );
     }
     Ok(ledger)
 }

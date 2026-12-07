@@ -56,13 +56,36 @@
         "alias_id": "SYS-10030",
         "alias_name": "verification"
       },
+      "component_topology": {
+        "components": [
+          {
+            "topology_key": "TOPO-VERIFIER",
+            "component_ref": "019109a0-b1c2-7def-8a00-112233445536",
+            "purpose": "Validate incoming records."
+          },
+          {
+            "topology_key": "TOPO-STORE",
+            "component_ref": "019109a0-b1c2-7def-8a00-11223344553b",
+            "purpose": "Keep completed verification outcomes."
+          }
+        ],
+        "relationships": [
+          {
+            "from_key": "TOPO-VERIFIER",
+            "to_key": "TOPO-STORE",
+            "type": "writes_to",
+            "description": "Record the verification outcome."
+          }
+        ]
+      },
       "data_flows": [
         {
           "id": "019109a0-b1c2-7def-8a00-112233445538",
           "alias_id": "FLOW-10030",
           "alias_name": "verification-requests",
           "name": "Verification requests",
-          "description": "Carry submitted records to the verifier."
+          "description": "Carry submitted records to the verifier.",
+          "path": ["TOPO-VERIFIER", "TOPO-STORE", "TOPO-VERIFIER"]
         }
       ],
       "system_boundaries": [
@@ -120,6 +143,24 @@
               "alias_name": "verification-api",
               "type": "REST",
               "specification": "Accept a verification record and return its validation outcome."
+            }
+          ]
+        },
+        {
+          "id": "019109a0-b1c2-7def-8a00-11223344553b",
+          "alias_id": "COMP-10031",
+          "alias_name": "verification-store",
+          "name": "Verification Store",
+          "type": "database",
+          "responsibilities": "Store verification outcomes.",
+          "generation_context": {"purpose": "Retain verified evidence", "key_responsibilities": ["Store verification outcomes"]},
+          "interfaces": [
+            {
+              "id": "019109a0-b1c2-7def-8a00-11223344553c",
+              "alias_id": "IFACE-10031",
+              "alias_name": "verification-record-store",
+              "type": "REST",
+              "specification": "Persist a completed verification outcome."
             }
           ]
         }

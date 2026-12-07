@@ -803,7 +803,7 @@ def qualify_expanded_envelope(root: Path, raw: dict[str, Any]) -> int:
         if row["rule_id"] == "declaring-lifecycle.adr-physical-system.system"
     )
     physical_system = EXPANDED_AUTHORING + "adr-physical-system.schema"
-    common = EXPANDED_AUTHORING + "adr-common.schema"
+    common_schema = EXPANDED_AUTHORING + "adr-common.schema"
     require(
         set(envelope)
         == {
@@ -819,7 +819,7 @@ def qualify_expanded_envelope(root: Path, raw: dict[str, Any]) -> int:
         }
         and envelope["basis"] == "exact_sealed_source_and_independently_verified_authored_fields"
         and set(envelope["semanticDependencies"]) == {
-            normalized_key, PREFIX + CATALOG, owner, CONTEXT, physical_system, common
+            normalized_key, PREFIX + CATALOG, owner, CONTEXT, physical_system, common_schema
         }
         and envelope["catalog"] == qualification(root, PREFIX + CATALOG)
         and envelope["normalized_entity"] == qualification(root, normalized_key),
@@ -829,7 +829,7 @@ def qualify_expanded_envelope(root: Path, raw: dict[str, Any]) -> int:
         envelope["local_system_definition"] == {
             "context": qualification(root, CONTEXT),
             "declaring_source": qualification(root, physical_system),
-            "defining_occurrence": qualification(root, common, "/definitions/system"),
+            "defining_occurrence": qualification(root, common_schema, "/definitions/system"),
             "ownership_rule": qualification(root, owner, f"/rows/{system_owner}"),
             "source_role": "authoring_document",
             "source_pointer": "/system",

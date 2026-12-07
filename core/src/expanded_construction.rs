@@ -1,7 +1,9 @@
 //! Accepted-source revision under the bounded expanded-alias candidate.
 use crate::{
     architecture_interpretation_v13::qualified_schema_map,
-    authoring_construction_v12::{array, at, canonical, expanded_np_binding, insertion, text},
+    authoring_construction_v12::{
+        array, at, canonical, expanded_np_binding, expanded_system_binding, insertion, text,
+    },
     candidate_source::{self as source, CandidateSourceContainment, CandidateSourceSelector},
     expanded_normalization::{self, Output, RECIPE_KEY},
     expanded_outcomes::Failure,
@@ -20,32 +22,51 @@ pub(crate) struct Construction {
     pub(crate) entries: usize,
 }
 
+pub(crate) enum Revision<'a> {
+    InsertProposition(&'a Json),
+    System(&'a Json),
+}
+
 pub(crate) fn revise(
     inputs: Inputs<'_>,
     accepted: &SealedSources,
     accepted_digest: &str,
     root_id: &str,
     context: &str,
-    proposition: &Json,
+    revision: Revision<'_>,
 ) -> Result<Construction, Failure> {
     if accepted_digest != accepted.basis().basis_digest {
         return Err("revision requires the exact supplied accepted source basis".into());
     }
     let (qualified, all) = identity::sealed_units(inputs, accepted)?;
     let selected: Vec<_> = all.iter().map(|unit| unit.selection.clone()).collect();
-    let binding = expanded_np_binding(&qualified, inputs.acc.definition)
-        .ok_or_else(|| Failure::unavailable("expanded NP composition authority is unavailable"))?;
+    let (binding, parent_type, child, replace) = match revision {
+        Revision::InsertProposition(proposition) => (
+            expanded_np_binding(&qualified, inputs.acc.definition),
+            "adr/logical",
+            proposition,
+            false,
+        ),
+        Revision::System(system) => (
+            expanded_system_binding(&qualified, inputs.acc.definition),
+            "adr/physical-system",
+            system,
+            true,
+        ),
+    };
+    let binding = binding.ok_or_else(|| {
+        Failure::unavailable("exact expanded composition authority is unavailable")
+    })?;
     let prior = all
         .iter()
         .find(|unit| unit.selection.pointer.is_empty() && text(&unit.value, "id") == root_id)
         .ok_or("revision root is absent from the supplied source basis")?;
-    if prior.selection.semantic_type != "adr/logical" || text(&prior.value, "status") != "accepted"
-    {
+    if prior.selection.semantic_type != parent_type || text(&prior.value, "status") != "accepted" {
         if text(&prior.value, "status") != "accepted" {
             return Err("revision requires an accepted source ADR".into());
         }
         return Err(Failure::unavailable(
-            "No expanded NP composition binding for this ADR type",
+            "No selected expanded composition binding for this ADR type",
         ));
     }
     let locator = |name| {
@@ -69,28 +90,33 @@ pub(crate) fn revise(
         &map,
         &child_schema.canonical_resource_key,
         &child_schema.json_pointer,
-        proposition,
+        child,
     )
     .map_err(|error| Failure::from(format!("{}: {}", error.path, error.message)));
-    let child_id = text(proposition, "id");
+    let child_id = text(child, "id");
+    let property = text(binding, "parent_property");
     let mut failures = Failure::default();
     if let Err(failure) = schema_result {
         failures.extend(failure);
     }
-    if all.iter().any(|unit| text(&unit.value, "id") == child_id) {
+    if replace && text(at(&prior.value, &[property]), "id") != child_id {
+        failures.extend("System revision must preserve the canonical System identity".into());
+    } else if !replace && all.iter().any(|unit| text(&unit.value, "id") == child_id) {
         failures.extend("inserted NP must have a distinct canonical identity".into());
     }
     if let Err(failure) = expanded_normalization::normalize(inputs, accepted, &selected) {
         failures.extend(failure);
     }
     failures.finish()?;
-    let property = text(binding, "parent_property");
-
     let mut prepared = prior.value.clone();
     let object = prepared.as_object_mut().ok_or("invalid prepared ADR")?;
     object.insert("status".into(), string("proposed"));
     object.insert("context".into(), string(context));
-    insertion::append_prepared_child(&mut prepared, property, proposition.clone())?;
+    if replace {
+        object.insert(property.into(), child.clone());
+    } else {
+        insertion::append_prepared_child(&mut prepared, property, child.clone())?;
+    }
     let parent = source::seal_candidate_artifact(
         &original.request_key,
         &original.source_ref,
@@ -100,17 +126,17 @@ pub(crate) fn revise(
         &prepared,
     )?;
     let child_key = format!("fragment:{child_id}");
-    let child = source::seal_candidate_artifact(
+    let sealed_child = source::seal_candidate_artifact(
         &child_key,
         &child_key,
         "authoring_fragment",
         child_schema,
         original.source_contract.clone(),
-        proposition,
+        child,
     )?;
     let mut retained = accepted.basis().artifacts.clone();
     retained.retain(|artifact| artifact.source_ref != original.source_ref);
-    retained.extend([parent, child]);
+    retained.extend([parent, sealed_child]);
     let roots = source::select_minimal_candidate_source_roots(
         retained,
         &[CandidateSourceContainment {
@@ -140,14 +166,23 @@ pub(crate) fn revise(
     // the candidate bytes and independently of materialized destinations.
     for unit in &all {
         let unit_id = text(&unit.value, "id");
-        let mut value = unit.value.clone();
+        let mut value = if replace && unit_id == child_id {
+            child.clone()
+        } else {
+            unit.value.clone()
+        };
         if unit_id == root_id {
             let document = value.as_object_mut().ok_or("invalid supplied ADR")?;
             document.insert("status".into(), string("proposed"));
             document.insert("context".into(), string(context));
-            let mut members = array(&unit.value, property).to_vec();
-            members.push(proposition.clone());
-            document.insert(property.into(), Json::Array(members));
+            let membership = if replace {
+                child.clone()
+            } else {
+                let mut members = array(&unit.value, property).to_vec();
+                members.push(child.clone());
+                Json::Array(members)
+            };
+            document.insert(property.into(), membership);
         }
         let ty = &unit.selection.semantic_type;
         expected_fields(catalog, &mut expected, ty, &value)?;
@@ -182,11 +217,13 @@ pub(crate) fn revise(
             );
         }
     }
-    expected_fields(catalog, &mut expected, NP, proposition)?;
-    expected.insert(
-        (NP.into(), child_id.into(), "declaring_adr".into()),
-        string(root_id),
-    );
+    if !replace {
+        expected_fields(catalog, &mut expected, NP, child)?;
+        expected.insert(
+            (NP.into(), child_id.into(), "declaring_adr".into()),
+            string(root_id),
+        );
+    }
     let observed = observed_ledger(qualified.resources(), &output.model)?;
     if expected != observed {
         let mismatch = expected
@@ -245,6 +282,9 @@ fn expected_fields(
             "no_normalized_value" if text(rule, "disposition") == "deterministic_ceremony" => {
                 continue
             }
+            "child_membership" if ty == "adr/physical-system" && name == "system" => {
+                Json::Array(vec![string(text(value, "id"))])
+            }
             "child_membership" => Json::Array(
                 value
                     .as_array()
@@ -277,15 +317,16 @@ fn observed_ledger(resources: &BTreeMap<String, Json>, model: &Json) -> Result<L
     }
     for entity in array(model, "entities") {
         let id = text(entity, "id");
-        let types: std::collections::BTreeSet<_> = array(&resources[RECIPE_KEY], "rows")
+        let semantic_type = expanded_normalization::normalized_type(entity)
+            .ok_or("missing observed semantic type")?;
+        let ty = semantic_type.as_str();
+        if !array(&resources[RECIPE_KEY], "rows")
             .iter()
-            .map(|row| text(row, "semantic_type"))
-            .filter(|ty| text(at(mapping, &[ty]), "output") == text(entity, "entity_type"))
-            .collect();
-        if types.len() != 1 {
-            return Err("ambiguous observed entity type".into());
+            .any(|row| text(row, "semantic_type") == ty)
+            || text(at(mapping, &[ty]), "output") != text(entity, "entity_type")
+        {
+            return Err("observed entity type differs from selected mapping".into());
         }
-        let ty = *types.first().unwrap();
         let mut extensions = at(entity, &["metadata", "semantic_extensions"])
             .as_object()
             .cloned()
@@ -298,6 +339,9 @@ fn observed_ledger(resources: &BTreeMap<String, Json>, model: &Json) -> Result<L
             );
             let value = match text(dest, "kind") {
                 "no_normalized_value" => None,
+                // The complete model was checked to contain no relationship records.
+                // Any authored projection still requires its own qualified producer.
+                "compatibility_projection" => continue,
                 "semantic_extension" | "child_membership" => extensions.remove(field),
                 "normalized_entity" | "normalized_normative_proposition" => entity
                     .get(text(dest, "path").trim_start_matches('/'))

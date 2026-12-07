@@ -154,7 +154,13 @@ fn evaluate(
                 string_field("accepted_digest")?,
                 string_field("root_id")?,
                 string_field("context")?,
-                field("proposition")?,
+                match (request.get("proposition"), request.get("system")) {
+                    (Some(proposition), None) => {
+                        construction::Revision::InsertProposition(proposition)
+                    }
+                    (None, Some(system)) => construction::Revision::System(system),
+                    _ => return Err("select exactly one qualified revision operation".into()),
+                },
             )?;
             Ok(object([
                 ("outcome".into(), string("Constructed")),
@@ -296,6 +302,7 @@ mod tests {
             let earlier_decision = result[1]["document"]["decisions"][0]["id"].clone();
             result[0]["document"]["decisions"][0]["supersedes"] = json!([earlier_decision]);
             result[0]["document"]["decisions"][1]["refines"] = json!([earlier_decision]);
+            result[0]["document"]["invariants"][0]["supersedes"] = json!([earlier_decision]);
             result
         };
         let accepted = source_set("accepted");
@@ -402,13 +409,16 @@ mod tests {
         );
         assert_eq!(unresolved["outcome"], "Unresolved", "{unresolved}");
         assert!(unresolved.get("result").is_none());
+
         assert_eq!(
             unresolved["diagnostics"][0]["semantic_key"],
             "entity/capability#/enabled_by_decisions"
         );
 
-        missing[0]["document"]["capabilities"][0]["implemented_by_components"] =
-            json!(["019109a0-b1c2-7def-8a00-1122334455ff"]);
+        missing[0]["document"]["evidence_expectations"][0]
+            .as_object_mut()
+            .unwrap()
+            .remove("related_entities");
         let unavailable = call(
             &mut envelope,
             "compile_architecture",
@@ -427,64 +437,117 @@ mod tests {
 
         let mut succession = proposed;
         succession[1]["document"]["superseded_by"] = json!("019109a0-b1c2-7def-8a00-1122334455ff");
+        succession[0]["document"]["invariants"][0]["supersedes"] =
+            json!(["019109a0-b1c2-7def-8a00-1122334455fe"]);
         let unresolved = call(
             &mut envelope,
             "compile_architecture",
             json!({"sources": succession}),
         );
         assert_eq!(unresolved["outcome"], "Unresolved", "{unresolved}");
+        let keys: Vec<_> = unresolved["diagnostics"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|entry| entry["semantic_key"].as_str().unwrap())
+            .collect();
         assert_eq!(
-            unresolved["diagnostics"][0]["semantic_key"],
-            "adr/logical#/superseded_by"
+            keys,
+            ["adr/logical#/superseded_by", "entity/invariant#/supersedes"]
         );
         assert!(unresolved.get("result").is_none());
     }
 
     #[test]
-    fn expanded_physical_sources_report_the_missing_system_proof() {
+    fn local_system_definitions_and_detached_revision_share_the_physical_bundle() {
         let (definitions, resources) = bundles();
-        let authority = json!({
-            "normalized_model": {"definition": definitions[0], "resources": resources[0]},
-            "architecture_interpretation": {"definition": definitions[1], "resources": resources[1]},
-            "authoring_construction": {"definition": definitions[2], "resources": resources[2]},
-        });
-        let mut system = identity::tests::physical("physical-system");
-        let mut component = identity::tests::physical("physical-component");
-        system["schema_version"] = json!("1.8");
-        system["alias_id"] = json!("ADR-PS-10000");
-        system["system"]["alias_id"] = json!("SYS-10000");
-        component["schema_version"] = json!("1.8");
-        component["id"] = json!("019109a0-b1c2-7def-8a00-1122334455f1");
-        component["alias_id"] = json!("ADR-PC-10000");
-        component["implements_system"] = json!([system["system"]["id"]]);
-        component["component_specifications"][0]["alias_id"] = json!("COMP-10000");
-        component["component_specifications"][0]["interfaces"][0]["alias_id"] =
-            json!("IFACE-10000");
-        let source = json!({
+        let mut envelope = json!({
             "core_contract_version": PROFILE,
-            "authority": authority,
-            "operation": "compile_architecture",
-            "request": {"sources": [
-                {"source_ref": "native:ps", "document": system},
-                {"source_ref": "native:pc", "document": component}
-            ]},
+            "authority": {
+                "normalized_model": {"definition": definitions[0], "resources": resources[0]},
+                "architecture_interpretation": {"definition": definitions[1], "resources": resources[1]},
+                "authoring_construction": {"definition": definitions[2], "resources": resources[2]},
+            },
         });
-        let answer = execute(&serde_json::from_value(source).unwrap());
-        let value: Value = serde_json::to_value(answer).unwrap();
-        assert_eq!(value["outcome"], "Unavailable", "{value}");
-        assert!(
-            value["diagnostics"]
-                .as_array()
+        let mut call = |operation: &str, request: Value| {
+            envelope["operation"] = json!(operation);
+            envelope["request"] = request;
+            serde_json::to_value(execute(&serde_json::from_value(envelope.clone()).unwrap()))
                 .unwrap()
-                .iter()
-                .any(|entry| {
-                    entry["detail"]
-                        .as_str()
-                        .unwrap()
-                        .contains("provider-complete")
-                }),
-            "{value}"
+        };
+        let sources: Value = serde_json::from_str(include_str!(
+            "../../tests/fixtures/expanded-physical-sources.json"
+        ))
+        .unwrap();
+        let root = &sources[1]["document"];
+        let accepted = call("compile_architecture", json!({"sources": sources}));
+        assert_eq!(accepted["success"], true, "{accepted}");
+        let mut proposed = sources.clone();
+        let mut system = root["system"].clone();
+        system["alias_name"] = json!("verification-service");
+        let context = "Keep malformed input distinct from a negative verification result.";
+        proposed[1]["document"]["context"] = json!(context);
+        proposed[1]["document"]["status"] = json!("proposed");
+        proposed[1]["document"]["system"] = system.clone();
+        let authored = call("compile_architecture", json!({"sources": proposed}));
+        assert_eq!(authored["success"], true, "{authored}");
+        let request = json!({
+            "sources": sources,
+            "accepted_digest": accepted["result"]["source_basis"]["digest"],
+            "root_id": root["id"], "context": context, "system": system,
+        });
+        let constructed = call("construct_authoring_set", request.clone());
+        assert_eq!(constructed["success"], true, "{constructed}");
+        let result = &constructed["result"];
+        assert_eq!(result["outcome"], "Constructed");
+        assert_eq!(result["accepted_basis"], accepted["result"]["source_basis"]);
+        assert_eq!(
+            result["candidate_basis"],
+            authored["result"]["source_basis"]
         );
-        assert!(value.get("result").is_none());
+        assert_eq!(result["artifacts"], authored["result"]["artifacts"]);
+        assert_eq!(
+            result["candidate_basis"]["roots"].as_array().unwrap().len(),
+            3
+        );
+        let reopened = call("open_repository", json!({"artifacts": result["artifacts"]}));
+        assert_eq!(reopened["result"]["model"], result["model"]);
+
+        let mut change_identity = request;
+        change_identity["system"]["id"] = json!("019109a0-b1c2-7def-8a00-1122334455ff");
+        let rejected = call("construct_authoring_set", change_identity);
+        assert_eq!(rejected["outcome"], "Rejected", "{rejected}");
+        assert!(rejected.get("result").is_none());
+
+        let mut competing = sources.clone();
+        let mut other = sources[1].clone();
+        other["source_ref"] = json!("local:competing-system");
+        other["document"]["id"] = json!("019109a0-b1c2-7def-8a00-1122334455ff");
+        competing.as_array_mut().unwrap().push(other);
+        let rejected = call("compile_architecture", json!({"sources": competing}));
+        assert_eq!(rejected["outcome"], "Rejected", "{rejected}");
+        assert!(rejected.get("result").is_none());
+
+        let mut coincident = sources.clone();
+        coincident[1]["document"]["system"]["id"] = root["id"].clone();
+        coincident[2]["document"]["implements_system"] = json!([root["id"]]);
+        let unavailable = call("compile_architecture", json!({"sources": coincident}));
+        assert_eq!(unavailable["outcome"], "Unavailable", "{unavailable}");
+        assert!(unavailable["message"]
+            .as_str()
+            .unwrap()
+            .contains("role coincidence"));
+        assert!(unavailable.get("result").is_none());
+
+        let mut wrong_endpoint = sources;
+        wrong_endpoint[2]["document"]["implements_system"] =
+            json!([wrong_endpoint[1]["document"]["id"]]);
+        let rejected = call("compile_architecture", json!({"sources": wrong_endpoint}));
+        assert_eq!(rejected["outcome"], "Rejected", "{rejected}");
+        assert!(rejected["message"]
+            .as_str()
+            .unwrap()
+            .contains("ineligible type"));
+        assert!(rejected.get("result").is_none());
     }
 }

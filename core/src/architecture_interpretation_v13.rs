@@ -723,16 +723,26 @@ fn project_fields_mode(
                 unit.semantic_extensions.insert(fk.into(), value.clone());
             }
             ("direct_semantic_value", "child_membership") => {
+                let direct_system_membership = cfg!(any(test, feature = "expanded-alias-candidate"))
+                    && native
+                    && authority.source_version == "1.8"
+                    && fk == "adr/physical-system#/system"
+                    && value.as_object().is_some();
+                let members = if direct_system_membership {
+                    std::slice::from_ref(value)
+                } else {
+                    value.as_array().map(Vec::as_slice).unwrap_or(&[])
+                };
                 let mut ids = vec![];
                 let mut unique = BTreeSet::new();
-                for child in value.as_array().into_iter().flatten() {
+                for child in members {
                     let id = text(child, "id");
                     if id.is_empty() || !unique.insert(id) {
                         result.issue(Status::Rejected, fk, "Missing or duplicated child identity");
                     }
                     ids.push(string(id));
                 }
-                if value.as_array().is_none() {
+                if value.as_array().is_none() && !direct_system_membership {
                     result.issue(Status::Rejected, fk, "Child membership is not an array");
                 }
                 if !native && name != "decisions" && !ids.is_empty() {

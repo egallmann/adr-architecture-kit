@@ -1,8 +1,12 @@
 {
   "resource": "architecture-interpretation/1.5/expanded-normalized-envelope",
   "semanticDependencies": [
-    "normalized-model/2.5/schema/normalized-entity.schema",
-    "architecture-interpretation/1.5/required-output-derivations"
+    "architecture-interpretation/1.3/detached-context",
+    "architecture-interpretation/1.5/expanded-source-ownership",
+    "architecture-interpretation/1.5/required-output-derivations",
+    "authoring/1.8/schema/adr-common.schema",
+    "authoring/1.8/schema/adr-physical-system.schema",
+    "normalized-model/2.5/schema/normalized-entity.schema"
   ],
   "basis": "exact_sealed_source_and_independently_verified_authored_fields",
   "rows": [
@@ -200,6 +204,166 @@
       "semantic_type": "entity/evidence_expectation",
       "destination": "/completeness",
       "operation": "verified_required_outputs"
+    },
+    {
+      "semantic_type": "adr/physical-system",
+      "destination": "/canonical_source",
+      "operation": "sealed_source_envelope"
+    },
+    {
+      "semantic_type": "adr/physical-system",
+      "destination": "/provenance",
+      "operation": "sealed_source_provenance"
+    },
+    {
+      "semantic_type": "adr/physical-system",
+      "destination": "/entity_fingerprint",
+      "operation": "released_entity_fingerprint"
+    },
+    {
+      "semantic_type": "adr/physical-system",
+      "destination": "/completeness",
+      "operation": "verified_required_outputs"
+    },
+    {
+      "semantic_type": "adr/physical-component",
+      "destination": "/canonical_source",
+      "operation": "sealed_source_envelope"
+    },
+    {
+      "semantic_type": "adr/physical-component",
+      "destination": "/provenance",
+      "operation": "sealed_source_provenance"
+    },
+    {
+      "semantic_type": "adr/physical-component",
+      "destination": "/entity_fingerprint",
+      "operation": "released_entity_fingerprint"
+    },
+    {
+      "semantic_type": "adr/physical-component",
+      "destination": "/completeness",
+      "operation": "verified_required_outputs"
+    },
+    {
+      "semantic_type": "entity/system",
+      "destination": "/canonical_source",
+      "operation": "sealed_source_envelope"
+    },
+    {
+      "semantic_type": "entity/system",
+      "destination": "/provenance",
+      "operation": "sealed_source_provenance"
+    },
+    {
+      "semantic_type": "entity/system",
+      "destination": "/entity_fingerprint",
+      "operation": "released_entity_fingerprint"
+    },
+    {
+      "semantic_type": "entity/system",
+      "destination": "/completeness",
+      "operation": "verified_required_outputs"
+    },
+    {
+      "semantic_type": "entity/component",
+      "destination": "/canonical_source",
+      "operation": "sealed_source_envelope"
+    },
+    {
+      "semantic_type": "entity/component",
+      "destination": "/provenance",
+      "operation": "sealed_source_provenance"
+    },
+    {
+      "semantic_type": "entity/component",
+      "destination": "/entity_fingerprint",
+      "operation": "released_entity_fingerprint"
+    },
+    {
+      "semantic_type": "entity/component",
+      "destination": "/completeness",
+      "operation": "verified_required_outputs"
+    },
+    {
+      "semantic_type": "entity/interface",
+      "destination": "/canonical_source",
+      "operation": "sealed_source_envelope"
+    },
+    {
+      "semantic_type": "entity/interface",
+      "destination": "/provenance",
+      "operation": "sealed_source_provenance"
+    },
+    {
+      "semantic_type": "entity/interface",
+      "destination": "/entity_fingerprint",
+      "operation": "released_entity_fingerprint"
+    },
+    {
+      "semantic_type": "entity/interface",
+      "destination": "/completeness",
+      "operation": "verified_required_outputs"
+    },
+    {
+      "semantic_type": "entity/system_boundary",
+      "destination": "/canonical_source",
+      "operation": "sealed_source_envelope"
+    },
+    {
+      "semantic_type": "entity/system_boundary",
+      "destination": "/provenance",
+      "operation": "sealed_source_provenance"
+    },
+    {
+      "semantic_type": "entity/system_boundary",
+      "destination": "/entity_fingerprint",
+      "operation": "released_entity_fingerprint"
+    },
+    {
+      "semantic_type": "entity/system_boundary",
+      "destination": "/completeness",
+      "operation": "verified_required_outputs"
+    },
+    {
+      "semantic_type": "entity/data_flow",
+      "destination": "/canonical_source",
+      "operation": "sealed_source_envelope"
+    },
+    {
+      "semantic_type": "entity/data_flow",
+      "destination": "/provenance",
+      "operation": "sealed_source_provenance"
+    },
+    {
+      "semantic_type": "entity/data_flow",
+      "destination": "/entity_fingerprint",
+      "operation": "released_entity_fingerprint"
+    },
+    {
+      "semantic_type": "entity/data_flow",
+      "destination": "/completeness",
+      "operation": "verified_required_outputs"
+    },
+    {
+      "semantic_type": "entity/implementation_decision",
+      "destination": "/canonical_source",
+      "operation": "sealed_source_envelope"
+    },
+    {
+      "semantic_type": "entity/implementation_decision",
+      "destination": "/provenance",
+      "operation": "sealed_source_provenance"
+    },
+    {
+      "semantic_type": "entity/implementation_decision",
+      "destination": "/entity_fingerprint",
+      "operation": "released_entity_fingerprint"
+    },
+    {
+      "semantic_type": "entity/implementation_decision",
+      "destination": "/completeness",
+      "operation": "verified_required_outputs"
     }
   ],
   "fingerprint_preimages": {
@@ -240,5 +404,30 @@
     "canonical_resource_key": "normalized-model/2.5/schema/normalized-entity.schema",
     "content_digest": "sha256:6b9472d5a67a393e2943634c79fafe0389b84c966a0fd8996b05be5adc91d51b",
     "schema_pointer": ""
+  },
+  "local_system_definition": {
+    "context": {
+      "canonical_resource_key": "architecture-interpretation/1.3/detached-context",
+      "content_digest": "sha256:64d17109dc8c1c9805eb64acfab117c8235b836ca6588713379a9bbb41c7e527",
+      "schema_pointer": ""
+    },
+    "declaring_source": {
+      "canonical_resource_key": "authoring/1.8/schema/adr-physical-system.schema",
+      "content_digest": "sha256:cc6f4a49ade86159172ee3342b267ef70ace926febcdb6d0c5dd29659a4c45d8",
+      "schema_pointer": ""
+    },
+    "defining_occurrence": {
+      "canonical_resource_key": "authoring/1.8/schema/adr-common.schema",
+      "content_digest": "sha256:e7306a240c76531fc2ff5f3c1e3819ca79428cc3fb933ab3a136914b17373be0",
+      "schema_pointer": "/definitions/system"
+    },
+    "ownership_rule": {
+      "canonical_resource_key": "architecture-interpretation/1.5/expanded-source-ownership",
+      "content_digest": "sha256:c9075c5e2122825dc0ba608d180d8df1993c27c39f029e74e546f166e96bf74c",
+      "schema_pointer": "/rows/15"
+    },
+    "source_role": "authoring_document",
+    "source_pointer": "/system",
+    "competent_scope": "exact_detached_source_basis"
   }
 }

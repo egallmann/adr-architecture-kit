@@ -1,0 +1,129 @@
+[
+  {
+    "source_ref": "local:logical",
+    "document": {
+      "schema_version": "1.8",
+      "adr_type": "logical",
+      "id": "019109a0-b1c2-7def-8a00-112233445530",
+      "alias_id": "ADR-L-10030",
+      "alias_name": "verification-boundary",
+      "title": "Verification boundary",
+      "status": "accepted",
+      "created_date": "2026-12-06",
+      "authors": ["Qualification"],
+      "context": "Verification should report whether accepted records satisfy the exact contract.",
+      "decisions": [
+        {
+          "id": "019109a0-b1c2-7def-8a00-112233445531",
+          "alias_id": "DEC-10030",
+          "alias_name": "reject-invalid-records",
+          "summary": "Reject malformed verification records.",
+          "rationale": "Keep malformed input distinguishable from a valid negative result.",
+          "governs_components": ["019109a0-b1c2-7def-8a00-112233445536"]
+        }
+      ],
+      "capabilities": [
+        {
+          "id": "019109a0-b1c2-7def-8a00-11223344553a",
+          "alias_id": "CAP-10030",
+          "alias_name": "verify-record",
+          "name": "Verify records",
+          "description": "Report whether a record satisfies the exact contract.",
+          "implemented_by_components": ["019109a0-b1c2-7def-8a00-112233445536"]
+        }
+      ]
+    }
+  },
+  {
+    "source_ref": "local:system",
+    "document": {
+      "schema_version": "1.8",
+      "adr_type": "physical-system",
+      "id": "019109a0-b1c2-7def-8a00-112233445532",
+      "alias_id": "ADR-PS-10030",
+      "alias_name": "verification-system",
+      "title": "Verification system",
+      "status": "accepted",
+      "created_date": "2026-12-06",
+      "authors": ["Qualification"],
+      "context": "Realize the verification boundary with a dedicated service.",
+      "implements_logical": ["019109a0-b1c2-7def-8a00-112233445530"],
+      "technology_stack": [
+        {"category": "language", "name": "Rust", "version": "stable", "rationale": "Shared validation backend"}
+      ],
+      "system": {
+        "id": "019109a0-b1c2-7def-8a00-112233445533",
+        "alias_id": "SYS-10030",
+        "alias_name": "verification"
+      },
+      "data_flows": [
+        {
+          "id": "019109a0-b1c2-7def-8a00-112233445538",
+          "alias_id": "FLOW-10030",
+          "alias_name": "verification-requests",
+          "name": "Verification requests",
+          "description": "Carry submitted records to the verifier."
+        }
+      ],
+      "system_boundaries": [
+        {
+          "id": "019109a0-b1c2-7def-8a00-112233445534",
+          "alias_id": "SYSBOUND-10030",
+          "alias_name": "verification-api-boundary",
+          "name": "Verification API boundary",
+          "description": "The interface carrying verification requests.",
+          "exposed_interfaces": ["019109a0-b1c2-7def-8a00-112233445537"]
+        }
+      ]
+    }
+  },
+  {
+    "source_ref": "local:component",
+    "document": {
+      "schema_version": "1.8",
+      "adr_type": "physical-component",
+      "id": "019109a0-b1c2-7def-8a00-112233445535",
+      "alias_id": "ADR-PC-10030",
+      "alias_name": "verification-service",
+      "title": "Verification service",
+      "status": "accepted",
+      "created_date": "2026-12-06",
+      "authors": ["Qualification"],
+      "context": "Validate incoming verification records.",
+      "implements_logical": ["019109a0-b1c2-7def-8a00-112233445530"],
+      "implements_system": ["019109a0-b1c2-7def-8a00-112233445533"],
+      "technology_stack": [
+        {"category": "language", "name": "Rust", "version": "stable", "rationale": "Shared validation backend"}
+      ],
+      "implementation_decisions": [
+        {
+          "id": "019109a0-b1c2-7def-8a00-112233445539",
+          "alias_id": "IMPL-10030",
+          "alias_name": "report-validation-outcomes",
+          "summary": "Report the outcome of validating each record.",
+          "rationale": "Consumers need to distinguish malformed input from a valid negative result."
+        }
+      ],
+      "component_specifications": [
+        {
+          "id": "019109a0-b1c2-7def-8a00-112233445536",
+          "alias_id": "COMP-10030",
+          "alias_name": "verification",
+          "name": "Verification",
+          "type": "service",
+          "responsibilities": "Validate verification records.",
+          "generation_context": {"purpose": "Verification", "key_responsibilities": ["Validate records"]},
+          "interfaces": [
+            {
+              "id": "019109a0-b1c2-7def-8a00-112233445537",
+              "alias_id": "IFACE-10030",
+              "alias_name": "verification-api",
+              "type": "REST",
+              "specification": "Accept a verification record and return its validation outcome."
+            }
+          ]
+        }
+      ]
+    }
+  }
+]

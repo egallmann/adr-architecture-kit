@@ -59,7 +59,7 @@
           "const": "1.5"
         },
         "semantic_contract_fingerprint": {
-          "const": "scf:v1:sha256:93928b039c87b6816e6d7d728bba2598d5bdafa1e65dd3723d68f245f919037d"
+          "const": "scf:v1:sha256:6045013f3463cc283126e8036053399c189d27d595bc718648b1cfd330e7da7c"
         },
         "authority_closure": {
           "$ref": "#/$defs/exact_ai15_closure"
@@ -685,7 +685,7 @@
                   "const": "1.5"
                 },
                 "semantic_contract_fingerprint": {
-                  "const": "scf:v1:sha256:93928b039c87b6816e6d7d728bba2598d5bdafa1e65dd3723d68f245f919037d"
+                  "const": "scf:v1:sha256:6045013f3463cc283126e8036053399c189d27d595bc718648b1cfd330e7da7c"
                 },
                 "authority_closure": {
                   "$ref": "#/$defs/exact_ai15_closure"
@@ -769,7 +769,7 @@
               "$ref": "#/$defs/digest"
             },
             "architecture_interpretation_fingerprint": {
-              "const": "scf:v1:sha256:93928b039c87b6816e6d7d728bba2598d5bdafa1e65dd3723d68f245f919037d"
+              "const": "scf:v1:sha256:6045013f3463cc283126e8036053399c189d27d595bc718648b1cfd330e7da7c"
             }
           },
           "additionalProperties": false
@@ -1002,7 +1002,7 @@
               "const": "1.5"
             },
             "semantic_contract_fingerprint": {
-              "const": "scf:v1:sha256:93928b039c87b6816e6d7d728bba2598d5bdafa1e65dd3723d68f245f919037d"
+              "const": "scf:v1:sha256:6045013f3463cc283126e8036053399c189d27d595bc718648b1cfd330e7da7c"
             },
             "authority_closure": {
               "$ref": "#/$defs/exact_ai15_closure"
@@ -1227,7 +1227,7 @@
               "const": "1.5"
             },
             "semantic_contract_fingerprint": {
-              "const": "scf:v1:sha256:93928b039c87b6816e6d7d728bba2598d5bdafa1e65dd3723d68f245f919037d"
+              "const": "scf:v1:sha256:6045013f3463cc283126e8036053399c189d27d595bc718648b1cfd330e7da7c"
             },
             "authority_closure": {
               "$ref": "#/$defs/exact_ai15_closure"
@@ -24675,15 +24675,15 @@
               },
               {
                 "canonical_resource_key": "architecture-interpretation/1.5/expanded-normalized-envelope",
-                "content_digest": "sha256:6689b7f26cecaff844242823375d696bfa954638d5c64774552fe44edf272567"
+                "content_digest": "sha256:01aa4f081daa8af85de763044a32fd851e01e6e3b98cf204d24dbe01e93e76de"
               },
               {
                 "canonical_resource_key": "architecture-interpretation/1.5/expanded-source-conformance",
-                "content_digest": "sha256:7ba9413ae2eee964165f8f0dd0da4de4440c045409e1de64c9e01f59a437a9f7"
+                "content_digest": "sha256:18d8e5b34d4f49c714d805c772af46d1077d849af600df6e06538d9e4c29b266"
               },
               {
                 "canonical_resource_key": "architecture-interpretation/1.5/expanded-source-coverage",
-                "content_digest": "sha256:7a464016132d07371d091b836d078b945e9c190fe03527e5c206c21851552781"
+                "content_digest": "sha256:9cbe73c88e7ee913899e654e67a62b94acc93b4aff5ba4d24e5b6fccda56a827"
               },
               {
                 "canonical_resource_key": "architecture-interpretation/1.5/expanded-source-ownership",
@@ -24707,7 +24707,7 @@
               },
               {
                 "canonical_resource_key": "architecture-interpretation/1.5/rules",
-                "content_digest": "sha256:dccce1c8fb83bc5159f33ec6b3b1435c69db711ed1ef0c5a9198c95d655ce856"
+                "content_digest": "sha256:d954696f48f770020a7e58d92415af36a43008a76d44b76c8e6052c91868501f"
               },
               {
                 "canonical_resource_key": "authoring-domain/1.1/contract",

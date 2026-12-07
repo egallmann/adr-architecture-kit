@@ -1102,7 +1102,86 @@ fn system_claims(q: &Qualification, unit: &Unit, all: &[Unit]) -> Result<(), Fai
     Err(findings)
 }
 
-fn applicable(q: &Qualification, u: &Unit, all: &[Unit]) -> Result<(), Failure> {
+#[cfg(any(test, feature = "expanded-alias-candidate"))]
+fn local_system(
+    q: &Qualification,
+    s: &SealedSources,
+    unit: &Unit,
+    all: &[Unit],
+) -> Result<bool, Failure> {
+    const KEY: &str = "architecture-interpretation/1.5/expanded-normalized-envelope";
+    let Some(rule) = q
+        .resources()
+        .get(KEY)
+        .and_then(|v| v.get("local_system_definition"))
+    else {
+        return Ok(false);
+    };
+    let Some(root) = s
+        .basis
+        .artifacts
+        .iter()
+        .find(|a| a.source_ref == unit.selection.source_ref)
+    else {
+        return Ok(false);
+    };
+    let selector = field(rule, "/declaring_source");
+    if unit.selection.semantic_type != "entity/system"
+        || unit.selection.pointer != text(rule, "source_pointer")
+        || root.artifact_kind != text(rule, "source_role")
+        || root.source_schema.canonical_resource_key != text(selector, "canonical_resource_key")
+        || root.source_schema.json_pointer != text(selector, "schema_pointer")
+        || root.source_schema.canonical_resource_key
+            != "authoring/1.8/schema/adr-physical-system.schema"
+        || field(&s.context, "/qualification/qualification") != field(rule, "/context")
+    {
+        return Ok(false);
+    }
+    let context = ownership_reference(q, field(rule, "/context"))?;
+    if text(context, "architecture_namespace") != text(&s.context, "architecture_namespace")
+        || text(context, "provider_kind") != text(&s.context, "provider_kind")
+        || text(rule, "competent_scope") != "exact_detached_source_basis"
+    {
+        return Err(unavailable(KEY, "No qualified local defining source scope"));
+    }
+    ownership_reference(q, selector)?;
+    let descriptor = field(rule, "/defining_occurrence");
+    ownership_reference(q, descriptor)?;
+    let ownership = native_ownership(q, all, unit)?;
+    if &ownership.rule != ownership_reference(q, field(rule, "/ownership_rule"))?
+        || ownership.parent != ownership.declaring
+        || field(&ownership.rule, "/child_schema") != descriptor
+    {
+        return Err(rejected(
+            KEY,
+            "Local definition ownership differs from exact selected authority",
+        ));
+    }
+    let id = &ownership.child.id;
+    if id == &ownership.declaring.id {
+        return Err(unavailable(
+            KEY,
+            "Root/System UUID role coincidence is unqualified",
+        ));
+    }
+    if all
+        .iter()
+        .any(|peer| peer.selection != unit.selection && text(&peer.value, "id") == id)
+    {
+        return Err(rejected(
+            id,
+            "Competing occurrences for a local System definition",
+        ));
+    }
+    Ok(true)
+}
+
+fn applicable(
+    q: &Qualification,
+    _s: &SealedSources,
+    u: &Unit,
+    all: &[Unit],
+) -> Result<(), Failure> {
     let branch = text(&u.row, "output_branch");
     if !matches!(branch, "regular" | "normative-proposition") {
         return Err(unavailable(
@@ -1127,7 +1206,13 @@ fn applicable(q: &Qualification, u: &Unit, all: &[Unit]) -> Result<(), Failure> 
                 }
                 // Propositions use exact schema containment, never lifecycle inheritance.
             }
-            "shared_identity" => system_claims(q, u, all)?,
+            "shared_identity" => {
+                #[cfg(any(test, feature = "expanded-alias-candidate"))]
+                if local_system(q, _s, u, all)? {
+                    continue;
+                }
+                system_claims(q, u, all)?;
+            }
             other => {
                 return Err(unavailable(
                     other,
@@ -1234,7 +1319,7 @@ fn prepare(
                     "Claimed semantic type differs from the source schema occurrence",
                 ));
             }
-            applicable(&q, u, &all)?;
+            applicable(&q, s, u, &all)?;
             let id = text(&u.value, "id");
             if !selected.insert(id.to_owned()) {
                 return Err(rejected(

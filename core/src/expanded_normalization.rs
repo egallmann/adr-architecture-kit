@@ -20,6 +20,24 @@ const REFERENCES: &[(&str, &str, &str, &str)] = &[
     ("adr/logical", "related_adrs", "", "adr"),
     ("adr/logical", "supersedes", "", "adr"),
     ("adr/logical", "superseded_by", "", "adr"),
+    (
+        "adr/physical-system",
+        "implements_logical",
+        "",
+        "adr/logical",
+    ),
+    (
+        "adr/physical-component",
+        "implements_logical",
+        "",
+        "adr/logical",
+    ),
+    (
+        "adr/physical-component",
+        "implements_system",
+        "",
+        "entity/system",
+    ),
     ("entity/decision", "related_invariants", "", "invariant"),
     ("entity/decision", "enforces_invariants", "", "invariant"),
     ("entity/decision", "enables_capabilities", "", "capability"),
@@ -113,20 +131,26 @@ pub(crate) fn reference_findings<'a>(
                     ));
                     continue;
                 };
-                match occurrences
+                let eligible_type = |ty: &str| match target_kind {
+                    "" => true,
+                    "adr" => ty.starts_with("adr/"),
+                    qualified if qualified.contains('/') => ty == qualified,
+                    kind => ty.strip_prefix("entity/") == Some(kind),
+                };
+                let matching = occurrences
                     .iter()
-                    .find(|(_, candidate, _)| *candidate == target)
+                    .filter(|(_, candidate, _)| *candidate == target);
+                match matching
+                    .clone()
+                    .find(|(ty, _, _)| eligible_type(ty))
+                    .or_else(|| matching.into_iter().next())
                 {
                     None => findings.extend(Failure::one(
                         Status::Unresolved,
                         &key,
                         format!("{id} references absent canonical target {target}"),
                     )),
-                    Some((target_type, _, _))
-                        if !target_kind.is_empty()
-                            && target_type.rsplit('/').next().unwrap_or("") != target_kind
-                            && !(target_kind == "adr" && target_type.starts_with("adr/")) =>
-                    {
+                    Some((target_type, _, _)) if !eligible_type(target_type) => {
                         findings.extend(Failure::one(
                             Status::Rejected,
                             &key,

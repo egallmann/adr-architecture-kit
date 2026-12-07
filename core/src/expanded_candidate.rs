@@ -462,6 +462,7 @@ mod tests {
         let mut component = identity::tests::physical("physical-component");
         system["schema_version"] = json!("1.8");
         system["alias_id"] = json!("ADR-PS-10000");
+        system["system"]["id"] = json!("019109a0-b1c2-7def-8a00-1122334455f2");
         system["system"]["alias_id"] = json!("SYS-10000");
         component["schema_version"] = json!("1.8");
         component["id"] = json!("019109a0-b1c2-7def-8a00-1122334455f1");
@@ -470,6 +471,36 @@ mod tests {
         component["component_specifications"][0]["alias_id"] = json!("COMP-10000");
         component["component_specifications"][0]["interfaces"][0]["alias_id"] =
             json!("IFACE-10000");
+        let sealed_authority: Json = serde_json::from_value(authority.clone()).unwrap();
+        let qualified = candidate_authority::qualify(
+            bundle(at(&sealed_authority, &["normalized_model"])),
+            bundle(at(&sealed_authority, &["architecture_interpretation"])),
+            bundle(at(&sealed_authority, &["authoring_construction"])),
+        );
+        use crate::architecture_interpretation_v13 as interpretation;
+        let engine = interpretation::Authority::from_candidate_source(&qualified, "1.8").unwrap();
+        // The field disposition qualifies independently of System eligibility.
+        let fields = interpretation::project_native_fields(
+            &engine,
+            "adr/physical-system",
+            &serde_json::from_value(system.clone()).unwrap(),
+        );
+        assert_eq!(
+            fields.status,
+            interpretation::Status::DispositionsQualified,
+            "{fields:?}"
+        );
+        assert_eq!(
+            serde_json::to_value(
+                &fields.units[0].semantic_extensions["adr/physical-system#/system"]
+            )
+            .unwrap(),
+            json!([system["system"]["id"]])
+        );
+        assert_eq!(
+            fields.complete_interpretation,
+            interpretation::Status::Unavailable
+        );
         let source = json!({
             "core_contract_version": PROFILE,
             "authority": authority,
@@ -479,7 +510,7 @@ mod tests {
                 {"source_ref": "native:pc", "document": component}
             ]},
         });
-        let answer = execute(&serde_json::from_value(source).unwrap());
+        let answer = execute(&serde_json::from_value(source.clone()).unwrap());
         let value: Value = serde_json::to_value(answer).unwrap();
         assert_eq!(value["outcome"], "Unavailable", "{value}");
         assert!(
@@ -495,6 +526,24 @@ mod tests {
                 }),
             "{value}"
         );
+        assert!(value.get("result").is_none());
+        let mut wrong_endpoint = source;
+        wrong_endpoint["request"]["sources"][1]["document"]["implements_system"] =
+            json!([wrong_endpoint["request"]["sources"][0]["document"]["id"]]);
+        let answer = execute(&serde_json::from_value(wrong_endpoint).unwrap());
+        let value: Value = serde_json::to_value(answer).unwrap();
+        assert_eq!(value["outcome"], "Rejected", "{value}");
+        assert!(value["diagnostics"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|entry| {
+                entry["semantic_key"] == "adr/physical-component#/implements_system"
+                    && entry["detail"]
+                        .as_str()
+                        .unwrap()
+                        .contains("ineligible type")
+            }));
         assert!(value.get("result").is_none());
     }
 }

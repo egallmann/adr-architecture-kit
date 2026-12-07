@@ -17,9 +17,10 @@ decisions:
   alias_id: DEC-0107
   alias_name: link-material-realizations
   summary: Declare meaningful architectural links where the realization can be located and reviewed.
-  rationale: Executable code, infrastructure, configuration, security controls and deployment artifacts
-    can collectively embody a component. Meaningful links identify the claim and its eligible canonical
-    target. Use supported behavior-preserving attribution where it can express the claim.
+  rationale: Start from the commitments and physical entities the repository actually realizes. Use
+    its established source, deployment and dependency records to locate material boundaries. Attribute
+    implementation or enforcement to the eligible architectural commitment. Link the artifacts that
+    collectively embody a physical entity so their distinct roles remain discoverable.
 - id: 01a24902-91d8-75d2-ba98-28c6294456fd
   alias_id: DEC-0108
   alias_name: maintain-proportionate-linkage
@@ -36,21 +37,13 @@ invariants:
   enforcement_level: must
   enforcement_mechanism: policy
   verification_method: manual
-  rationale: Attribution supplies a declaration for inspection. Observed embodiment and a conformance
-    assessment require their own evidence.
+  rationale: Attribution declares a relationship. Observation establishes what exists or occurs.
+    Applicability determines which commitments govern the case, and conformance compares their requirements
+    with the evidence.
   upheld_by_decisions:
   - 01a24902-91d8-75d2-ba98-28c5e1653094
   - 01a24902-91d8-75d2-ba98-28c6294456fd
 normative_propositions:
-- id: 01a24902-91d8-75d2-ba98-28c835c40c9c
-  alias_id: NP-0113
-  alias_name: attribute-material-embodiment
-  statement: Use supported behavior-preserving canonical attribution where code, infrastructure,
-    configuration or deployment artifacts materially realize addressable architectural intent.
-  normative_force: SHOULD
-  scope: implementing or materially changing a realization
-  rationale: Choose the eligible relation and smallest meaningful target. Link the complementary
-    parts needed to understand composite embodiment without claiming each part realizes the whole.
 - id: 01a24902-91d8-75d2-ba98-28c9293b7a77
   alias_id: NP-0114
   alias_name: maintain-linkage-with-realization
@@ -68,3 +61,39 @@ normative_propositions:
   scope: choosing attribution granularity
   rationale: Proportionate annotation makes the actual architectural commitment easier to find and
     maintain.
+- id: 01a24e0d-8c7c-72ce-8575-6df2832575f8
+  alias_id: NP-0126
+  alias_name: establish-meaningful-architectural-relationships
+  statement: Record a material architectural relationship with its supported predicate, canonical
+    endpoints and actual direction.
+  normative_force: SHOULD
+  scope: establishing linkage across an unfamiliar repository or changing an architectural boundary
+  rationale: Start from a claim that matters to reasoning, such as realization, enforcement or dependency.
+    Choose the smallest eligible target that expresses that claim.
+- id: 01a24e0d-8c7c-72ce-8575-6df3b05f6222
+  alias_id: NP-0127
+  alias_name: attribute-code-infrastructure-and-configuration
+  statement: Use supported behavior-preserving attribution where executable code, infrastructure
+    or configuration materially implements or enforces an addressable architectural commitment.
+  normative_force: SHOULD
+  scope: implementing or materially changing a realization
+  rationale: Distinguish an implementation or enforcement claim about intent from an embodiment claim
+    about a physical system, component or boundary.
+- id: 01a24e0d-8c7c-72ce-8575-6df4319f5abf
+  alias_id: NP-0128
+  alias_name: make-composite-embodiment-discoverable
+  statement: Make the complementary artifacts and roles needed to understand material composite embodiment
+    discoverable from the physical entity they embody.
+  normative_force: SHOULD
+  scope: establishing or changing an embodiment that spans multiple artifacts or owners
+  rationale: Code, infrastructure, configuration, security controls and deployment artifacts can
+    act together. One part may contribute without realizing the complete entity.
+- id: 01a24e0d-8c7c-72ce-8575-6df5229076e6
+  alias_id: NP-0129
+  alias_name: maintain-artifact-to-deployment-traceability
+  statement: Keep the relationship between a material realization artifact and its deployment discoverable.
+  normative_force: SHOULD
+  scope: designing or changing a deployment or tracing a deployed realization
+  rationale: An existing meaningful deployment relationship can supply the evidence locus without
+    an additional annotation. Trace from an artifact to its deployment and from a deployment to the
+    artifacts it selects.

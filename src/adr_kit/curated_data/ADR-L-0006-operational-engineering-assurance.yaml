@@ -69,3 +69,30 @@ normative_propositions:
   scope: selecting CI placement and cadence
   rationale: Gate integration on timely checks for consequential regressions. Run broader or expensive
     checks at the decision points where their evidence matters.
+- id: 01a24e0d-8c68-7540-bc72-5f25f94ba39f
+  alias_id: NP-0120
+  alias_name: test-stable-behavioral-contracts
+  statement: Base behavioral assertions on the stable contract at the boundary being verified.
+  normative_force: SHOULD
+  scope: selecting test observations and assertions
+  rationale: Locking a test to incidental call order, private structure or formatting can make an
+    equivalent implementation fail. Internal structure belongs in the test when the applicable contract
+    expressly governs it.
+- id: 01a24e0d-8c68-7540-bc72-5f2627ef25ea
+  alias_id: NP-0121
+  alias_name: justify-verification-complexity-and-overlap
+  statement: Use test, fixture and verification complexity proportionate to the risk and retain overlapping
+    checks only when they provide distinct evidence.
+  normative_force: SHOULD
+  scope: designing assurance across multiple boundaries
+  rationale: A local check and a consumer check can catch different failures. If they observe the
+    same claim under the same conditions, maintenance cost needs a separate justification.
+- id: 01a24e0d-8c68-7540-bc72-5f27c1a53097
+  alias_id: NP-0122
+  alias_name: retire-obsolete-assurance
+  statement: Reassess assurance when its underlying risk or evidence purpose changes and remove or
+    simplify mechanisms whose continued cost lacks justification.
+  normative_force: SHOULD
+  scope: reviewing assurance after material change or during maintenance
+  rationale: A once-useful check can lose its decision value when the contract, risk or observation
+    path changes.

@@ -9,6 +9,7 @@ entries:
     (ADR) gives future authors and reviewers the commitment and its rationale.
   filename: ADR-L-0001-foundation-architectural-authoring.yaml
   digest: sha256:e4508c2f18f8ab5b04c2f38e2d6978528fdbab648ba5df207038f97c1867e13b
+  source_schema: https://adr-kit.ste.systems/schema/authoring/v1.7/adr-logical.schema.json
 - id: 01a237d4-37a3-74b3-8e77-cae3f2ff5bff
   key: foundation-normative-reasoning
   title: Normative Reasoning
@@ -18,6 +19,7 @@ entries:
     results within those boundaries.
   filename: ADR-L-0002-foundation-normative-reasoning.yaml
   digest: sha256:210e9b804537e49e67d67522b940aac847b0c732412ac44b79743b6fb4b6ebf3
+  source_schema: https://adr-kit.ste.systems/schema/authoring/v1.7/adr-logical.schema.json
 - id: 01a237d4-37a3-74b3-8e77-cae4d59ccc75
   key: foundation-architectural-integrity
   title: Architectural Integrity
@@ -26,6 +28,7 @@ entries:
     review. Identity, local recognition, and governing authority answer different questions.
   filename: ADR-L-0003-foundation-architectural-integrity.yaml
   digest: sha256:7974f109d822c6be1b432f91115bfeb5ce5cf859ab4f2f13e568ac4ae616decc
+  source_schema: https://adr-kit.ste.systems/schema/authoring/v1.7/adr-logical.schema.json
 - id: 01a237d4-37a3-74b3-8e77-cae57dfd7497
   key: foundation-architectural-linkage
   title: Architectural Linkage
@@ -34,6 +37,7 @@ entries:
     direction, target, and kind determine what it says.
   filename: ADR-L-0004-foundation-architectural-linkage.yaml
   digest: sha256:2a4730c942488b924ae8ccb2425d207fdb10047d15c36ea40a44fb20b061ac79
+  source_schema: https://adr-kit.ste.systems/schema/authoring/v1.7/adr-logical.schema.json
 - id: 01a24902-91cc-72c5-a7da-7bcd77938490
   key: operational-engineering-economy
   title: Engineering Economy
@@ -42,6 +46,7 @@ entries:
     it serves.
   filename: ADR-L-0005-operational-engineering-economy.yaml
   digest: sha256:eefc8913f464c032e0d19e22769b415c67f33b65b6f10113814e2a3f151d3d05
+  source_schema: https://adr-kit.ste.systems/schema/authoring/v1.7/adr-logical.schema.json
 - id: 01a24902-91d0-72ff-be30-7a1b76f8677b
   key: operational-engineering-assurance
   title: Engineering Assurance
@@ -49,7 +54,8 @@ entries:
   description: Direct verification effort toward uncertainty that can change an engineering or admission
     decision.
   filename: ADR-L-0006-operational-engineering-assurance.yaml
-  digest: sha256:b1be67b7c0a6bc60961f661a18e8d4fa252c52c5747dbb8f06f96dafd6182c7c
+  digest: sha256:4a83c013e24ed93b3b2d2c235aa812b6be63245fa2c1f19c4cf6c11eec007b56
+  source_schema: https://adr-kit.ste.systems/schema/authoring/v1.7/adr-logical.schema.json
 - id: 01a24902-91d4-71e3-b76e-2ea23c77cabd
   key: operational-implementation-integrity
   title: Implementation Integrity
@@ -57,7 +63,8 @@ entries:
   description: Preserve the meaning of committed architecture through execution, integration and
     reporting.
   filename: ADR-L-0007-operational-implementation-integrity.yaml
-  digest: sha256:64d044b108e63758e6ac939551525bd279c9c67c2f49c81cdf96b3eecf3e87fa
+  digest: sha256:b92421df333ee38946b6913ac6e20cb0f9e47fe96176de49d4f0c539dec6c393
+  source_schema: https://adr-kit.ste.systems/schema/authoring/v1.7/adr-logical.schema.json
 - id: 01a24902-91d8-75d2-ba98-28c40c1acf5f
   key: operational-architectural-linkage
   title: Architectural Linkage
@@ -65,4 +72,16 @@ entries:
   description: Keep realization and dependency claims discoverable across the artifacts that collectively
     embody an architecture.
   filename: ADR-L-0008-operational-architectural-linkage.yaml
-  digest: sha256:872709a82f67468dcde2b43ea7688cdd760bd66bfa9146b3350e9c6a4cbb53db
+  digest: sha256:9991e2961fedf1ee276b42f4991e71de46bc02a334047f50519ebd2eadf51377
+  source_schema: https://adr-kit.ste.systems/schema/authoring/v1.7/adr-logical.schema.json
+selections:
+  foundations:
+  - 01a237d4-37a3-74b3-8e77-cae24edd5e78
+  - 01a237d4-37a3-74b3-8e77-cae3f2ff5bff
+  - 01a237d4-37a3-74b3-8e77-cae4d59ccc75
+  - 01a237d4-37a3-74b3-8e77-cae57dfd7497
+  operational:
+  - 01a24902-91cc-72c5-a7da-7bcd77938490
+  - 01a24902-91d0-72ff-be30-7a1b76f8677b
+  - 01a24902-91d4-71e3-b76e-2ea23c77cabd
+  - 01a24902-91d8-75d2-ba98-28c40c1acf5f

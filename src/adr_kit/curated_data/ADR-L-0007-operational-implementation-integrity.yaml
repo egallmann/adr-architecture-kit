@@ -41,15 +41,6 @@ invariants:
   - 01a24902-91d4-71e3-b76e-2ea375091309
   - 01a24902-91d4-71e3-b76e-2ea4fdda6997
 normative_propositions:
-- id: 01a24902-91d4-71e3-b76e-2ea695b9677c
-  alias_id: NP-0109
-  alias_name: preserve-meaning-at-boundaries
-  statement: Preserve applicable canonical identity, semantic constraints, and outcome distinctions
-    when handing a realization across supported boundaries.
-  normative_force: MUST
-  scope: implementing or changing a boundary or adapter
-  rationale: Mechanical conversion may be necessary. Losing a distinction such as unavailable versus
-    invalid changes the contract available to the consumer.
 - id: 01a24902-91d4-71e3-b76e-2ea7e4cf0471
   alias_id: NP-0110
   alias_name: bound-capability-claims
@@ -59,3 +50,30 @@ normative_propositions:
   scope: reporting a capability, test result, or implementation checkpoint
   rationale: A reproducible claim lets another party decide whether the evidence covers its use.
     Material absent evidence remains visible.
+- id: 01a24e0d-8c73-70cc-bef1-e5ed1b674edf
+  alias_id: NP-0123
+  alias_name: prohibit-silent-contract-substitution
+  statement: Silently substitute weaker or materially different behavior for the exact applicable
+    contract.
+  normative_force: MUST NOT
+  scope: implementing, adapting or routing a contracted operation
+  rationale: A supported alternate contract requires explicit selection. If the required behavior
+    is unavailable, report the limitation through its governed outcome.
+- id: 01a24e0d-8c73-70cc-bef1-e5ee41eddf40
+  alias_id: NP-0124
+  alias_name: reuse-authoritative-mechanisms
+  statement: Reuse the authoritative mechanism across equivalent execution paths when it satisfies
+    each applicable contract.
+  normative_force: SHOULD
+  scope: adding or changing a peer binding, adapter or alternate execution path
+  rationale: Shared authority reduces semantic drift. Divergent needs justify a separately qualified
+    mechanism when the existing one cannot preserve the required behavior.
+- id: 01a24e0d-8c73-70cc-bef1-e5efcb1361cb
+  alias_id: NP-0125
+  alias_name: prohibit-simulated-success
+  statement: Represent simulated, incomplete or unimplemented capability as successful execution
+    of the requested operation.
+  normative_force: MUST NOT
+  scope: producing an outcome for a requested capability
+  rationale: A qualified simulation or partial result has its own scope. Report what actually ran
+    and retain the outcome distinction for any unavailable work.

@@ -19,15 +19,17 @@ class CuratedEntry(TypedDict):
     description: str
     filename: str
     digest: str
+    source_schema: str
 
 
 class CuratedCatalog(TypedDict):
     namespace: str
     entries: list[CuratedEntry]
+    selections: dict[str, list[str]]
 
 
 def list_curated_entries() -> CuratedCatalog:
-    """Return the installed index, including namespace and exact source digests."""
+    """Return named selections, the exact source schema, and each byte revision's digest."""
     payload: CuratedCatalog = yaml.safe_load(
         files("adr_kit").joinpath("curated_data", "catalog.yaml").read_text(encoding="utf-8")
     )

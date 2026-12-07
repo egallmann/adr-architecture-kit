@@ -16,20 +16,26 @@ def test_curated_catalog_validates_and_exports_exact_sources(tmp_path: Path) -> 
     directory = root / "src/adr_kit/curated_data"
     schemas = [
         json.loads(path.read_text(encoding="utf-8"))
-        for path in (root / "schema/authoring/v1.7").glob("*.schema.json")
+        for path in (root / "schema/authoring").glob("v*/*.schema.json")
     ]
     registry = Registry().with_resources(
         (schema["$id"], Resource.from_contents(schema)) for schema in schemas
     )
-    logical = next(
-        schema for schema in schemas if schema["$id"].endswith("/adr-logical.schema.json")
-    )
-    validator = Draft7Validator(logical, registry=registry)
+    by_id = {schema["$id"]: schema for schema in schemas}
     catalog = list_curated_entries()
     entries = catalog["entries"]
-    assert [entry["classification"] for entry in entries] == ["foundation"] * 4 + [
-        "operational"
-    ] * 4
+    assert entries and all(
+        entry["classification"] in {"foundation", "operational"} for entry in entries
+    )
+    for selection, classification in {
+        "foundations": "foundation",
+        "operational": "operational",
+    }.items():
+        members = catalog["selections"][selection]
+        assert members and len(members) == len(set(members))
+        assert set(members) == {
+            entry["id"] for entry in entries if entry["classification"] == classification
+        }
     assert sorted(entry["filename"] for entry in entries) == sorted(
         path.name for path in directory.glob("ADR-*.yaml")
     )
@@ -41,7 +47,11 @@ def test_curated_catalog_validates_and_exports_exact_sources(tmp_path: Path) -> 
         data = get_curated_source(catalog["namespace"], entry["id"])
         assert data == path.read_bytes()
         document = yaml.safe_load(data)
-        validator.validate(document)
+        exact_schema = by_id[entry["source_schema"]]
+        assert entry["source_schema"].endswith(
+            f"/v{document['schema_version']}/adr-{document['adr_type']}.schema.json"
+        )
+        Draft7Validator(exact_schema, registry=registry).validate(document)
         assert document["status"] == "proposed"
         assert (document["id"], document["alias_name"], document["title"]) == (
             entry["id"],

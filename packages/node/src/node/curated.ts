@@ -11,15 +11,18 @@ export interface CuratedEntry {
   description: string;
   filename: string;
   digest: string;
+  source_schema: string;
 }
 
 export interface CuratedCatalog {
   namespace: string;
   entries: CuratedEntry[];
+  selections: Record<string, string[]>;
 }
 
 const directory = new URL("../generated/curated/", import.meta.url);
 
+/** Return named selections, exact source schemas, and byte revision digests. */
 export async function listCuratedEntries(): Promise<CuratedCatalog> {
   return parse(await readFile(new URL("catalog.yaml", directory), "utf8")) as CuratedCatalog;
 }

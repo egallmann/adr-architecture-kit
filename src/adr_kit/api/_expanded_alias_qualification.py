@@ -7,7 +7,7 @@ from ..core.semantic_core import execute_semantic_core_request
 from ._errors import OperationError
 
 Operation = Literal[
-    "validate_authoring", "construct_authoring_set", "compile_architecture", "open_repository"
+    "validate_authoring", "construct_authoring_set", "compile_architecture", "open_repository", "prepare_curated_sources"
 ]
 PROFILE = "expanded-alias-candidate"
 _ARTIFACTS = ("index", "entities", "relationships", "unresolved")

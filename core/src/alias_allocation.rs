@@ -25,7 +25,19 @@ pub(crate) enum Family {
 }
 
 impl Family {
-    fn prefix(self) -> &'static str {
+    pub(crate) const FAMILIES: [Self; 9] = [
+        Self::LogicalAdr,
+        Self::VisionAdr,
+        Self::Decision,
+        Self::Invariant,
+        Self::NormativeProposition,
+        Self::Capability,
+        Self::Boundary,
+        Self::Contract,
+        Self::Gap,
+    ];
+
+    pub(crate) fn prefix(self) -> &'static str {
         match self {
             Self::LogicalAdr => "ADR-L",
             Self::VisionAdr => "ADR-V",
@@ -37,6 +49,21 @@ impl Family {
             Self::Contract => "CONTRACT",
             Self::Gap => "GAP",
         }
+    }
+
+    pub(crate) fn of_unit(ty: &str, alias: &str) -> Option<Self> {
+        Some(match ty {
+            "adr/logical" if alias.starts_with("ADR-V-") => Self::VisionAdr,
+            "adr/logical" => Self::LogicalAdr,
+            "entity/decision" => Self::Decision,
+            "entity/invariant" => Self::Invariant,
+            "entity/normative_proposition" => Self::NormativeProposition,
+            "entity/capability" => Self::Capability,
+            "entity/boundary" => Self::Boundary,
+            "entity/contract" => Self::Contract,
+            "entity/gap" => Self::Gap,
+            _ => return None,
+        })
     }
 
     fn number(self, alias: &str) -> Option<u64> {

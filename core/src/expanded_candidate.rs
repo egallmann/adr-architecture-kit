@@ -1,5 +1,6 @@
 //! Opt-in qualification transport. The released dispatcher has no route here.
 use crate::{
+    alias_allocation::{self, Claim, Family, Mode, Policy, Watermarks},
     authoring_construction_v12::{array, at, canonical, text},
     candidate_authority::{self, Bundle, Qualification, Status},
     candidate_source::{self, CandidateSourceSelector},
@@ -8,6 +9,7 @@ use crate::{
     identity_representation::{self as identity, Inputs, OriginalSource, SealedSources},
     number, object, string, Json,
 };
+use std::collections::BTreeSet;
 
 pub(crate) const PROFILE: &str = "expanded-alias-candidate";
 
@@ -115,6 +117,122 @@ fn compiled_documents(input: &Json) -> Result<Json, String> {
     Ok(object(documents))
 }
 
+fn replace_new_aliases(value: &mut Json, repairs: &std::collections::BTreeMap<&str, String>) {
+    if let Some(fields) = value.as_object_mut() {
+        if let Some(alias) = fields
+            .get("id")
+            .and_then(Json::as_str)
+            .and_then(|id| repairs.get(id))
+        {
+            fields.insert("alias_id".into(), string(alias));
+        }
+        for field in fields.values_mut() {
+            replace_new_aliases(field, repairs);
+        }
+    } else if let Some(items) = value.as_array_mut() {
+        for item in items {
+            replace_new_aliases(item, repairs);
+        }
+    }
+}
+
+fn prepare_aliases(
+    input: Inputs<'_>,
+    sources: &[Json],
+    prepared: &mut [Json],
+    allocation: &Json,
+) -> Result<Json, Failure> {
+    let policy = match text(allocation, "policy") {
+        "inventory" => Policy::Inventory,
+        "observed" => Policy::Observed,
+        _ => return Err("invalid allocation policy".into()),
+    };
+    let register = allocation
+        .get("watermarks")
+        .ok_or("missing allocation register selection")?;
+    if allocation.as_object().map(|value| value.len()) != Some(2) {
+        return Err("invalid allocation selection".into());
+    }
+    let retained = if register == &Json::Null {
+        None
+    } else {
+        let values = register.as_object().ok_or("invalid allocation register")?;
+        let parsed = values
+            .iter()
+            .map(|(name, value)| {
+                let family = Family::FAMILIES
+                    .into_iter()
+                    .find(|family| family.prefix() == name)
+                    .ok_or("unsupported allocation family")?;
+                let value = value.as_u64().ok_or("invalid numeric watermark")?;
+                Ok((family, value))
+            })
+            .collect::<Result<Watermarks, &str>>()?;
+        Some(parsed)
+    };
+    let combined = Json::Array(sources.iter().chain(prepared.iter()).cloned().collect());
+    let sealed = seal(input, &combined)?;
+    let (_, units) = identity::sealed_units(input, &sealed)?;
+    if units.iter().any(|unit| {
+        unit.selection.semantic_type.starts_with("adr/")
+            && unit.selection.semantic_type != "adr/logical"
+    }) {
+        return Err(Failure::unavailable(
+            "curated allocation is qualified only for logical source sets",
+        ));
+    }
+    let working: BTreeSet<_> = sources
+        .iter()
+        .map(|source| text(source, "source_ref"))
+        .collect();
+    let rows: Vec<_> = units
+        .iter()
+        .filter_map(|unit| {
+            let alias = text(&unit.value, "alias_id");
+            let family = Family::of_unit(&unit.selection.semantic_type, alias)?;
+            Some((
+                !working.contains(unit.selection.source_ref.as_str()),
+                family,
+                text(&unit.value, "id"),
+                alias,
+            ))
+        })
+        .collect();
+    let occupied: BTreeSet<_> = rows
+        .iter()
+        .filter(|(incoming, _, _, _)| !incoming)
+        .map(|(_, family, _, alias)| (*family, *alias))
+        .collect();
+    let mut claims = Vec::new();
+    for (incoming, family, id, alias) in rows {
+        claims.push(Claim {
+            family,
+            id,
+            alias: if incoming && occupied.contains(&(family, alias)) {
+                None
+            } else {
+                Some(alias)
+            },
+        });
+    }
+    let plan =
+        alias_allocation::reconcile(&claims, &[], retained.as_ref(), policy, Mode::PlanRepair)
+            .map_err(|error| Failure::from(format!("curated allocation conflict: {error:?}")))?;
+    if plan.repairs.keys().any(|id| {
+        units.iter().any(|unit| {
+            working.contains(unit.selection.source_ref.as_str()) && &text(&unit.value, "id") == id
+        })
+    }) {
+        return Err("working aliases require separate authorized repair".into());
+    }
+    for source in prepared {
+        replace_new_aliases(source, &plan.repairs);
+    }
+    Ok(object(plan.watermarks.into_iter().map(
+        |(family, value)| (family.prefix().into(), number(value)),
+    )))
+}
+
 fn evaluate(
     input: Inputs<'_>,
     authority: &Qualification,
@@ -123,6 +241,61 @@ fn evaluate(
 ) -> Result<Json, Failure> {
     let field = |name| request.get(name).ok_or_else(|| format!("missing {name}"));
     match operation {
+        "prepare_curated_sources" if request.as_object().map(|r| r.len()) == Some(3) => {
+            let mut sources = field("working_sources")?
+                .as_array()
+                .ok_or("invalid working source set")?
+                .clone();
+            let schemas =
+                crate::architecture_interpretation_v13::qualified_schema_map(authority.resources())
+                    .map_err(Failure::unavailable)?;
+            let inputs = field("curated_sources")?
+                .as_array()
+                .ok_or("invalid curated source set")?;
+            if inputs.is_empty() {
+                return Err("select at least one curated source".into());
+            }
+            let mut prepared = Vec::new();
+            for input in inputs {
+                let document = input.get("document").ok_or("missing curated document")?;
+                let locator = text(input, "source_ref");
+                if locator.is_empty()
+                    || input.as_object().map(|value| value.len()) != Some(2)
+                    || text(document, "adr_type") != "logical"
+                    || text(document, "status") != "proposed"
+                {
+                    return Err("expected exact proposed curated logical source".into());
+                }
+                crate::schema_validation::validate(
+                    &schemas,
+                    "authoring/1.7/schema/adr-logical.schema",
+                    document,
+                )
+                .map_err(|error| Failure::from(format!("{}: {}", error.path, error.message)))?;
+                let mut revised = document
+                    .as_object()
+                    .ok_or("invalid curated document")?
+                    .clone();
+                revised.insert("schema_version".into(), string("1.8"));
+                prepared.push(object([
+                    ("source_ref".into(), string(locator)),
+                    ("document".into(), Json::Object(revised)),
+                ]));
+            }
+            let watermarks = prepare_aliases(input, &sources, &mut prepared, field("allocation")?)?;
+            sources.extend(prepared.iter().cloned());
+            let source = seal(input, &Json::Array(sources))?;
+            let selections = identity::select_all(input, &source)?;
+            let output = expanded_normalization::normalize(input, &source, &selections)?;
+            // Apply the same identity, ownership, alias and reference integrity checks
+            // as the ordinary candidate compilation/reopening path.
+            expanded_bundle::compile(authority, &output).map_err(Failure::unavailable)?;
+            Ok(object([
+                ("sources".into(), Json::Array(prepared)),
+                ("source_basis".into(), source_basis(&source)),
+                ("watermarks".into(), watermarks),
+            ]))
+        }
         "compile_architecture" | "validate_authoring"
             if request.as_object().map(|r| r.len()) == Some(1) =>
         {

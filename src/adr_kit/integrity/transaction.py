@@ -8,8 +8,9 @@ import shutil
 import tempfile
 import uuid
 from dataclasses import dataclass
+from hashlib import sha256
 from pathlib import Path
-from typing import Callable
+from typing import Callable, Mapping
 
 
 @dataclass(frozen=True, slots=True)
@@ -29,11 +30,41 @@ def _write_bytes(path: Path, data: bytes) -> None:
     path.write_bytes(data)
 
 
+def _read_preimage(path: Path) -> bytes | None:
+    try:
+        return path.read_bytes()
+    except FileNotFoundError:
+        return None
+
+
+def _checked_path(root: Path, relative_path: str) -> Path:
+    relative = Path(relative_path)
+    target = root / relative
+    if (
+        relative.is_absolute()
+        or relative.drive
+        or ".." in relative.parts
+        or relative.as_posix() != relative_path
+        or target == root
+        or target.resolve() != target
+    ):
+        raise TransactionAborted(f"invalid transaction path: {relative_path}")
+    return target
+
+
+def _verify_preimages(root: Path, preimages: Mapping[str, bytes | None]) -> None:
+    for relative_path, expected in preimages.items():
+        if _read_preimage(_checked_path(root, relative_path)) != expected:
+            raise TransactionAborted(f"stale transaction preimage: {relative_path}")
+
+
 def commit_all_or_none(
     project_root: Path,
     writes: list[PlannedWrite],
     *,
     validate_staged: Callable[[Path], None],
+    preimages: Mapping[str, bytes | None] | None = None,
+    validate_applied: Callable[[Path], None] | None = None,
     fault: Callable[[str], None] | None = None,
     journal_root: Path | None = None,
     journal_kind: str = "authority-journal",
@@ -47,6 +78,19 @@ def commit_all_or_none(
 
     inject = fault or (lambda _phase: None)
     root = project_root.resolve()
+    if preimages is not None:
+        targets = set()
+        for item in writes:
+            if (
+                item.relative_path in targets
+                or item.relative_path not in preimages
+                or _checked_path(root, item.relative_path) != item.absolute_path
+                or item.operation not in {"create", "update"}
+                or (item.operation == "create") != (preimages[item.relative_path] is None)
+            ):
+                raise TransactionAborted(f"invalid guarded write: {item.relative_path}")
+            targets.add(item.relative_path)
+        _verify_preimages(root, preimages)
     journal = journal_root or (root / ".adr-kit" / journal_kind / uuid.uuid4().hex)
     journal.mkdir(parents=True, exist_ok=False)
     staging = journal / "staging"
@@ -87,16 +131,23 @@ def commit_all_or_none(
 
         validate_staged(overlay)
         inject("before_commit")
+        if preimages is not None:
+            _verify_preimages(root, preimages)
 
         # Record backups for existing targets
         manifest = []
         for item, staged_path in staged_files:
             original = root / item.relative_path
             backup_path = None
-            if original.exists():
+            prior = preimages[item.relative_path] if preimages is not None else None
+            backup_required = original.exists() if preimages is None else prior is not None
+            if backup_required:
                 backup_path = backups / item.relative_path
                 backup_path.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(original, backup_path)
+                if prior is None:
+                    shutil.copy2(original, backup_path)
+                else:
+                    backup_path.write_bytes(prior)
             manifest.append(
                 {
                     "relative_path": item.relative_path,
@@ -105,6 +156,11 @@ def commit_all_or_none(
                         None if backup_path is None else backup_path.relative_to(journal).as_posix()
                     ),
                     "staged": staged_path.relative_to(journal).as_posix(),
+                    **(
+                        {"applied_sha256": sha256(item.content).hexdigest()}
+                        if preimages is not None
+                        else {}
+                    ),
                 }
             )
         (journal / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
@@ -113,8 +169,11 @@ def commit_all_or_none(
         temps: list[Path] = []
         replaced: list[PlannedWrite] = []
         try:
+            expected = dict(preimages or {})
             for item, staged_path in staged_files:
                 inject(f"during_commit:{item.relative_path}")
+                if preimages is not None:
+                    _verify_preimages(root, expected)
                 fd, temp_name = tempfile.mkstemp(
                     prefix=f".{Path(item.relative_path).name}.",
                     dir=str(
@@ -128,9 +187,23 @@ def commit_all_or_none(
                 item.absolute_path.parent.mkdir(parents=True, exist_ok=True)
                 os.replace(temp_path, item.absolute_path)
                 replaced.append(item)
+                expected[item.relative_path] = item.content
                 inject("after_partial_commit")
+            if preimages is not None:
+                _verify_preimages(root, expected)
+            if validate_applied is not None:
+                validate_applied(root)
+            if preimages is not None:
+                _verify_preimages(root, expected)
         except Exception:
             # Recover to pre-apply authority using backups / delete creates
+            if preimages is not None:
+                try:
+                    recover_interrupted_commit(journal, root)
+                finally:
+                    for temp_path in temps:
+                        temp_path.unlink(missing_ok=True)
+                raise
             for item in reversed(replaced):
                 backup = backups / item.relative_path
                 if backup.exists():
@@ -167,6 +240,32 @@ def recover_interrupted_commit(journal: Path, project_root: Path) -> None:
         return
     manifest = json.loads((journal / "manifest.json").read_text(encoding="utf-8"))
     root = project_root.resolve()
+    guarded = [item for item in manifest if "applied_sha256" in item]
+    if guarded:
+        if state == "recovered":
+            return
+        if len(guarded) != len(manifest):
+            raise TransactionAborted("inconsistent guarded journal")
+        changes: list[tuple[Path, Path | None]] = []
+        for item in reversed(guarded):
+            absolute = _checked_path(root, item["relative_path"])
+            backup = (
+                _checked_path(journal.resolve(), item["backup"]) if item.get("backup") else None
+            )
+            current = _read_preimage(absolute)
+            original = None if backup is None else backup.read_bytes()
+            if current == original:
+                continue
+            if current is None or sha256(current).hexdigest() != item["applied_sha256"]:
+                raise TransactionAborted(f"recovery preimage conflict: {item['relative_path']}")
+            changes.append((absolute, backup))
+        for absolute, backup in changes:
+            if backup is None:
+                absolute.unlink()
+            else:
+                shutil.copy2(backup, absolute)
+        (journal / "state").write_text("recovered", encoding="utf-8")
+        return
     for item in reversed(manifest):
         absolute = root / item["relative_path"]
         backup_rel = item.get("backup")

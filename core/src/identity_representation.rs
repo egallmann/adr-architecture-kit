@@ -52,17 +52,31 @@ fn array<'a>(v: &'a Json, k: &str) -> &'a [Json] {
         .map(Vec::as_slice)
         .unwrap_or(&[])
 }
+fn pointer_tokens(p: &str) -> Option<impl Iterator<Item = String> + '_> {
+    Some(
+        p.strip_prefix('/')?
+            .split('/')
+            .map(|token| token.replace("~1", "/").replace("~0", "~")),
+    )
+}
 fn pointer<'a>(v: &'a Json, p: &str) -> Option<&'a Json> {
     if p.is_empty() {
         return Some(v);
     }
-    p.strip_prefix('/')?.split('/').try_fold(v, |node, token| {
-        let token = token.replace("~1", "/").replace("~0", "~");
-        match node {
-            Json::Object(o) => o.get(&token),
-            Json::Array(a) => token.parse::<usize>().ok().and_then(|n| a.get(n)),
-            _ => None,
-        }
+    pointer_tokens(p)?.try_fold(v, |node, token| match node {
+        Json::Object(o) => o.get(&token),
+        Json::Array(a) => token.parse::<usize>().ok().and_then(|n| a.get(n)),
+        _ => None,
+    })
+}
+pub(crate) fn occurrence_mut<'a>(v: &'a mut Json, p: &str) -> Option<&'a mut Json> {
+    if p.is_empty() {
+        return Some(v);
+    }
+    pointer_tokens(p)?.try_fold(v, |node, token| match node {
+        Json::Object(o) => o.get_mut(&token),
+        Json::Array(a) => token.parse::<usize>().ok().and_then(|n| a.get_mut(n)),
+        _ => None,
     })
 }
 fn field<'a>(v: &'a Json, p: &str) -> &'a Json {

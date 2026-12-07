@@ -119,25 +119,6 @@ fn compiled_documents(input: &Json) -> Result<Json, String> {
     Ok(object(documents))
 }
 
-fn replace_new_aliases(value: &mut Json, repairs: &std::collections::BTreeMap<&str, String>) {
-    if let Some(fields) = value.as_object_mut() {
-        if let Some(alias) = fields
-            .get("id")
-            .and_then(Json::as_str)
-            .and_then(|id| repairs.get(id))
-        {
-            fields.insert("alias_id".into(), string(alias));
-        }
-        for field in fields.values_mut() {
-            replace_new_aliases(field, repairs);
-        }
-    } else if let Some(items) = value.as_array_mut() {
-        for item in items {
-            replace_new_aliases(item, repairs);
-        }
-    }
-}
-
 fn prepare_aliases(
     input: Inputs<'_>,
     sources: &[Json],
@@ -175,14 +156,6 @@ fn prepare_aliases(
     let combined = Json::Array(sources.iter().chain(prepared.iter()).cloned().collect());
     let sealed = seal(input, &combined)?;
     let (_, units) = identity::sealed_units(input, &sealed)?;
-    if units.iter().any(|unit| {
-        unit.selection.semantic_type.starts_with("adr/")
-            && unit.selection.semantic_type != "adr/logical"
-    }) {
-        return Err(Failure::unavailable(
-            "curated allocation is qualified only for logical source sets",
-        ));
-    }
     let working: BTreeSet<_> = sources
         .iter()
         .map(|source| text(source, "source_ref"))
@@ -197,16 +170,17 @@ fn prepare_aliases(
                 family,
                 text(&unit.value, "id"),
                 alias,
+                &unit.selection,
             ))
         })
         .collect();
     let occupied: BTreeSet<_> = rows
         .iter()
-        .filter(|(incoming, _, _, _)| !incoming)
-        .map(|(_, family, _, alias)| (*family, *alias))
+        .filter(|(incoming, _, _, _, _)| !incoming)
+        .map(|(_, family, _, alias, _)| (*family, *alias))
         .collect();
     let mut claims = Vec::new();
-    for (incoming, family, id, alias) in rows {
+    for &(incoming, family, id, alias, _) in &rows {
         claims.push(Claim {
             family,
             id,
@@ -220,15 +194,26 @@ fn prepare_aliases(
     let plan =
         alias_allocation::reconcile(&claims, &[], retained.as_ref(), policy, Mode::PlanRepair)
             .map_err(|error| Failure::from(format!("curated allocation conflict: {error:?}")))?;
-    if plan.repairs.keys().any(|id| {
-        units.iter().any(|unit| {
-            working.contains(unit.selection.source_ref.as_str()) && &text(&unit.value, "id") == id
-        })
-    }) {
-        return Err("working aliases require separate authorized repair".into());
-    }
-    for source in prepared {
-        replace_new_aliases(source, &plan.repairs);
+    for (incoming, _, id, _, selection) in rows {
+        if let Some(replacement) = plan.repairs.get(id) {
+            if !incoming {
+                return Err("working aliases require separate authorized repair".into());
+            }
+            let occurrence = prepared
+                .iter_mut()
+                .find(|source| text(source, "source_ref") == selection.source_ref)
+                .and_then(Json::as_object_mut)
+                .and_then(|source| source.get_mut("document"))
+                .and_then(|document| identity::occurrence_mut(document, &selection.pointer))
+                .ok_or("qualified alias repair occurrence is missing")?;
+            if text(occurrence, "id") != id {
+                return Err("canonical identity changed at the qualified alias occurrence".into());
+            }
+            occurrence
+                .as_object_mut()
+                .ok_or("qualified alias repair occurrence is not an object")?
+                .insert("alias_id".into(), string(replacement));
+        }
     }
     Ok(object(plan.watermarks.into_iter().map(
         |(family, value)| (family.prefix().into(), number(value)),
@@ -693,6 +678,49 @@ mod tests {
             json!({"artifacts": result["artifacts"], "sources": proposed}),
         );
         assert_eq!(reopened["result"]["model"], result["model"]);
+
+        let mut working = sources.clone();
+        working[0]["document"]["alias_id"] = json!("ADR-L-1234");
+        let mut curated = json!({
+            "schema_version": "1.7", "adr_type": "logical",
+            "id": "019109a0-b1c2-7def-8a00-1122334455e0", "alias_id": "ADR-L-1234",
+            "alias_name": "curated-verification", "title": "Curated verification",
+            "status": "proposed", "created_date": "2026-12-06", "authors": ["Qualification"],
+            "context": "Verify requirements against the qualified source.",
+            "related_adrs": [working[0]["document"]["id"]],
+            "decisions": [{
+                "id": "019109a0-b1c2-7def-8a00-1122334455e1", "alias_id": "DEC-1234",
+                "alias_name": "qualify-the-source", "summary": "Qualify the source.",
+                "rationale": "An exact source preserves the meaning of the required check."
+            }],
+        });
+        let prepared = call(
+            "prepare_curated_sources",
+            json!({
+                "working_sources": working,
+                "curated_sources": [{"source_ref": "curated:verification", "document": curated}],
+                "allocation": {"policy": "inventory", "watermarks": {"ADR-L": 10000}},
+            }),
+        );
+        assert_eq!(prepared["success"], true, "{prepared}");
+        curated["schema_version"] = json!("1.8");
+        curated["alias_id"] = json!("ADR-L-10001");
+        assert_eq!(prepared["result"]["sources"][0]["document"], curated);
+        for (family, expected) in [
+            ("ADR-PS", 10030),
+            ("ADR-PC", 10030),
+            ("SYS", 10030),
+            ("SYSBOUND", 10030),
+            ("COMP", 10031),
+            ("IFACE", 10031),
+            ("FLOW", 10030),
+            ("IMPL", 10030),
+        ] {
+            assert_eq!(
+                prepared["result"]["watermarks"][family], expected,
+                "{family}"
+            );
+        }
 
         let mut missing_topology_key = sources.clone();
         missing_topology_key[1]["document"]["data_flows"][0]["path"] = json!(["TOPO-MISSING"]);

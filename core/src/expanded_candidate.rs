@@ -296,6 +296,7 @@ mod tests {
             let earlier_decision = result[1]["document"]["decisions"][0]["id"].clone();
             result[0]["document"]["decisions"][0]["supersedes"] = json!([earlier_decision]);
             result[0]["document"]["decisions"][1]["refines"] = json!([earlier_decision]);
+            result[0]["document"]["invariants"][0]["supersedes"] = json!([earlier_decision]);
             result
         };
         let accepted = source_set("accepted");
@@ -402,6 +403,7 @@ mod tests {
         );
         assert_eq!(unresolved["outcome"], "Unresolved", "{unresolved}");
         assert!(unresolved.get("result").is_none());
+
         assert_eq!(
             unresolved["diagnostics"][0]["semantic_key"],
             "entity/capability#/enabled_by_decisions"
@@ -427,15 +429,23 @@ mod tests {
 
         let mut succession = proposed;
         succession[1]["document"]["superseded_by"] = json!("019109a0-b1c2-7def-8a00-1122334455ff");
+        succession[0]["document"]["invariants"][0]["supersedes"] =
+            json!(["019109a0-b1c2-7def-8a00-1122334455fe"]);
         let unresolved = call(
             &mut envelope,
             "compile_architecture",
             json!({"sources": succession}),
         );
         assert_eq!(unresolved["outcome"], "Unresolved", "{unresolved}");
+        let keys: Vec<_> = unresolved["diagnostics"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|entry| entry["semantic_key"].as_str().unwrap())
+            .collect();
         assert_eq!(
-            unresolved["diagnostics"][0]["semantic_key"],
-            "adr/logical#/superseded_by"
+            keys,
+            ["adr/logical#/superseded_by", "entity/invariant#/supersedes"]
         );
         assert!(unresolved.get("result").is_none());
     }

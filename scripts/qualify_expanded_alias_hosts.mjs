@@ -29,6 +29,7 @@ const sourceSet = (snapshot) => {
   prior.status = "superseded";
   current.decisions[0].supersedes = [prior.decisions[0].id];
   current.decisions[1].refines = [prior.decisions[0].id];
+  current.invariants[0].supersedes = [prior.decisions[0].id];
   return result;
 };
 const sources = sourceSet("accepted");
@@ -122,6 +123,8 @@ const [replacement, refinement] = proposed[0].document.decisions.map(
 );
 assert.deepEqual(replacement.metadata.semantic_extensions["entity/decision#/supersedes"], [proposed[1].document.decisions[0].id]);
 assert.deepEqual(refinement.metadata.semantic_extensions["entity/decision#/refines"], [proposed[1].document.decisions[0].id]);
+const invariant = output.model.entities.find(({ id }) => id === proposed[0].document.invariants[0].id);
+assert.deepEqual(invariant.metadata.semantic_extensions["entity/invariant#/supersedes"], [proposed[1].document.decisions[0].id]);
 assert.deepEqual(output.model.relationships, []);
 for (const expected of Object.values(constituents).flat()) {
   const observed = output.model.entities.find(({ id }) => id === expected.id);
@@ -149,6 +152,8 @@ const missingEndpoint = structuredClone(proposed);
 missingEndpoint[0].document.related_adrs = ["019109a0-b1c2-7def-8a00-1122334455ff"];
 const incomplete = structuredClone(proposed);
 delete incomplete[0].document.evidence_expectations[0].related_entities;
+const explicitEmpty = structuredClone(proposed);
+explicitEmpty[0].document.evidence_expectations[0].related_entities = [];
 function canonical(value) {
   if (Array.isArray(value)) return "[" + value.map(canonical).join(",") + "]";
   if (value !== null && typeof value === "object") {
@@ -168,7 +173,7 @@ rehashedIndex.registries.entities = digest(entities);
 rehashedIndex.model.fingerprint = digest(model);
 inconsistent["expanded-candidate-index.json"] = canonical(rehashedIndex) + "\n";
 inconsistent["expanded-candidate-entities.json"] = canonical(entities) + "\n";
-const [opened, rejected, mismatched, authorityFailure, invalid, unresolved, unavailable, rehashed] = await both([
+const [opened, rejected, mismatched, authorityFailure, invalid, unresolved, unavailable, rehashed, empty] = await both([
   { directory, authority },
   { directory: await writeBundle("tampered", tampered), authority },
   { directory: await writeBundle("wrong-authority", wrongIndex), authority },
@@ -177,6 +182,7 @@ const [opened, rejected, mismatched, authorityFailure, invalid, unresolved, unav
   { operation: "compile_architecture", authority, request: { sources: missingEndpoint } },
   { operation: "compile_architecture", authority, request: { sources: incomplete } },
   { directory: await writeBundle("rehashed-invalid-reference", inconsistent), authority },
+  { operation: "compile_architecture", authority, request: { sources: explicitEmpty } },
 ]);
 assert.equal(opened.success, true);
 assert.deepEqual(opened.result.model, output.model);
@@ -192,6 +198,9 @@ assert.equal(unresolved.result, undefined);
 assert.equal(unavailable.outcome, "Unavailable");
 assert.match(unavailable.message, /required \/related_entity_ids/);
 assert.equal(unavailable.result, undefined);
+assert.equal(empty.success, true, JSON.stringify(empty));
+const emptyExpectation = empty.result.model.entities.find(({ entity_type }) => entity_type === "evidence_expectation");
+assert.deepEqual(emptyExpectation.related_entity_ids, []);
 assert.equal(rehashed.outcome, "Rejected");
 assert.match(rehashed.message, /repository reference closure:.*ineligible type/);
 const artifactHashes = Object.fromEntries(Object.entries(output.artifacts).map(([name, body]) =>

@@ -1,0 +1,98 @@
+schema_version: '1.7'
+adr_type: logical
+id: 01a24902-91d0-72ff-be30-7a1b76f8677b
+alias_id: ADR-L-0006
+alias_name: operational-engineering-assurance
+title: Engineering Assurance
+status: proposed
+created_date: '2026-12-05'
+authors:
+- ADR-Kit curated content draft
+related_adrs:
+- 01a237d4-37a3-74b3-8e77-cae3f2ff5bff
+context: Direct verification effort toward uncertainty that can change an engineering or admission
+  decision.
+decisions:
+- id: 01a24902-91d0-72ff-be30-7a1cccb3ba21
+  alias_id: DEC-0103
+  alias_name: select-discriminating-evidence
+  summary: Tie verification to a meaningful claim and a failure the evidence could expose.
+  rationale: A test provides value when a plausible defect can make it fail for the intended reason.
+    Evidence should identify the exercised subject, conditions and observable criteria so another
+    reviewer can judge its reach.
+- id: 01a24902-91d0-72ff-be30-7a1d593cb9df
+  alias_id: DEC-0104
+  alias_name: allocate-assurance-effort
+  summary: Choose assurance frequency and complexity according to risk and signal.
+  rationale: Checks on frequent integration paths should deliver timely, actionable evidence. Higher-cost
+    scenarios are justified by distinct risks or decisions, and tests and fixtures impose ongoing
+    maintenance costs.
+invariants:
+- id: 01a24902-91d0-72ff-be30-7a1eb6f3328c
+  alias_id: INV-0102
+  alias_name: evidence-is-bounded-by-observation
+  statement: An assurance result supports only the claims established by its exercised scope, observations
+    and criteria.
+  scope: engineering assurance
+  enforcement_level: must
+  enforcement_mechanism: policy
+  verification_method: manual
+  rationale: Reporting the boundary supports coverage reasoning across complementary evidence and
+    makes uncertainty visible to reviewers.
+  upheld_by_decisions:
+  - 01a24902-91d0-72ff-be30-7a1cccb3ba21
+  - 01a24902-91d0-72ff-be30-7a1d593cb9df
+normative_propositions:
+- id: 01a24902-91d0-72ff-be30-7a1f510b8af6
+  alias_id: NP-0105
+  alias_name: test-meaningful-behavior
+  statement: Select tests that distinguish correct behavior from a plausible material failure of
+    the intended contract.
+  normative_force: SHOULD
+  scope: adding or revising automated assurance
+  rationale: Prefer observations through a boundary customers or dependent components rely on when
+    that boundary reveals the risk.
+- id: 01a24902-91d0-72ff-be30-7a20c9ea201f
+  alias_id: NP-0106
+  alias_name: avoid-coverage-driven-redundancy
+  statement: Add redundant verification solely to raise a coverage statistic or check count.
+  normative_force: SHOULD NOT
+  scope: choosing additional tests or CI checks
+  rationale: A metric can identify a gap. The added check needs its own useful signal about behavior,
+    integrity or failure.
+- id: 01a24902-91d0-72ff-be30-7a218b291e42
+  alias_id: NP-0107
+  alias_name: keep-ci-proportionate
+  statement: Put routine integration checks where their expected defect signal justifies their latency,
+    complexity and maintenance.
+  normative_force: SHOULD
+  scope: selecting CI placement and cadence
+  rationale: Gate integration on timely checks for consequential regressions. Run broader or expensive
+    checks at the decision points where their evidence matters.
+- id: 01a24e0d-8c68-7540-bc72-5f25f94ba39f
+  alias_id: NP-0120
+  alias_name: test-stable-behavioral-contracts
+  statement: Base behavioral assertions on the stable contract at the boundary being verified.
+  normative_force: SHOULD
+  scope: selecting test observations and assertions
+  rationale: Locking a test to incidental call order, private structure or formatting can make an
+    equivalent implementation fail. Internal structure belongs in the test when the applicable contract
+    expressly governs it.
+- id: 01a24e0d-8c68-7540-bc72-5f2627ef25ea
+  alias_id: NP-0121
+  alias_name: justify-verification-complexity-and-overlap
+  statement: Use test, fixture and verification complexity proportionate to the risk and retain overlapping
+    checks only when they provide distinct evidence.
+  normative_force: SHOULD
+  scope: designing assurance across multiple boundaries
+  rationale: A local check and a consumer check can catch different failures. If they observe the
+    same claim under the same conditions, maintenance cost needs a separate justification.
+- id: 01a24e0d-8c68-7540-bc72-5f27c1a53097
+  alias_id: NP-0122
+  alias_name: retire-obsolete-assurance
+  statement: Reassess assurance when its underlying risk or evidence purpose changes and remove or
+    simplify mechanisms whose continued cost lacks justification.
+  normative_force: SHOULD
+  scope: reviewing assurance after material change or during maintenance
+  rationale: A once-useful check can lose its decision value when the contract, risk or observation
+    path changes.

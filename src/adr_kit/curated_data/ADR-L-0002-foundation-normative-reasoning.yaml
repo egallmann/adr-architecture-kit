@@ -1,0 +1,70 @@
+schema_version: '1.7'
+adr_type: logical
+id: 01a237d4-37a3-74b3-8e77-cae3f2ff5bff
+alias_id: ADR-L-0002
+alias_name: foundation-normative-reasoning
+title: Normative Reasoning
+status: proposed
+created_date: '2026-12-02'
+authors: [ADR-Kit foundation draft]
+context: >-
+  Governed reasoning selects or assesses outcomes within applicable semantic,
+  authority, normative, and epistemic boundaries. Bounded-outcome determinism
+  permits materially different results within those boundaries.
+decisions:
+  - id: 01a237d4-37a3-74b3-8e77-caea6d638e22
+    alias_id: DEC-0003
+    alias_name: author-material-normative-propositions
+    summary: Author a normative proposition (NP) for independently meaningful intent that materially shapes reasoning and belongs in this carrier.
+    rationale: >-
+      Ask which requirement, exclusion, preference, explicit permission, or other
+      material normative distinction would disappear if the proposition were omitted.
+      Use an invariant for an enduring architectural property. An invariant can use
+      strong normative language independently of its enforcement metadata. Use a
+      decision to record a choice and rationale to explain it. A modal verb and a
+      valid shape alone establish neither materiality nor carrier suitability.
+      Author the proposition explicitly so tools can represent the intended meaning.
+  - id: 01a237d4-37a3-74b3-8e77-caeb698df31a
+    alias_id: DEC-0004
+    alias_name: evaluate-bounded-outcome-space
+    summary: Evaluate admissibility, preference, and explicit permission in the applicable outcome space.
+    rationale: >-
+      Let Ω be the candidate outcomes and H the applicable hard constraints. Each
+      h induces A_h ⊆ Ω. Hard admissibility is A = ⋂_{h ∈ H} A_h. MUST requires
+      satisfaction of a constraint and MUST NOT excludes prohibited candidates.
+      Empty A establishes non-convergence where the constraints are mechanically
+      reducible. SHOULD and SHOULD NOT order admissible candidates and allow defensible
+      deviation. MAY gives explicit permission within the hard bounds and can matter
+      even when A stays the same. Silence supplies no explicit permission. Leave competent
+      conflicts visible for review.
+      Suppose retries MUST avoid duplicate charges. A blind retry that can charge
+      twice is excluded. A verified provider idempotency guarantee and a durable local
+      ledger with equivalent protection are materially different admissible choices.
+      Prefer less persistent coordination state, while audit needs may justify the
+      ledger. Explicitly permit using the provider's idempotency interface. For a scope
+      limited to chargeable operations, known chargeability yields APPLIES and known
+      non-chargeability yields DOES_NOT_APPLY. Unknown chargeability yields UNKNOWN.
+      If the constraint applies and the provider guarantee is unverified, satisfaction
+      of that constraint remains unresolved.
+invariants:
+  - id: 01a237d4-37a3-74b3-8e77-caecc37491c2
+    alias_id: INV-0002
+    alias_name: governing-meaning-requires-competent-effective-source
+    statement: Governing eligibility requires a source that establishes the proposition, is effective, and has competence over the bounded domain.
+    scope: governing eligibility
+    enforcement_level: must
+    enforcement_mechanism: policy
+    verification_method: manual
+    rationale: >-
+      Force and structural validity cannot establish effectivity or concrete
+      applicability. Use declared or validly inherited scope and available facts.
+      A global scope stays within the source's competence.
+    upheld_by_decisions: [01a237d4-37a3-74b3-8e77-caeb698df31a]
+normative_propositions:
+  - id: 01a237fd-7d4d-77a7-842c-967f9b3359ea
+    alias_id: NP-0005
+    alias_name: leave-immaterial-implementation-choices-open
+    statement: Leave implementation choices open when their differences cannot materially affect the architectural concern being governed.
+    normative_force: SHOULD
+    scope: authoring a constraint that narrows implementation choices
+    rationale: A narrower outcome space earns its cost when the author can explain a material consequence of leaving the choice open.

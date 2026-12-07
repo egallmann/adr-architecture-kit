@@ -1,0 +1,62 @@
+schema_version: '1.7'
+adr_type: logical
+id: 01a237d4-37a3-74b3-8e77-cae4d59ccc75
+alias_id: ADR-L-0003
+alias_name: foundation-architectural-integrity
+title: Architectural Integrity
+status: proposed
+created_date: '2026-12-02'
+authors: [ADR-Kit foundation draft]
+related_adrs: [01a237d4-37a3-74b3-8e77-cae3f2ff5bff]
+context: >-
+  Architectural intent must stay addressable through revision, adoption, and
+  independent review. Identity, local recognition, and governing authority answer
+  different questions.
+decisions:
+  - id: 01a237d4-37a3-74b3-8e77-caee41cfdb08
+    alias_id: DEC-0005
+    alias_name: preserve-identity-through-faithful-change
+    summary: Preserve canonical identity and references through faithful import and editorial change.
+    rationale: >-
+      A faithful import preserves the root and unchanged constituent UUIDs.
+      Reconcile consumer-local aliases while preserving UUID references and resolve
+      identities in their namespaces. The consumer independently governs its local
+      revision. Shared UUID values convey no authority. An editorial NP change may
+      retain identity when meaning is unchanged. A material change to statement,
+      force, or scope needs a new UUID. Extending a card-charge retry requirement to
+      every payment method changes its scope. Moving a proposition across sources requires
+      competent review of its meaning and governing authority.
+  - id: 01a237d4-37a3-74b3-8e77-caefa2b96e00
+    alias_id: DEC-0006
+    alias_name: govern-exact-revisions-and-review-independently
+    summary: Review proposed changes against the exact source and evidence.
+    rationale: >-
+      Acceptance, installation, and validation alone cannot establish effectivity.
+      Competent governance admits a specific immutable source basis. Amend an ongoing
+      commitment through a reviewed revision, supersede a commitment with its
+      replacement, or retire it when it ceases to govern. Check affected references
+      and retain past intent in historical revisions. An NP has no independent
+      lifecycle. It governs through an effective declaring revision whose source
+      has competence for the relevant domain.
+      An independent reviewer reconstructs the reasoning from the relevant intent
+      and evidence, corrects errors, and distinguishes mechanical validity from
+      architectural correctness.
+invariants:
+  - id: 01a237d4-37a3-74b3-8e77-caf099478aa8
+    alias_id: INV-0003
+    alias_name: candidate-edits-preserve-admitted-source
+    statement: A candidate edit leaves the admitted revision and the authority selecting it intact until competent governance changes that selection.
+    scope: architectural revision
+    enforcement_level: must
+    enforcement_mechanism: policy
+    verification_method: audit
+    rationale: A restored or corrected working copy is a separate candidate revision.
+    upheld_by_decisions: [01a237d4-37a3-74b3-8e77-caefa2b96e00]
+normative_propositions:
+  - id: 01a237d4-37a3-74b3-8e77-caf13f1ab907
+    alias_id: NP-0003
+    alias_name: bound-independent-assessment-claims
+    statement: Qualify or leave open any assessment claim whose required source revision or evidence is unavailable.
+    normative_force: MUST
+    scope: independent architectural assessment
+    rationale: A reviewer can report verified findings without claiming more than the evidence supports.

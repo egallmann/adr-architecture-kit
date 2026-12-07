@@ -5,8 +5,8 @@ artifact_kind: rendered_adr_markdown
 generator_id: adr-projection-markdown
 generator_version: 3
 hash_algorithm: sha256
-source_hash: 8bf5e7e5f43707a13bed3cbfa078853fdddbdf6a06a43eece07dcfca5e5d55a8
-rendered_hash: 492d03daea2457478403da1cd75a9a72b94e851e639912bf503f68cecf54f7f3
+source_hash: 5580a822c6bf18b1fdf0aa21597f689f77114215fc5b6652318b7f8b7644ecae
+rendered_hash: 283e77ed35c9804d03c5136eeb2f4429b43170196fea33e567a72e3835b8d355
 -->
 
 # ADR-L-0041: Qualified Shared-System Scope and Producer Evidence
@@ -766,6 +766,17 @@ reuse-only establishment, strict declaring-context equality, outcome precedence 
 execution/publication exclusions are unchanged. Acceptance activates this normative
 boundary only; it does not qualify a live provider, execute System interpretation,
 revise AI/ACC candidates or promote any candidate authority.
+
+The owner approved this amendment for architectural admission and merge in
+the Codex task "ADR-Kit v0.14 — System Authority Admission, SEM-06 and Curated
+Content Refinement", PR #223 reviewed head
+9e2eb843627a56453faac6a963ce5bb7206252dd. The attached instruction says
+"The owner supports the local System definition and proposed revision
+authority as written." Approval source is this repository task in
+codex://threads/01a2378d-5d44-74e2-b50a-e7e129134807, attached request SHA-256
+f41df14868cde0efe144c046d629e3e6df2bbc882be25a758c4cf77370153537.
+The repository approver identity egallmann was verified. This records the
+scoped amendment approval. Historical approvals remain in place.
 
 
 ---

@@ -5,7 +5,7 @@ artifact_kind: rendered_adr_markdown
 generator_id: adr-projection-markdown
 generator_version: 3
 hash_algorithm: sha256
-source_hash: 12a2345d9449928ee751782cc32a12505126ad807fbe420d5dc3043460e2f3fe
+source_hash: 6c24c2e0e250918dcd5d87d8ff1d44e0e9363c279f7dd38f429376964f080fb8
 rendered_hash: 1014dffa5d3b19342d3c1511d783d739616a70c6f13bb35731d56533d38c8cc0
 -->
 

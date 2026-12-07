@@ -5,8 +5,8 @@ artifact_kind: rendered_adr_markdown
 generator_id: adr-projection-markdown
 generator_version: 3
 hash_algorithm: sha256
-source_hash: 03cdc8bd2cea9fc080f591cbc3da64eaee26f14d93b435b326c45ff335e2da94
-rendered_hash: 0eaee8a93e49a7a2cbb77b3be283196a3fb685c05a545ce107c386c94166b72e
+source_hash: 5cb5d2fbf4474f4422f6500cfc3d28385a429e8daf0d6b17f85f950bc500eecd
+rendered_hash: 8aff5b4d5bf5765c76ee7b58422a1e839c2dbad87e43f327b0a979470a745300
 -->
 
 # ADR-L-0039: Forward Identity Representation Recipes
@@ -1189,6 +1189,17 @@ AI 1.5 and ACC 1.5 remain unpublished; every frozen AI 1.4 BLOCKED entry remains
 Successor publication and runtime recipe execution require separate work.
 No NM change, materialization, semantic_equivalent, Constructed, public protocol,
 WASM, SDK capability, current SCS, persistence, admission or promotion is enabled.
+
+The owner approved this amendment for architectural admission and merge in
+the Codex task "ADR-Kit v0.14 — System Authority Admission, SEM-06 and Curated
+Content Refinement", PR #223 reviewed head
+9e2eb843627a56453faac6a963ce5bb7206252dd. The attached instruction says
+"The owner supports the local System definition and proposed revision
+authority as written." Approval source is this repository task in
+codex://threads/01a2378d-5d44-74e2-b50a-e7e129134807, attached request SHA-256
+f41df14868cde0efe144c046d629e3e6df2bbc882be25a758c4cf77370153537.
+The repository approver identity egallmann was verified. This records the
+scoped amendment approval. Historical approvals remain in place.
 
 
 ---

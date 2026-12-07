@@ -1072,6 +1072,17 @@ notes: |-
   Successor publication and runtime recipe execution require separate work.
   No NM change, materialization, semantic_equivalent, Constructed, public protocol,
   WASM, SDK capability, current SCS, persistence, admission or promotion is enabled.
+
+  The owner approved this amendment for architectural admission and merge in
+  the Codex task "ADR-Kit v0.14 — System Authority Admission, SEM-06 and Curated
+  Content Refinement", PR #223 reviewed head
+  9e2eb843627a56453faac6a963ce5bb7206252dd. The attached instruction says
+  "The owner supports the local System definition and proposed revision
+  authority as written." Approval source is this repository task in
+  codex://threads/01a2378d-5d44-74e2-b50a-e7e129134807, attached request SHA-256
+  f41df14868cde0efe144c046d629e3e6df2bbc882be25a758c4cf77370153537.
+  The repository approver identity egallmann was verified. This records the
+  scoped amendment approval. Historical approvals remain in place.
 governance:
   approved_by: egallmann
   approved_date: '2026-10-25T20:24:36Z'

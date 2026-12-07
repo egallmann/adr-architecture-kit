@@ -1,8 +1,8 @@
 //! Private allocation planning for one qualified consumer namespace.
 //!
-//! The source adapter must establish each sequence and any admitted incumbent
-//! independently. This planner never reads or writes files, changes canonical
-//! identity, or treats a document's status as evidence of admission.
+//! Both inventories use an independently qualified consumer namespace. The
+//! caller must select the admitted revision through competent authority. The
+//! planner consumes its aliases without treating working status as an approval.
 
 use crate::authoring_construction_basis_v11::is_uuid_v7;
 use std::collections::{BTreeMap, BTreeSet};
@@ -25,7 +25,19 @@ pub(crate) enum Family {
 }
 
 impl Family {
-    fn prefix(self) -> &'static str {
+    pub(crate) const FAMILIES: [Self; 9] = [
+        Self::LogicalAdr,
+        Self::VisionAdr,
+        Self::Decision,
+        Self::Invariant,
+        Self::NormativeProposition,
+        Self::Capability,
+        Self::Boundary,
+        Self::Contract,
+        Self::Gap,
+    ];
+
+    pub(crate) fn prefix(self) -> &'static str {
         match self {
             Self::LogicalAdr => "ADR-L",
             Self::VisionAdr => "ADR-V",
@@ -37,6 +49,21 @@ impl Family {
             Self::Contract => "CONTRACT",
             Self::Gap => "GAP",
         }
+    }
+
+    pub(crate) fn of_unit(ty: &str, alias: &str) -> Option<Self> {
+        Some(match ty {
+            "adr/logical" if alias.starts_with("ADR-V-") => Self::VisionAdr,
+            "adr/logical" => Self::LogicalAdr,
+            "entity/decision" => Self::Decision,
+            "entity/invariant" => Self::Invariant,
+            "entity/normative_proposition" => Self::NormativeProposition,
+            "entity/capability" => Self::Capability,
+            "entity/boundary" => Self::Boundary,
+            "entity/contract" => Self::Contract,
+            "entity/gap" => Self::Gap,
+            _ => return None,
+        })
     }
 
     fn number(self, alias: &str) -> Option<u64> {
@@ -69,7 +96,13 @@ pub(crate) struct Claim<'a> {
     pub(crate) family: Family,
     pub(crate) id: &'a str,
     pub(crate) alias: Option<&'a str>,
-    pub(crate) admitted_incumbent: bool,
+}
+
+/// Alias from the separately selected admitted revision, not a working claim.
+pub(crate) struct AdmittedAlias<'a> {
+    pub(crate) family: Family,
+    pub(crate) id: &'a str,
+    pub(crate) alias: &'a str,
 }
 
 pub(crate) type Watermarks = BTreeMap<Family, u64>;
@@ -86,6 +119,8 @@ pub(crate) struct Plan<'a> {
 pub(crate) enum Conflict<'a> {
     InvalidIdentity(&'a str),
     DuplicateIdentity(&'a str),
+    InvalidAdmittedAlias(&'a str),
+    AdmittedFamilyMismatch(&'a str),
     AmbiguousAlias(Family, u64),
     InvalidWatermark(Family),
     Exhausted(Family),
@@ -93,6 +128,7 @@ pub(crate) enum Conflict<'a> {
 
 pub(crate) fn reconcile<'a>(
     claims: &[Claim<'a>],
+    admitted: &[AdmittedAlias<'a>],
     retained: Option<&Watermarks>,
     policy: Policy,
     mode: Mode,
@@ -105,6 +141,28 @@ pub(crate) fn reconcile<'a>(
         return Err(Conflict::InvalidWatermark(family));
     }
 
+    let mut admitted_by_id = BTreeMap::new();
+    let mut reservations = BTreeMap::new();
+    for incumbent in admitted {
+        if !is_uuid_v7(incumbent.id) {
+            return Err(Conflict::InvalidIdentity(incumbent.id));
+        }
+        if admitted_by_id.insert(incumbent.id, incumbent).is_some() {
+            return Err(Conflict::DuplicateIdentity(incumbent.id));
+        }
+        let value = incumbent
+            .family
+            .number(incumbent.alias)
+            .ok_or(Conflict::InvalidAdmittedAlias(incumbent.id))?;
+        if reservations
+            .insert((incumbent.family, value), incumbent.id)
+            .is_some()
+        {
+            return Err(Conflict::AmbiguousAlias(incumbent.family, value));
+        }
+        let watermark = watermarks.entry(incumbent.family).or_default();
+        *watermark = (*watermark).max(value);
+    }
     let mut identities = BTreeSet::new();
     let mut occupied: BTreeMap<_, Vec<_>> = BTreeMap::new();
     let mut defects = BTreeSet::new();
@@ -118,38 +176,41 @@ pub(crate) fn reconcile<'a>(
             return Err(Conflict::DuplicateIdentity(claim.id));
         }
         let watermark = watermarks.entry(claim.family).or_default();
-        if let Some(value) = claim.alias.and_then(|alias| claim.family.number(alias)) {
+        let observed = claim.alias.and_then(|alias| claim.family.number(alias));
+        if let Some(value) = observed {
             *watermark = (*watermark).max(value);
+        }
+        if let Some(incumbent) = admitted_by_id.get(claim.id) {
+            if incumbent.family != claim.family {
+                return Err(Conflict::AdmittedFamilyMismatch(claim.id));
+            }
+            if claim.alias != Some(incumbent.alias) {
+                defects.insert((claim.family, claim.id));
+            }
+        } else if let Some(value) = observed {
             occupied
                 .entry((claim.family, value))
                 .or_default()
-                .push(claim);
+                .push(claim.id);
         } else {
             defects.insert((claim.family, claim.id));
         }
     }
     for ((family, value), claimants) in occupied {
-        if claimants.len() == 1 {
-            continue;
-        }
-        let incumbents: Vec<_> = claimants
-            .iter()
-            .filter(|claim| claim.admitted_incumbent)
-            .collect();
-        let [incumbent] = incumbents.as_slice() else {
+        if reservations.contains_key(&(family, value)) {
+            defects.extend(claimants.into_iter().map(|id| (family, id)));
+        } else if claimants.len() > 1 {
             return Err(Conflict::AmbiguousAlias(family, value));
-        };
-        defects.extend(
-            claimants
-                .iter()
-                .filter(|claim| claim.id != incumbent.id)
-                .map(|claim| (family, claim.id)),
-        );
+        }
     }
 
     let mut repairs = BTreeMap::new();
     if mode == Mode::PlanRepair {
         for &(family, id) in &defects {
+            if let Some(incumbent) = admitted_by_id.get(id) {
+                repairs.insert(id, incumbent.alias.to_owned());
+                continue;
+            }
             let watermark = watermarks
                 .get_mut(&family)
                 .expect("each defect has a sequence");
@@ -176,39 +237,36 @@ mod tests {
     const B: &str = "019109a0-b1c2-7def-8a00-1122334455a2";
     const C: &str = "019109a0-b1c2-7def-8a00-1122334455a3";
 
-    fn claim(
-        family: Family,
-        id: &'static str,
-        alias: Option<&'static str>,
-        admitted_incumbent: bool,
-    ) -> Claim<'static> {
-        Claim {
-            family,
-            id,
-            alias,
-            admitted_incumbent,
-        }
+    fn claim(family: Family, id: &'static str, alias: Option<&'static str>) -> Claim<'static> {
+        Claim { family, id, alias }
     }
 
     #[test]
     fn policies_reconcile_per_family_and_recover_a_missing_register() {
         use Family::*;
         let claims = [
-            claim(LogicalAdr, A, Some("ADR-L-9999"), true),
-            claim(LogicalAdr, B, None, false),
-            claim(Decision, C, Some("DEC-9000"), true),
+            claim(LogicalAdr, A, Some("ADR-L-9999")),
+            claim(LogicalAdr, B, None),
+            claim(Decision, C, Some("DEC-9000")),
         ];
         let retained = Watermarks::from([(LogicalAdr, 15_000), (Decision, 12), (Gap, 20)]);
         let inventory = reconcile(
             &claims,
+            &[],
             Some(&retained),
             Policy::default(),
             Mode::PlanRepair,
         )
         .unwrap();
-        let observed =
-            reconcile(&claims, Some(&retained), Policy::Observed, Mode::PlanRepair).unwrap();
-        let recovered = reconcile(&claims, None, Policy::Inventory, Mode::PlanRepair).unwrap();
+        let observed = reconcile(
+            &claims,
+            &[],
+            Some(&retained),
+            Policy::Observed,
+            Mode::PlanRepair,
+        )
+        .unwrap();
+        let recovered = reconcile(&claims, &[], None, Policy::Inventory, Mode::PlanRepair).unwrap();
         assert_eq!(
             inventory.repairs,
             BTreeMap::from([(B, "ADR-L-15001".into())])
@@ -224,18 +282,26 @@ mod tests {
         assert_eq!(observed.watermarks, recovered.watermarks);
         assert!(recovered.register_missing);
         assert!(!observed.register_missing);
-        let check = reconcile(&claims, Some(&retained), Policy::Inventory, Mode::Check).unwrap();
+        let check = reconcile(
+            &claims,
+            &[],
+            Some(&retained),
+            Policy::Inventory,
+            Mode::Check,
+        )
+        .unwrap();
         assert_eq!(check.defects, [B]);
         assert!(check.repairs.is_empty());
         assert_eq!(check.watermarks[&LogicalAdr], 15_000);
         assert_eq!(retained[&LogicalAdr], 15_000);
         let repaired = [
-            claim(LogicalAdr, A, Some("ADR-L-9999"), true),
-            claim(LogicalAdr, B, Some("ADR-L-15001"), false),
-            claim(Decision, C, Some("DEC-9000"), true),
+            claim(LogicalAdr, A, Some("ADR-L-9999")),
+            claim(LogicalAdr, B, Some("ADR-L-15001")),
+            claim(Decision, C, Some("DEC-9000")),
         ];
         let repeated = reconcile(
             &repaired,
+            &[],
             Some(&inventory.watermarks),
             Policy::Inventory,
             Mode::PlanRepair,
@@ -249,36 +315,116 @@ mod tests {
     fn only_an_admitted_incumbent_resolves_alias_ownership() {
         use Family::Decision;
         let mut claims = [
-            claim(Decision, C, Some("DEC-10000\n"), false),
-            claim(Decision, B, Some("DEC-9999"), false),
-            claim(Decision, A, Some("DEC-9999"), true),
+            claim(Decision, C, Some("DEC-10000\n")),
+            claim(Decision, B, Some("DEC-9999")),
+            claim(Decision, A, Some("DEC-9999")),
         ];
-        let first = reconcile(&claims, None, Policy::Inventory, Mode::PlanRepair).unwrap();
+        let admitted = [AdmittedAlias {
+            family: Decision,
+            id: A,
+            alias: "DEC-9999",
+        }];
+        let first = reconcile(
+            &claims,
+            &admitted,
+            None,
+            Policy::Inventory,
+            Mode::PlanRepair,
+        )
+        .unwrap();
         claims.reverse();
         assert_eq!(
             first,
-            reconcile(&claims, None, Policy::Inventory, Mode::PlanRepair).unwrap()
+            reconcile(
+                &claims,
+                &admitted,
+                None,
+                Policy::Inventory,
+                Mode::PlanRepair
+            )
+            .unwrap()
         );
         assert_eq!(
             first.repairs,
             BTreeMap::from([(B, "DEC-10000".into()), (C, "DEC-10001".into())])
         );
-        claims[0].admitted_incumbent = false;
         assert_eq!(
-            reconcile(&claims, None, Policy::Inventory, Mode::PlanRepair),
+            reconcile(&claims, &[], None, Policy::Inventory, Mode::PlanRepair),
             Err(Conflict::AmbiguousAlias(Decision, 9999))
         );
-        claims[0].admitted_incumbent = true;
-        claims[1].admitted_incumbent = true;
+        let competing = [
+            AdmittedAlias {
+                family: Decision,
+                id: A,
+                alias: "DEC-9999",
+            },
+            AdmittedAlias {
+                family: Decision,
+                id: B,
+                alias: "DEC-9999",
+            },
+        ];
         assert_eq!(
-            reconcile(&claims, None, Policy::Inventory, Mode::PlanRepair),
+            reconcile(
+                &claims,
+                &competing,
+                None,
+                Policy::Inventory,
+                Mode::PlanRepair
+            ),
             Err(Conflict::AmbiguousAlias(Decision, 9999))
         );
         claims[1].id = A;
         assert_eq!(
-            reconcile(&claims, None, Policy::Inventory, Mode::PlanRepair),
+            reconcile(
+                &claims,
+                &admitted,
+                None,
+                Policy::Inventory,
+                Mode::PlanRepair
+            ),
             Err(Conflict::DuplicateIdentity(A))
         );
+    }
+
+    #[test]
+    fn retains_admitted_aliases_even_when_working_revisions_omit_or_change_them() {
+        use Family::Decision;
+        let admitted = [AdmittedAlias {
+            family: Decision,
+            id: A,
+            alias: "DEC-9999",
+        }];
+        for alias in [None, Some("DEC-0001"), Some("DEC-12000"), Some("DEC-09999")] {
+            let claims = [
+                claim(Decision, A, alias),
+                claim(Decision, B, Some("DEC-9999")),
+            ];
+            let check = reconcile(&claims, &admitted, None, Policy::Observed, Mode::Check).unwrap();
+            assert_eq!(check.defects, [A, B]);
+            assert!(check.repairs.is_empty());
+            let repair =
+                reconcile(&claims, &admitted, None, Policy::Observed, Mode::PlanRepair).unwrap();
+            assert_eq!(repair.repairs[A], "DEC-9999");
+            assert_eq!(
+                repair.repairs[B],
+                if alias == Some("DEC-12000") {
+                    "DEC-12001"
+                } else {
+                    "DEC-10000"
+                }
+            );
+        }
+        let absent = reconcile(
+            &[claim(Decision, B, Some("DEC-9999"))],
+            &admitted,
+            None,
+            Policy::Observed,
+            Mode::PlanRepair,
+        )
+        .unwrap();
+        assert_eq!(absent.repairs, BTreeMap::from([(B, "DEC-10000".into())]));
+        assert_eq!(admitted[0].alias, "DEC-9999");
     }
 
     #[test]
@@ -322,18 +468,19 @@ mod tests {
             }
         }
         let claims = [
-            claim(Invariant, A, Some("INV-9007199254740991"), true),
-            claim(Invariant, B, None, false),
+            claim(Invariant, A, Some("INV-9007199254740991")),
+            claim(Invariant, B, None),
         ];
         assert_eq!(
-            reconcile(&claims, None, Policy::Inventory, Mode::PlanRepair),
+            reconcile(&claims, &[], None, Policy::Inventory, Mode::PlanRepair),
             Err(Conflict::Exhausted(Invariant))
         );
-        let missing = [claim(Gap, A, None, false)];
-        let first = reconcile(&missing, None, Policy::Inventory, Mode::PlanRepair).unwrap();
+        let missing = [claim(Gap, A, None)];
+        let first = reconcile(&missing, &[], None, Policy::Inventory, Mode::PlanRepair).unwrap();
         assert_eq!(first.repairs, BTreeMap::from([(A, "GAP-0001".into())]));
         assert_eq!(
             reconcile(
+                &[],
                 &[],
                 Some(&Watermarks::from([(Invariant, MAX_ALIAS + 1)])),
                 Policy::Inventory,

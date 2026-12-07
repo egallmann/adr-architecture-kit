@@ -5,7 +5,7 @@ import { executeSemanticCoreRequest } from "./core.js";
 
 const profile = "expanded-alias-candidate";
 const artifacts = ["index", "entities", "relationships", "unresolved"] as const;
-type Operation = "validate_authoring" | "construct_authoring_set" | "compile_architecture" | "open_repository";
+type Operation = "validate_authoring" | "construct_authoring_set" | "compile_architecture" | "open_repository" | "prepare_curated_sources";
 
 export async function executeExpandedAliasQualification(
   operation: Operation,

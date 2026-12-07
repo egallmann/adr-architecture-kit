@@ -27,6 +27,8 @@ const sourceSet = (snapshot) => {
   current.supersedes = [prior.id];
   prior.superseded_by = current.id;
   prior.status = "superseded";
+  current.decisions[0].supersedes = [prior.decisions[0].id];
+  current.decisions[1].refines = [prior.decisions[0].id];
   return result;
 };
 const sources = sourceSet("accepted");
@@ -115,6 +117,11 @@ const predecessor = output.model.entities.find(({ id }) => id === proposed[1].do
 assert.deepEqual(root.metadata.semantic_extensions["adr/logical#/supersedes"], [predecessor.id]);
 assert.equal(predecessor.metadata.semantic_extensions["adr/logical#/superseded_by"], root.id);
 assert.equal(predecessor.lifecycle_stage, "superseded");
+const [replacement, refinement] = proposed[0].document.decisions.map(
+  ({ id }) => output.model.entities.find((entry) => entry.id === id),
+);
+assert.deepEqual(replacement.metadata.semantic_extensions["entity/decision#/supersedes"], [proposed[1].document.decisions[0].id]);
+assert.deepEqual(refinement.metadata.semantic_extensions["entity/decision#/refines"], [proposed[1].document.decisions[0].id]);
 assert.deepEqual(output.model.relationships, []);
 for (const expected of Object.values(constituents).flat()) {
   const observed = output.model.entities.find(({ id }) => id === expected.id);
@@ -152,8 +159,8 @@ function canonical(value) {
 const digest = (value) => "sha256:" + createHash("sha256").update(canonical(value)).digest("hex");
 const inconsistent = structuredClone(output.artifacts);
 const entities = JSON.parse(inconsistent["expanded-candidate-entities.json"]);
-const rehashedPredecessor = entities.entities.find(({ id }) => id === predecessor.id);
-rehashedPredecessor.metadata.semantic_extensions["adr/logical#/superseded_by"] = proposed[0].document.decisions[0].id;
+const rehashedRefinement = entities.entities.find(({ id }) => id === refinement.id);
+rehashedRefinement.metadata.semantic_extensions["entity/decision#/refines"] = [predecessor.id];
 const model = { ...structuredClone(output.model), entities: entities.entities };
 delete model.fingerprint;
 const rehashedIndex = JSON.parse(inconsistent["expanded-candidate-index.json"]);

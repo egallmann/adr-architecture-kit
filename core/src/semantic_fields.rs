@@ -480,9 +480,14 @@ pub(crate) fn verify(
             findings.extend(rejected(id, "Changed type/source/identity qualification"));
         }
         let mut count = 0;
-        for (name, value) in original.value.as_object().into_iter().flatten() {
+        let expanded_system = cfg!(any(test, feature = "expanded-alias-candidate"))
+            && ty == "adr/physical-system"
+            && text(
+                get(&original.row, "source_schema"),
+                "canonical_resource_key",
+            ) == "authoring/1.8/schema/adr-physical-system.schema";
+        for (path, value) in fields::source_fields(&original.value, expanded_system) {
             count += 1;
-            let path = format!("/{}", name.replace('~', "~0").replace('/', "~1"));
             let f = match p.engine.field(ty, &path) {
                 Ok(f) => f,
                 Err(e) => {
@@ -576,6 +581,8 @@ pub(crate) fn verify(
                     }
                 }
                 ("deterministic_ceremony", "no_normalized_value") => {}
+                ("compatibility_projection", "compatibility_projection")
+                    if expanded_system && path == "/component_topology/relationships" => {}
                 // No selected source in this slice can authorize compatibility
                 // endpoint resolution or an invented declared-absence rule.
                 _ => findings.extend(unavailable(

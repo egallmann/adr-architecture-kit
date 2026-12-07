@@ -240,12 +240,37 @@ assert.equal(priorSystem.lifecycle_stage, "accepted");
 assert.equal(revisedSystem.lifecycle_stage, "proposed");
 assert.equal(revisedSystem.alias_id, physicalRoot.system.alias_id);
 assert.equal(revisedSystem.metadata.ai_lifecycle_provenance.declaring_adr_id, physicalRoot.id);
+const [topology] = physicalOutput.model.relationships;
+const [fromComponent, toComponent] = physicalProposed[2].document.component_specifications;
+assert.equal(topology.record_kind, "compatibility");
+assert.equal(topology.from_entity_id, fromComponent.id);
+assert.equal(topology.to_entity_id, toComponent.id);
+assert.equal(topology.relationship_type, "writes_to");
+assert.equal(topology.source_owner_id, physicalRoot.id);
+assert.deepEqual(topology.evidence, physicalRoot.component_topology.relationships);
+const alteredPhysical = structuredClone(physicalOutput.artifacts);
+const relationshipRegistry = JSON.parse(alteredPhysical["expanded-candidate-relationships.json"]);
+relationshipRegistry.relationships[0].to_entity_id = fromComponent.id;
+const physicalIndex = JSON.parse(alteredPhysical["expanded-candidate-index.json"]);
+const alteredModel = { ...physicalOutput.model, relationships: relationshipRegistry.relationships };
+delete alteredModel.fingerprint;
+physicalIndex.model.fingerprint = digest(alteredModel);
+physicalIndex.registries.relationships = digest(relationshipRegistry);
+alteredPhysical["expanded-candidate-relationships.json"] = canonical(relationshipRegistry) + "\n";
+alteredPhysical["expanded-candidate-index.json"] = canonical(physicalIndex) + "\n";
+const [invalidTopology] = await both([
+  { directory: await writeBundle("rehashed-topology", alteredPhysical), authority },
+]);
+assert.equal(invalidTopology.outcome, "Rejected");
+assert.match(invalidTopology.message, /topology relationship disagrees with owner, projection or provenance/);
 const evidence = {
   physical: {
     independently_equal_ledger_entries: physicalOutput.equal_semantic_ledger_entries,
     qualified_destinations: physicalOutput.qualified_destinations,
     entity_types: [...new Set(physicalOutput.model.entities.map(({ entity_type }) => entity_type))],
     source_roots: physicalOutput.candidate_basis.roots.length,
+    compatibility_relationships: physicalOutput.model.relationships.length,
+    rehashed_wrong_endpoint: invalidTopology.outcome,
     model_fingerprint: physicalOutput.model.fingerprint,
   },
   ledger_entries: output.equal_semantic_ledger_entries,

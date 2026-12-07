@@ -513,6 +513,19 @@ mod tests {
         let reopened = call("open_repository", json!({"artifacts": result["artifacts"]}));
         assert_eq!(reopened["result"]["model"], result["model"]);
 
+        let mut missing_topology_key = sources.clone();
+        missing_topology_key[1]["document"]["data_flows"][0]["path"] = json!(["TOPO-MISSING"]);
+        let unresolved = call(
+            "compile_architecture",
+            json!({"sources": missing_topology_key}),
+        );
+        assert_eq!(unresolved["outcome"], "Unresolved", "{unresolved}");
+        assert_eq!(
+            unresolved["diagnostics"][0]["semantic_key"],
+            "entity/data_flow#/path"
+        );
+        assert!(unresolved.get("result").is_none());
+
         let mut change_identity = request;
         change_identity["system"]["id"] = json!("019109a0-b1c2-7def-8a00-1122334455ff");
         let rejected = call("construct_authoring_set", change_identity);

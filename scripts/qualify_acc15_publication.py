@@ -661,6 +661,14 @@ def qualify_expanded_binding(root: Path, value: dict[str, Any]) -> None:
         "changed_expanded_np_composition_semantics",
     )
     require(
+        read(root, AI + "expanded-normalized-envelope")["local_system_definition"]["source_pointer"] == "/system"
+        and read(root, "authoring/1.8/schema/adr-physical-system.schema")["properties"]["system"]
+        == {"$ref": "adr-common.schema.json#/definitions/system"},
+        "missing_exact_local_system_occurrence",
+    )
+    system_role = AI + "expanded-normalized-envelope"
+    system_parent = "authoring/1.8/schema/adr-physical-system.schema"
+    require(
         value == {
             "resource": PREFIX + EXPANDED_BINDING,
             "profile": "expanded-alias-candidate",
@@ -668,7 +676,14 @@ def qualify_expanded_binding(root: Path, value: dict[str, Any]) -> None:
             "inherited_binding": qualification(root, table, "/rows/0"),
             "source_transition": {"from": "accepted", "to": "proposed", "identity": "preserve"},
             "binding": row,
-            "semanticDependencies": sorted({table, coverage, parent, child, adc_key, fields}),
+            "local_system_revision": {
+                "defining_role": qualification(root, system_role, "/local_system_definition"),
+                "parent_schema": qualification(root, system_parent),
+                "child_schema": qualification(root, child, "/definitions/system"),
+                "parent_property": "system",
+                "composition": "replace_exact_direct_system_preserving_identity_and_owner",
+            },
+            "semanticDependencies": sorted({table, coverage, parent, child, adc_key, fields, system_role, system_parent}),
         },
         "changed_expanded_composition_profile",
     )

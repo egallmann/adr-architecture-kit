@@ -14,12 +14,38 @@ const ENTITY_SCHEMA: &str = "normalized-model/2.5/schema/normalized-entity.schem
 const MODEL_SCHEMA: &str = "normalized-model/2.5/schema/normalized-architecture-model.schema";
 pub(crate) const RECIPE_KEY: &str = RECIPES;
 
+pub(crate) fn normalized_type(entity: &Json) -> Option<String> {
+    Some(match text(entity, "entity_type") {
+        "adr" => match text(get(entity, "canonical_source"), "source_type") {
+            "logical_adr" => "adr/logical",
+            "physical-system_adr" => "adr/physical-system",
+            "physical-component_adr" => "adr/physical-component",
+            _ => return None,
+        }
+        .into(),
+        kind if !kind.is_empty() => format!("entity/{kind}"),
+        _ => return None,
+    })
+}
+
 // Only ordinary reference-valued fields selected for this profile. A reference
 // keeps its source owner and never creates a canonical relationship occurrence.
 const REFERENCES: &[(&str, &str, &str, &str)] = &[
     ("adr/logical", "related_adrs", "", "adr"),
     ("adr/logical", "supersedes", "", "adr"),
     ("adr/logical", "superseded_by", "", "adr"),
+    ("adr/physical-system", "related_adrs", "", "adr"),
+    ("adr/physical-system", "supersedes", "", "adr"),
+    ("adr/physical-system", "superseded_by", "", "adr"),
+    ("adr/physical-component", "related_adrs", "", "adr"),
+    ("adr/physical-component", "supersedes", "", "adr"),
+    ("adr/physical-component", "superseded_by", "", "adr"),
+    (
+        "entity/system_boundary",
+        "exposed_interfaces",
+        "exposed_interfaces",
+        "entity/interface",
+    ),
     (
         "adr/physical-system",
         "implements_logical",
@@ -43,9 +69,21 @@ const REFERENCES: &[(&str, &str, &str, &str)] = &[
     ("entity/decision", "enables_capabilities", "", "capability"),
     ("entity/decision", "refines", "", "decision"),
     ("entity/decision", "supersedes", "", "decision"),
+    (
+        "entity/decision",
+        "governs_components",
+        "",
+        "entity/component",
+    ),
     ("entity/invariant", "upheld_by_decisions", "", "decision"),
     ("entity/invariant", "supersedes", "", ""),
     ("entity/capability", "enabled_by_decisions", "", "decision"),
+    (
+        "entity/capability",
+        "implemented_by_components",
+        "",
+        "entity/component",
+    ),
     ("entity/contract", "parties", "", ""),
     ("entity/gap", "affects", "", ""),
     (
@@ -62,8 +100,6 @@ const DEFERRED_REFERENCES: &[&str] = &[
     "supersedes",
     "superseded_by",
     "refines",
-    "governs_components",
-    "implemented_by_components",
 ];
 
 pub(crate) fn reference_findings<'a>(
@@ -270,12 +306,16 @@ fn project(
     if s.basis().artifacts.is_empty()
         || s.basis().artifacts.iter().any(|artifact| {
             text(&artifact.source_contract, "version") != "1.8"
-                || artifact.source_schema.canonical_resource_key
-                    != "authoring/1.8/schema/adr-logical.schema"
+                || !matches!(
+                    artifact.source_schema.canonical_resource_key.as_str(),
+                    "authoring/1.8/schema/adr-logical.schema"
+                        | "authoring/1.8/schema/adr-physical-system.schema"
+                        | "authoring/1.8/schema/adr-physical-component.schema"
+                )
         })
     {
         return Err(
-            "Expanded normalized output requires the selected logical source profile".into(),
+            "Expanded normalized output requires an exact selected Authoring 1.8 document".into(),
         );
     }
     let resources = q.resources();
@@ -387,7 +427,7 @@ fn project(
                 .owner
                 .as_ref()
                 .ok_or("proposition lacks a declaring ADR")?;
-            if owner_type != "adr/logical"
+            if owner_type != &root.selection.semantic_type
                 || owner_id != text(&root.value, "id")
                 || membership != "/normative_propositions/*"
                 || !array(&root.value, "normative_propositions").contains(&unit.value)

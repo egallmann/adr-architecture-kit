@@ -68,6 +68,14 @@ EXPANDED_SCOPE = (
     "entity/contract",
     "entity/gap",
     "entity/evidence_expectation",
+    "adr/physical-system",
+    "adr/physical-component",
+    "entity/system",
+    "entity/component",
+    "entity/interface",
+    "entity/system_boundary",
+    "entity/data_flow",
+    "entity/implementation_decision",
 )
 EXPANDED_RESOURCES = (
     ENVELOPE,
@@ -789,6 +797,13 @@ def qualify_expanded_envelope(root: Path, raw: dict[str, Any]) -> int:
         require(required & blocked == fields.keys(), "incorrect_envelope_destination_scope")
         expected.update({(ty, dest): op for dest, op in fields.items()})
     envelope = raw[ENVELOPE]
+    owner = PREFIX + EXPANDED_OWNERSHIP
+    system_owner = next(
+        index for index, row in enumerate(raw[EXPANDED_OWNERSHIP]["rows"])
+        if row["rule_id"] == "declaring-lifecycle.adr-physical-system.system"
+    )
+    physical_system = EXPANDED_AUTHORING + "adr-physical-system.schema"
+    common = EXPANDED_AUTHORING + "adr-common.schema"
     require(
         set(envelope)
         == {
@@ -800,12 +815,27 @@ def qualify_expanded_envelope(root: Path, raw: dict[str, Any]) -> int:
             "semanticDependencies",
             "catalog",
             "normalized_entity",
+            "local_system_definition",
         }
         and envelope["basis"] == "exact_sealed_source_and_independently_verified_authored_fields"
-        and set(envelope["semanticDependencies"]) == {normalized_key, PREFIX + CATALOG}
+        and set(envelope["semanticDependencies"]) == {
+            normalized_key, PREFIX + CATALOG, owner, CONTEXT, physical_system, common
+        }
         and envelope["catalog"] == qualification(root, PREFIX + CATALOG)
         and envelope["normalized_entity"] == qualification(root, normalized_key),
         "changed_envelope_authority",
+    )
+    require(
+        envelope["local_system_definition"] == {
+            "context": qualification(root, CONTEXT),
+            "declaring_source": qualification(root, physical_system),
+            "defining_occurrence": qualification(root, common, "/definitions/system"),
+            "ownership_rule": qualification(root, owner, f"/rows/{system_owner}"),
+            "source_role": "authoring_document",
+            "source_pointer": "/system",
+            "competent_scope": "exact_detached_source_basis",
+        },
+        "changed_local_system_defining_role",
     )
     actual = {(r["semantic_type"], r["destination"]): r["operation"] for r in envelope["rows"]}
     require(
@@ -947,12 +977,18 @@ def qualify_expanded_source(root: Path, raw: dict[str, Any]) -> None:
                 PREFIX + ENVELOPE,
                 EXPANDED_AUTHORING + "adr-logical.schema",
                 EXPANDED_AUTHORING + "adr-common.schema",
+                EXPANDED_AUTHORING + "adr-physical-system.schema",
+                EXPANDED_AUTHORING + "adr-physical-component.schema",
             ],
             "required_scope": list(EXPANDED_SCOPE),
             "alias_cases": ALIAS_CASES,
             "literal_lifecycle": ["accepted", "proposed"],
             "envelope": qualification(root, PREFIX + ENVELOPE),
             "root_schema": qualification(root, EXPANDED_AUTHORING + "adr-logical.schema"),
+            "physical_root_schemas": [
+                qualification(root, EXPANDED_AUTHORING + "adr-physical-system.schema"),
+                qualification(root, EXPANDED_AUTHORING + "adr-physical-component.schema"),
+            ],
             "proposition_schema": qualification(
                 root, EXPANDED_AUTHORING + "adr-common.schema", "/definitions/normative_proposition"
             ),

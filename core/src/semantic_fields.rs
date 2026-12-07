@@ -549,7 +549,7 @@ pub(crate) fn verify(
                 }
                 ("direct_semantic_value", "child_membership") => {
                     extensions.insert(key.into());
-                    let ids = if cfg!(feature = "expanded-alias-candidate")
+                    let ids = if cfg!(any(test, feature = "expanded-alias-candidate"))
                         && key == "adr/physical-system#/system"
                         && text(
                             get(&original.row, "source_schema"),

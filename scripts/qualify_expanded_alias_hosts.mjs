@@ -205,7 +205,49 @@ assert.equal(rehashed.outcome, "Rejected");
 assert.match(rehashed.message, /repository reference closure:.*ineligible type/);
 const artifactHashes = Object.fromEntries(Object.entries(output.artifacts).map(([name, body]) =>
   [name, createHash("sha256").update(body).digest("hex")]));
+const physical = await readJson(new URL("expanded-physical-sources.json", paths));
+const [physicalBasis] = await both([
+  { operation: "compile_architecture", authority, request: { sources: physical } },
+]);
+assert.equal(physicalBasis.success, true, JSON.stringify(physicalBasis));
+const physicalProposed = structuredClone(physical);
+const physicalRoot = physicalProposed[1].document;
+physicalRoot.status = "proposed";
+physicalRoot.context = "Keep malformed input distinct from a negative verification result.";
+physicalRoot.system.alias_name = "verification-service";
+const [physicalRevision, independentlyAuthored] = await both([
+  { operation: "construct_authoring_set", authority, request: {
+    sources: physical, accepted_digest: physicalBasis.result.source_basis.digest,
+    root_id: physicalRoot.id, context: physicalRoot.context, system: physicalRoot.system,
+  } },
+  { operation: "compile_architecture", authority, request: { sources: physicalProposed } },
+]);
+assert.equal(physicalRevision.success, true, JSON.stringify(physicalRevision));
+assert.equal(independentlyAuthored.success, true, JSON.stringify(independentlyAuthored));
+const physicalOutput = physicalRevision.result;
+assert.equal(physicalOutput.outcome, "Constructed");
+assert.deepEqual(physicalOutput.accepted_basis, physicalBasis.result.source_basis);
+assert.deepEqual(physicalOutput.candidate_basis, independentlyAuthored.result.source_basis);
+assert.deepEqual(physicalOutput.artifacts, independentlyAuthored.result.artifacts);
+const [physicalOpened] = await both([
+  { directory: await writeBundle("constructed-physical", physicalOutput.artifacts), authority },
+]);
+assert.equal(physicalOpened.success, true, JSON.stringify(physicalOpened));
+assert.deepEqual(physicalOpened.result.model, physicalOutput.model);
+const priorSystem = physicalBasis.result.model.entities.find(({ id }) => id === physicalRoot.system.id);
+const revisedSystem = physicalOutput.model.entities.find(({ id }) => id === physicalRoot.system.id);
+assert.equal(priorSystem.lifecycle_stage, "accepted");
+assert.equal(revisedSystem.lifecycle_stage, "proposed");
+assert.equal(revisedSystem.alias_id, physicalRoot.system.alias_id);
+assert.equal(revisedSystem.metadata.ai_lifecycle_provenance.declaring_adr_id, physicalRoot.id);
 const evidence = {
+  physical: {
+    independently_equal_ledger_entries: physicalOutput.equal_semantic_ledger_entries,
+    qualified_destinations: physicalOutput.qualified_destinations,
+    entity_types: [...new Set(physicalOutput.model.entities.map(({ entity_type }) => entity_type))],
+    source_roots: physicalOutput.candidate_basis.roots.length,
+    model_fingerprint: physicalOutput.model.fingerprint,
+  },
   ledger_entries: output.equal_semantic_ledger_entries,
   qualified_destinations: output.qualified_destinations,
   entity_count: output.model.entities.length,

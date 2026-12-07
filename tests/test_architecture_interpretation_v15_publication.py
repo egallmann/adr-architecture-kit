@@ -70,7 +70,7 @@ def test_independent_authority_and_derived_accounting() -> None:
         "semantic_types": 27,
         "output_branches": 6,
         "output_accounting": {"QUALIFIED": 240, "BLOCKED": 215},
-        "expanded_envelope_definitions": 39,
+        "expanded_envelope_definitions": 71,
         "transitions": {"/alias_ref": 18, "/created_at": 18, "/uri": 18},
         "literal_string_copy_rules": 26,
         "active_blocker_categories": 11,

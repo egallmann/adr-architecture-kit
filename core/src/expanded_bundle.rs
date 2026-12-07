@@ -4,7 +4,7 @@ use crate::{
     authoring_construction_v12::{array, at, text},
     candidate_authority::{Qualification, Status},
     expanded_candidate::PROFILE,
-    expanded_normalization::{reference_findings, Output},
+    expanded_normalization::{normalized_type, reference_findings, Output, RECIPE_KEY},
     materialization, object, schema_validation, string, Json,
 };
 use std::collections::BTreeMap;
@@ -156,25 +156,20 @@ pub(crate) fn reopen(authority: &Qualification, bundle: &Json) -> Result<Json, S
             return Err("invalid literal canonical identity presentation".into());
         }
         let kind = text(entity, "entity_type");
-        let (ty, schema_name, pointer) = match kind {
-            "adr" => (
-                "adr/logical".into(),
-                "adr-logical",
-                "/properties/alias_id".into(),
-            ),
-            "decision"
-            | "invariant"
-            | "capability"
-            | "boundary"
-            | "contract"
-            | "gap"
-            | "evidence_expectation"
-            | "normative_proposition" => (
-                format!("entity/{kind}"),
-                "adr-common",
+        let ty = normalized_type(entity).ok_or("invalid repository source type")?;
+        if !array(&authority.resources()[RECIPE_KEY], "rows")
+            .iter()
+            .any(|row| text(row, "semantic_type") == ty)
+        {
+            return Err("repository entity is outside the qualified source profile".into());
+        }
+        let (schema_name, pointer) = if let Some(adr_type) = ty.strip_prefix("adr/") {
+            (format!("adr-{adr_type}"), "/properties/alias_id".into())
+        } else {
+            (
+                "adr-common".into(),
                 format!("/definitions/{kind}/properties/alias_id"),
-            ),
-            _ => return Err("repository entity is outside the qualified source profile".into()),
+            )
         };
         let fields = entity.as_object().ok_or("invalid normalized entity")?;
         let fingerprint = if kind == "normative_proposition" {
@@ -192,11 +187,16 @@ pub(crate) fn reopen(authority: &Qualification, bundle: &Json) -> Result<Json, S
                 .iter()
                 .all(|field| at(root_source, &[*field]) == at(source, &[*field]))
         };
-        let is_member = |root: &Json, property: &str| {
-            let key = format!("adr/logical#/{property}");
-            array(at(root, &["metadata", "semantic_extensions"]), &key)
+        let is_member = |parent: &Json, property: &str, child: &Json| {
+            let Some(parent_type) = normalized_type(parent) else {
+                return false;
+            };
+            let key = format!("{parent_type}#/{property}");
+            array(at(parent, &["metadata", "semantic_extensions"]), &key)
                 .iter()
-                .any(|member| member == at(entity, &["id"]))
+                .filter(|member| *member == at(child, &["id"]))
+                .count()
+                == 1
         };
         match kind {
             "adr" => (),
@@ -205,7 +205,7 @@ pub(crate) fn reopen(authority: &Qualification, bundle: &Json) -> Result<Json, S
                 if !entities.iter().any(|target| {
                     text(target, "entity_type") == "adr"
                         && same_source(target)
-                        && is_member(target, "normative_propositions")
+                        && is_member(target, "normative_propositions", entity)
                         && ["id", "alias_id", "alias_name"]
                             .iter()
                             .all(|field| at(target, &[*field]) == at(owner, &[*field]))
@@ -215,21 +215,40 @@ pub(crate) fn reopen(authority: &Qualification, bundle: &Json) -> Result<Json, S
             }
             _ => {
                 let owner = at(entity, &["metadata", "ai_lifecycle_provenance"]);
+                let declaring_type = text(owner, "declaring_adr_semantic_type");
                 let rule = array(ownership, "rows")
                     .iter()
                     .find(|row| {
-                        text(row, "declaring_adr_semantic_type") == "adr/logical"
+                        text(row, "declaring_adr_semantic_type") == declaring_type
                             && text(row, "child_semantic_type") == ty
+                            && at(row, &["rule_id"]) == at(owner, &["ownership_rule", "rule_id"])
                     })
                     .ok_or("missing exact entity ownership rule")?;
-                let property = text(rule, "source_instance_pattern")
-                    .strip_prefix('/')
-                    .and_then(|path| path.strip_suffix("/*"))
-                    .ok_or("unexpected ownership pattern in logical profile")?;
+                let path: Vec<_> = text(rule, "source_instance_pattern")
+                    .trim_start_matches('/')
+                    .split('/')
+                    .collect();
                 if !entities.iter().any(|target| {
                     text(target, "entity_type") == "adr"
+                        && normalized_type(target).as_deref() == Some(declaring_type)
                         && same_source(target)
-                        && is_member(target, property)
+                        && match path.as_slice() {
+                            [slot] | [slot, "*"] => is_member(target, slot, entity),
+                            [outer, "*", inner, "*"] => {
+                                entities
+                                    .iter()
+                                    .filter(|parent| {
+                                        normalized_type(parent).as_deref()
+                                            == Some(text(rule, "parent_semantic_type"))
+                                            && same_source(parent)
+                                            && is_member(target, outer, parent)
+                                            && is_member(parent, inner, entity)
+                                    })
+                                    .count()
+                                    == 1
+                            }
+                            _ => false,
+                        }
                         && at(target, &["id"]) == at(owner, &["declaring_adr_id"])
                         && at(target, &["lifecycle_stage"]) == at(entity, &["lifecycle_stage"])
                         && &lifecycle_carrier_for(

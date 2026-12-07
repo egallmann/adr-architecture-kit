@@ -534,6 +534,43 @@ fn qualify_row(
 
 pub(crate) const EXPANDED_BINDING: &str = "authoring-construction/1.5/expanded-composition-binding";
 
+#[cfg(any(test, feature = "expanded-alias-candidate"))]
+pub(crate) fn expanded_system_binding<'a>(
+    qualified: &'a crate::candidate_authority::Qualification,
+    definition: &Json,
+) -> Option<&'a Json> {
+    if qualified.status() != crate::candidate_authority::Status::AuthorityQualified
+        || !qualified.authorities().iter().any(|authority| {
+            authority.family == "authoring-construction"
+                && authority.fingerprint == text(definition, "semanticContractFingerprint")
+        })
+    {
+        return None;
+    }
+    let sealed = qualified.resources();
+    let resource = sealed.get(EXPANDED_BINDING)?;
+    let row = resource.get("local_system_revision")?;
+    let basis = row.get("defining_role")?;
+    let rule = sealed
+        .get(text(basis, "canonical_resource_key"))?
+        .get("local_system_definition")?;
+    let transition = at(resource, &["source_transition"]);
+    (text(resource, "profile") == "expanded-alias-candidate"
+        && text(transition, "from") == "accepted"
+        && text(transition, "to") == "proposed"
+        && text(transition, "identity") == "preserve"
+        && qualified_resource(definition, sealed, at(resource, &["source_coverage"]))
+        && qualified_resource(definition, sealed, basis)
+        && text(basis, "canonical_resource_key")
+            == "architecture-interpretation/1.5/expanded-normalized-envelope"
+        && text(basis, "schema_pointer") == "/local_system_definition"
+        && at(row, &["parent_schema"]) == at(rule, &["declaring_source"])
+        && at(row, &["child_schema"]) == at(rule, &["defining_occurrence"])
+        && text(row, "parent_property") == "system"
+        && text(row, "composition") == "replace_exact_direct_system_preserving_identity_and_owner")
+        .then_some(row)
+}
+
 pub(crate) fn expanded_np_binding<'a>(
     qualified: &'a crate::candidate_authority::Qualification,
     definition: &Json,
@@ -563,7 +600,8 @@ pub(crate) fn expanded_np_binding<'a>(
         && text(row, "parent_semantic_type") == "adr/logical"
         && text(row, "child_semantic_type") == child
         && text(row, "relation") == "contains"
-        && text(row, "declaring_context") == "contained_np_declaring_identity_without_inherited_lifecycle"
+        && text(row, "declaring_context")
+            == "contained_np_declaring_identity_without_inherited_lifecycle"
         && text(policy, "semantic_type") == child
         && text(policy, "source_schema_presence") == "forbidden"
         && row.get("ai_ownership_authority").is_none()

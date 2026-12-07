@@ -22,7 +22,7 @@
   },
   "conformance": {
     "canonical_resource_key": "architecture-interpretation/1.5/expanded-source-conformance",
-    "content_digest": "sha256:7ba9413ae2eee964165f8f0dd0da4de4440c045409e1de64c9e01f59a437a9f7",
+    "content_digest": "sha256:18d8e5b34d4f49c714d805c772af46d1077d849af600df6e06538d9e4c29b266",
     "schema_pointer": ""
   },
   "selectors": [

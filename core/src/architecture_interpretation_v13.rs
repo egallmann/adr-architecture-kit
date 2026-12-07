@@ -723,7 +723,7 @@ fn project_fields_mode(
                 unit.semantic_extensions.insert(fk.into(), value.clone());
             }
             ("direct_semantic_value", "child_membership") => {
-                let direct_system_membership = cfg!(feature = "expanded-alias-candidate")
+                let direct_system_membership = cfg!(any(test, feature = "expanded-alias-candidate"))
                     && native
                     && authority.source_version == "1.8"
                     && fk == "adr/physical-system#/system"

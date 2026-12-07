@@ -3,7 +3,7 @@
   "profile": "expanded-alias-candidate",
   "source_coverage": {
     "canonical_resource_key": "architecture-interpretation/1.5/expanded-source-coverage",
-    "content_digest": "sha256:7a464016132d07371d091b836d078b945e9c190fe03527e5c206c21851552781",
+    "content_digest": "sha256:9cbe73c88e7ee913899e654e67a62b94acc93b4aff5ba4d24e5b6fccda56a827",
     "schema_pointer": ""
   },
   "inherited_binding": {
@@ -161,10 +161,31 @@
   },
   "semanticDependencies": [
     "architecture-interpretation/1.3/field-dispositions-1.7-to-2.5",
+    "architecture-interpretation/1.5/expanded-normalized-envelope",
     "architecture-interpretation/1.5/expanded-source-coverage",
     "authoring-construction/1.5/composition-bindings",
     "authoring-domain/1.1/contract",
     "authoring/1.8/schema/adr-common.schema",
-    "authoring/1.8/schema/adr-logical.schema"
-  ]
+    "authoring/1.8/schema/adr-logical.schema",
+    "authoring/1.8/schema/adr-physical-system.schema"
+  ],
+  "local_system_revision": {
+    "defining_role": {
+      "canonical_resource_key": "architecture-interpretation/1.5/expanded-normalized-envelope",
+      "content_digest": "sha256:01aa4f081daa8af85de763044a32fd851e01e6e3b98cf204d24dbe01e93e76de",
+      "schema_pointer": "/local_system_definition"
+    },
+    "parent_schema": {
+      "canonical_resource_key": "authoring/1.8/schema/adr-physical-system.schema",
+      "content_digest": "sha256:cc6f4a49ade86159172ee3342b267ef70ace926febcdb6d0c5dd29659a4c45d8",
+      "schema_pointer": ""
+    },
+    "child_schema": {
+      "canonical_resource_key": "authoring/1.8/schema/adr-common.schema",
+      "content_digest": "sha256:e7306a240c76531fc2ff5f3c1e3819ca79428cc3fb933ab3a136914b17373be0",
+      "schema_pointer": "/definitions/system"
+    },
+    "parent_property": "system",
+    "composition": "replace_exact_direct_system_preserving_identity_and_owner"
+  }
 }

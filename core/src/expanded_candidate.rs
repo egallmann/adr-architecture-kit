@@ -80,8 +80,10 @@ fn source_basis(sources: &SealedSources) -> Json {
 fn artifacts(
     authority: &Qualification,
     output: &expanded_normalization::Output,
+    input: Inputs<'_>,
+    source: &SealedSources,
 ) -> Result<Json, String> {
-    let bundle = expanded_bundle::compile(authority, output)?;
+    let bundle = expanded_bundle::compile(authority, output, input, source)?;
     let documents = bundle
         .as_object()
         .ok_or("compiled bundle must be an object")?;
@@ -289,7 +291,8 @@ fn evaluate(
             let output = expanded_normalization::normalize(input, &source, &selections)?;
             // Apply the same identity, ownership, alias and reference integrity checks
             // as the ordinary candidate compilation/reopening path.
-            expanded_bundle::compile(authority, &output).map_err(Failure::unavailable)?;
+            expanded_bundle::compile(authority, &output, input, &source)
+                .map_err(Failure::unavailable)?;
             Ok(object([
                 ("sources".into(), Json::Array(prepared)),
                 ("source_basis".into(), source_basis(&source)),
@@ -309,7 +312,7 @@ fn evaluate(
                 ("source_basis".into(), source_basis(&source)),
                 (
                     "artifacts".into(),
-                    artifacts(authority, &output).map_err(Failure::unavailable)?,
+                    artifacts(authority, &output, input, &source).map_err(Failure::unavailable)?,
                 ),
                 ("model".into(), output.model),
             ]))
@@ -349,16 +352,18 @@ fn evaluate(
                 ),
                 (
                     "artifacts".into(),
-                    artifacts(authority, &result.output).map_err(Failure::unavailable)?,
+                    artifacts(authority, &result.output, input, &result.proposed)
+                        .map_err(Failure::unavailable)?,
                 ),
                 ("model".into(), result.output.model),
             ]))
         }
-        "open_repository" if request.as_object().map(|r| r.len()) == Some(1) => {
+        "open_repository" if request.as_object().map(|r| r.len()) == Some(2) => {
             let bundle = compiled_documents(field("artifacts")?)?;
+            let source = seal(input, field("sources")?)?;
             Ok(object([(
                 "model".into(),
-                expanded_bundle::reopen(authority, &bundle)?,
+                expanded_bundle::reopen(authority, &bundle, input, &source)?,
             )]))
         }
         _ => Err("invalid expanded candidate operation or request fields".into()),
@@ -548,7 +553,7 @@ mod tests {
         let reopened = call(
             &mut envelope,
             "open_repository",
-            json!({"artifacts": constructed["artifacts"]}),
+            json!({"artifacts": constructed["artifacts"], "sources": proposed}),
         );
         assert_eq!(reopened["result"]["model"], authored["result"]["model"]);
         let mut edited = constructed["artifacts"].clone();
@@ -558,7 +563,7 @@ mod tests {
         let tampered = call(
             &mut envelope,
             "open_repository",
-            json!({"artifacts": edited}),
+            json!({"artifacts": edited, "sources": proposed}),
         );
         assert_eq!(tampered["success"], false);
         assert!(tampered["message"]
@@ -683,7 +688,10 @@ mod tests {
             result["candidate_basis"]["roots"].as_array().unwrap().len(),
             3
         );
-        let reopened = call("open_repository", json!({"artifacts": result["artifacts"]}));
+        let reopened = call(
+            "open_repository",
+            json!({"artifacts": result["artifacts"], "sources": proposed}),
+        );
         assert_eq!(reopened["result"]["model"], result["model"]);
 
         let mut missing_topology_key = sources.clone();

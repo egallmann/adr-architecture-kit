@@ -47,7 +47,7 @@ from adr_kit.api._expanded_alias_qualification import (
 assert Path(adr_kit.__file__).is_relative_to(sys.argv[1])
 messages = json.loads(sys.stdin.buffer.read())
 results = [
-    reopen_expanded_alias_qualification(Path(entry["directory"]), entry["authority"])
+    reopen_expanded_alias_qualification(Path(entry["directory"]), entry["authority"], entry["sources"])
     if "directory" in entry else
     execute_expanded_alias_qualification(entry["operation"], entry["authority"], entry["request"])
     for entry in messages
@@ -67,7 +67,7 @@ async function both(requests) {
   const results = [];
   for (const entry of requests) {
     results.push(await (entry.directory
-      ? sdk.reopenExpandedAliasQualification(entry.directory, entry.authority)
+      ? sdk.reopenExpandedAliasQualification(entry.directory, entry.authority, entry.sources)
       : sdk.executeExpandedAliasQualification(entry.operation, entry.authority, entry.request)));
   }
   assert.deepEqual(pythonRequests(requests), results);
@@ -174,14 +174,14 @@ rehashedIndex.model.fingerprint = digest(model);
 inconsistent["expanded-candidate-index.json"] = canonical(rehashedIndex) + "\n";
 inconsistent["expanded-candidate-entities.json"] = canonical(entities) + "\n";
 const [opened, rejected, mismatched, authorityFailure, invalid, unresolved, unavailable, rehashed, empty] = await both([
-  { directory, authority },
-  { directory: await writeBundle("tampered", tampered), authority },
-  { directory: await writeBundle("wrong-authority", wrongIndex), authority },
-  { directory, authority: changedAuthority },
+  { directory, authority, sources: proposed },
+  { directory: await writeBundle("tampered", tampered), authority, sources: proposed },
+  { directory: await writeBundle("wrong-authority", wrongIndex), authority, sources: proposed },
+  { directory, authority: changedAuthority, sources: proposed },
   { operation: "validate_authoring", authority, request: { sources: invalidSource } },
   { operation: "compile_architecture", authority, request: { sources: missingEndpoint } },
   { operation: "compile_architecture", authority, request: { sources: incomplete } },
-  { directory: await writeBundle("rehashed-invalid-reference", inconsistent), authority },
+  { directory: await writeBundle("rehashed-invalid-reference", inconsistent), authority, sources: proposed },
   { operation: "compile_architecture", authority, request: { sources: explicitEmpty } },
 ]);
 assert.equal(opened.success, true);
@@ -230,7 +230,7 @@ assert.deepEqual(physicalOutput.accepted_basis, physicalBasis.result.source_basi
 assert.deepEqual(physicalOutput.candidate_basis, independentlyAuthored.result.source_basis);
 assert.deepEqual(physicalOutput.artifacts, independentlyAuthored.result.artifacts);
 const [physicalOpened] = await both([
-  { directory: await writeBundle("constructed-physical", physicalOutput.artifacts), authority },
+  { directory: await writeBundle("constructed-physical", physicalOutput.artifacts), authority, sources: physicalProposed },
 ]);
 assert.equal(physicalOpened.success, true, JSON.stringify(physicalOpened));
 assert.deepEqual(physicalOpened.result.model, physicalOutput.model);
@@ -259,10 +259,24 @@ physicalIndex.registries.relationships = digest(relationshipRegistry);
 alteredPhysical["expanded-candidate-relationships.json"] = canonical(relationshipRegistry) + "\n";
 alteredPhysical["expanded-candidate-index.json"] = canonical(physicalIndex) + "\n";
 const [invalidTopology] = await both([
-  { directory: await writeBundle("rehashed-topology", alteredPhysical), authority },
+  { directory: await writeBundle("rehashed-topology", alteredPhysical), authority, sources: physicalProposed },
 ]);
 assert.equal(invalidTopology.outcome, "Rejected");
 assert.match(invalidTopology.message, /topology relationship disagrees with owner, projection or provenance/);
+relationshipRegistry.relationships = [];
+alteredModel.relationships = [];
+physicalIndex.model.fingerprint = digest(alteredModel);
+physicalIndex.registries.relationships = digest(relationshipRegistry);
+alteredPhysical["expanded-candidate-relationships.json"] = canonical(relationshipRegistry) + "\n";
+alteredPhysical["expanded-candidate-index.json"] = canonical(physicalIndex) + "\n";
+const [omittedTopology, wrongBasis] = await both([
+  { directory: await writeBundle("rehashed-omitted-topology", alteredPhysical), authority, sources: physicalProposed },
+  { directory: await writeBundle("wrong-source-basis", physicalOutput.artifacts), authority, sources: physical },
+]);
+assert.equal(omittedTopology.outcome, "Rejected");
+assert.match(omittedTopology.message, /missing relationships from the exact source collection/);
+assert.equal(wrongBasis.outcome, "Rejected");
+assert.match(wrongBasis.message, /independently supplied source scope/);
 const evidence = {
   physical: {
     independently_equal_ledger_entries: physicalOutput.equal_semantic_ledger_entries,
@@ -271,6 +285,8 @@ const evidence = {
     source_roots: physicalOutput.candidate_basis.roots.length,
     compatibility_relationships: physicalOutput.model.relationships.length,
     rehashed_wrong_endpoint: invalidTopology.outcome,
+    rehashed_omitted_relationships: omittedTopology.outcome,
+    wrong_source_basis: wrongBasis.outcome,
     model_fingerprint: physicalOutput.model.fingerprint,
   },
   ledger_entries: output.equal_semantic_ledger_entries,

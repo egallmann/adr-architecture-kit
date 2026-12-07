@@ -7,6 +7,7 @@ use crate::{
     expanded_normalization::{
         normalized_type, reference_findings, topology_record, Output, RECIPE_KEY,
     },
+    identity_representation::{self as identity, Inputs, SealedSources},
     materialization, object, schema_validation, string, Json,
 };
 use std::collections::{BTreeMap, BTreeSet};
@@ -36,7 +37,12 @@ fn selection(authority: &Qualification) -> Result<Json, String> {
     })))
 }
 
-pub(crate) fn compile(authority: &Qualification, normalized: &Output) -> Result<Json, String> {
+pub(crate) fn compile(
+    authority: &Qualification,
+    normalized: &Output,
+    input: Inputs<'_>,
+    source: &SealedSources,
+) -> Result<Json, String> {
     let model = &normalized.model;
     let mut header = model.as_object().ok_or("invalid normalized model")?.clone();
     let mut documents = BTreeMap::new();
@@ -66,13 +72,18 @@ pub(crate) fn compile(authority: &Qualification, normalized: &Output) -> Result<
         ]),
     );
     let bundle = Json::Object(documents);
-    if model != &reopen(authority, &bundle)? {
+    if model != &reopen(authority, &bundle, input, source)? {
         return Err("compiled projection differs from its qualified model".into());
     }
     Ok(bundle)
 }
 
-pub(crate) fn reopen(authority: &Qualification, bundle: &Json) -> Result<Json, String> {
+pub(crate) fn reopen(
+    authority: &Qualification,
+    bundle: &Json,
+    input: Inputs<'_>,
+    source: &SealedSources,
+) -> Result<Json, String> {
     let index = at(bundle, &["index"]);
     if text(index, "profile") != PROFILE
         || at(index, &["authority"]) != &selection(authority)?
@@ -116,6 +127,9 @@ pub(crate) fn reopen(authority: &Qualification, bundle: &Json) -> Result<Json, S
     let model = Json::Object(model);
     schema_validation::validate(&schemas, MODEL, &model)
         .map_err(|error| format!("model: {}: {}", error.path, error.message))?;
+    if at(&model, &["scope_root"]) != at(source.context(), &["scope_root"]) {
+        return Err("repository does not match the independently supplied source scope".into());
+    }
     let namespace = text(&model, "architecture_namespace");
     let check = crate::validate_repository_for(
         &object([
@@ -304,6 +318,31 @@ pub(crate) fn reopen(authority: &Qualification, bundle: &Json) -> Result<Json, S
             failure.evidence().1
         ));
     }
+    // Replay the separately supplied sealed sources even when the registry is
+    // empty. Record-local evidence or a rehashed registry cannot establish coverage.
+    let (_, units) = identity::sealed_units(input, source)
+        .map_err(|failure| format!("relationship source basis: {failure:?}"))?;
+    let mut expected = BTreeMap::new();
+    for unit in units
+        .iter()
+        .filter(|unit| unit.selection.semantic_type == "adr/physical-system")
+    {
+        let owner = text(&unit.value, "id");
+        let topology = at(&unit.value, &["component_topology"]);
+        let components = array(topology, "components");
+        for (index, authored) in array(topology, "relationships").iter().enumerate() {
+            let record = topology_record(
+                owner,
+                &unit.selection.source_ref,
+                components,
+                index,
+                authored,
+            )?;
+            if expected.insert((owner, index), record).is_some() {
+                return Err("ambiguous topology occurrence in source basis".into());
+            }
+        }
+    }
     let mut occurrences_by_owner = BTreeMap::<&str, BTreeSet<usize>>::new();
     for record in array(&model, "relationships") {
         let owner = text(record, "source_owner_id");
@@ -337,12 +376,20 @@ pub(crate) fn reopen(authority: &Qualification, bundle: &Json) -> Result<Json, S
                 "topology relationship disagrees with owner, projection or provenance".into(),
             );
         }
+        if expected.remove(&(owner, index)).as_ref() != Some(record) {
+            return Err(
+                "topology relationship is outside the exact source relationship collection".into(),
+            );
+        }
     }
     if occurrences_by_owner
         .values()
         .any(|indices| !indices.iter().copied().eq(0..indices.len()))
     {
         return Err("noncontiguous topology occurrences".into());
+    }
+    if !expected.is_empty() {
+        return Err("repository is missing relationships from the exact source collection".into());
     }
     Ok(model)
 }

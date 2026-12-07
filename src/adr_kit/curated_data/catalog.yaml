@@ -72,7 +72,7 @@ entries:
   description: Keep realization and dependency claims discoverable across the artifacts that collectively
     embody an architecture.
   filename: ADR-L-0008-operational-architectural-linkage.yaml
-  digest: sha256:9991e2961fedf1ee276b42f4991e71de46bc02a334047f50519ebd2eadf51377
+  digest: sha256:49914b0b6ecf493e0136f4b1d0e000a439c0c75cc499df33b9aa36e3342bf7d4
   source_schema: https://adr-kit.ste.systems/schema/authoring/v1.7/adr-logical.schema.json
 selections:
   foundations:

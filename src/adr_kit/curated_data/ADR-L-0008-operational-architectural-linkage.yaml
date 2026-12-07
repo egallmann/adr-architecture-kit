@@ -70,13 +70,13 @@ normative_propositions:
   scope: establishing linkage across an unfamiliar repository or changing an architectural boundary
   rationale: Start from a claim that matters to reasoning, such as realization, enforcement or dependency.
     Choose the smallest eligible target that expresses that claim.
-- id: 01a24e0d-8c7c-72ce-8575-6df3b05f6222
-  alias_id: NP-0127
+- id: 01a2519c-2acf-774c-b876-ffbe8eb8ab52
+  alias_id: NP-0130
   alias_name: attribute-code-infrastructure-and-configuration
   statement: Use supported behavior-preserving attribution where executable code, infrastructure
     or configuration materially implements or enforces an addressable architectural commitment.
   normative_force: SHOULD
-  scope: implementing or materially changing a realization
+  scope: establishing implementation attribution, implementing, or materially changing an architectural realization
   rationale: Distinguish an implementation or enforcement claim about intent from an embodiment claim
     about a physical system, component or boundary.
 - id: 01a24e0d-8c7c-72ce-8575-6df4319f5abf

@@ -5,8 +5,8 @@ artifact_kind: rendered_adr_markdown
 generator_id: adr-projection-markdown
 generator_version: 3
 hash_algorithm: sha256
-source_hash: dd080ccea4a48222461fb93e76419fbc027e16a4d64a6e59c2614b89c2f1e7a2
-rendered_hash: 1b1dbcd0579868ce3bd04c2e9ac8a58f1137875c6b7050897d04b2defb293fed
+source_hash: 5cb5d2fbf4474f4422f6500cfc3d28385a429e8daf0d6b17f85f950bc500eecd
+rendered_hash: 8aff5b4d5bf5765c76ee7b58422a1e839c2dbad87e43f327b0a979470a745300
 -->
 
 # ADR-L-0039: Forward Identity Representation Recipes
@@ -260,6 +260,11 @@ this ADR removes none. Other current blockers are not discharged.
 Regular custom entity/extension needs exact current CEC qualification and retains
 its independent custom lifecycle gap. Shared System identity must resolve to one
 unit/producer before recipe applicability; no second system descriptor is created.
+A separately qualified local defining occurrence follows ADR-L-0041 DEC-9033
+under ADR-L-0037 DEC-9006 and INV-0298. It uses the same applicable representation
+recipes after local role, identity and ownership qualify. A canonical reference alone
+supplies no defining occurrence. Retain the shared-reuse evidence obligations and
+all historical selections.
 Normative propositions may receive these three common representation fields but
 retain their separate declaration/source requirements and MUST NOT gain lifecycle,
 independent approval, applicability or admission. The seven relationship types
@@ -1184,6 +1189,17 @@ AI 1.5 and ACC 1.5 remain unpublished; every frozen AI 1.4 BLOCKED entry remains
 Successor publication and runtime recipe execution require separate work.
 No NM change, materialization, semantic_equivalent, Constructed, public protocol,
 WASM, SDK capability, current SCS, persistence, admission or promotion is enabled.
+
+The owner approved this amendment for architectural admission and merge in
+the Codex task "ADR-Kit v0.14 — System Authority Admission, SEM-06 and Curated
+Content Refinement", PR #223 reviewed head
+9e2eb843627a56453faac6a963ce5bb7206252dd. The attached instruction says
+"The owner supports the local System definition and proposed revision
+authority as written." Approval source is this repository task in
+codex://threads/01a2378d-5d44-74e2-b50a-e7e129134807, attached request SHA-256
+f41df14868cde0efe144c046d629e3e6df2bbc882be25a758c4cf77370153537.
+The repository approver identity egallmann was verified. This records the
+scoped amendment approval. Historical approvals remain in place.
 
 
 ---

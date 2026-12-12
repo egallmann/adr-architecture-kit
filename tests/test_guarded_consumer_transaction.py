@@ -25,12 +25,15 @@ def test_consumer_guard_rolls_back_failed_post_apply_and_refuses_stale_input(tmp
         validate(root)
         raise TransactionAborted("semantic validation failed")
 
-    for reserved in (
-        ".adr-kit",
-        ".adr-kit/guarded-consumer.lock",
-        ".adr-kit/guarded-consumer-journal/state",
-    ):
-        with pytest.raises(TransactionAborted, match="transaction infrastructure is reserved"):
+    guarded_paths = {
+        ".adr-kit": "transaction infrastructure is reserved",
+        ".adr-kit/guarded-consumer.lock": "transaction infrastructure is reserved",
+        ".adr-kit/guarded-consumer-journal/state": "transaction infrastructure is reserved",
+    }
+    if sys.platform == "win32":
+        guarded_paths[".adr-kit/guarded-consumer.lock:stream"] = "invalid guarded write path"
+    for reserved, reason in guarded_paths.items():
+        with pytest.raises(TransactionAborted, match=reason):
             commit_all_or_none(
                 tmp_path,
                 [PlannedWrite(reserved, tmp_path / reserved, b"forbidden", "create")],

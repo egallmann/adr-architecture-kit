@@ -68,6 +68,8 @@ def _guarded_write_path(root: Path, relative_path: str) -> Path:
     path = _checked_path(root, relative_path)
     components = Path(relative_path).parts
     if sys.platform == "win32":
+        if any(":" in part for part in components):
+            raise TransactionAborted(f"invalid guarded write path: {relative_path}")
         components = tuple(part.rstrip(" .").casefold() for part in components)
     for infrastructure in (_GUARDED_JOURNAL, _GUARDED_LEASE):
         reserved = Path(infrastructure).parts

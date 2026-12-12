@@ -5,8 +5,8 @@ artifact_kind: rendered_adr_markdown
 generator_id: adr-projection-markdown
 generator_version: 3
 hash_algorithm: sha256
-source_hash: 5cb5d2fbf4474f4422f6500cfc3d28385a429e8daf0d6b17f85f950bc500eecd
-rendered_hash: 8aff5b4d5bf5765c76ee7b58422a1e839c2dbad87e43f327b0a979470a745300
+source_hash: dc1757b6d91bbf94982847288c6aa65ba2ce4c2220d457d2c217832241a33849
+rendered_hash: a52d8a75f3c9eff8b936d029b1a2a5ea5f79c393709a73ef7f8500414b34408b
 -->
 
 # ADR-L-0039: Forward Identity Representation Recipes
@@ -257,8 +257,11 @@ the alias, URI or time decision above respectively. Their potential removal
 requires accepted successor publication and independent instance qualification;
 this ADR removes none. Other current blockers are not discharged.
 
-Regular custom entity/extension needs exact current CEC qualification and retains
-its independent custom lifecycle gap. Shared System identity must resolve to one
+Regular custom entity/extension needs exact current CEC qualification. For the
+separately qualified successor, only the embedded rule in ADR-L-0037 DEC-9003
+can close the applicable custom lifecycle gap. The retained exact selections
+and unqualified occurrences retain their existing dispositions.
+Shared System identity must resolve to one
 unit/producer before recipe applicability; no second system descriptor is created.
 A separately qualified local defining occurrence follows ADR-L-0041 DEC-9033
 under ADR-L-0037 DEC-9006 and INV-0298. It uses the same applicable representation

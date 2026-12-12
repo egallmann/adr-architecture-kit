@@ -235,8 +235,11 @@ decisions:
     requires accepted successor publication and independent instance qualification;
     this ADR removes none. Other current blockers are not discharged.
 
-    Regular custom entity/extension needs exact current CEC qualification and retains
-    its independent custom lifecycle gap. Shared System identity must resolve to one
+    Regular custom entity/extension needs exact current CEC qualification. For the
+    separately qualified successor, only the embedded rule in ADR-L-0037 DEC-9003
+    can close the applicable custom lifecycle gap. The retained exact selections
+    and unqualified occurrences retain their existing dispositions.
+    Shared System identity must resolve to one
     unit/producer before recipe applicability; no second system descriptor is created.
     A separately qualified local defining occurrence follows ADR-L-0041 DEC-9033
     under ADR-L-0037 DEC-9006 and INV-0298. It uses the same applicable representation

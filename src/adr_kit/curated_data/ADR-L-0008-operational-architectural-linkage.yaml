@@ -3,7 +3,7 @@ adr_type: logical
 id: 01a24902-91d8-75d2-ba98-28c40c1acf5f
 alias_id: ADR-L-0008
 alias_name: operational-architectural-linkage
-title: Architectural Linkage
+title: Operational Architectural Linkage
 status: proposed
 created_date: '2026-12-05'
 authors:
@@ -56,7 +56,7 @@ normative_propositions:
 - id: 01a24902-91d8-75d2-ba98-28ca556f2ee3
   alias_id: NP-0115
   alias_name: avoid-mechanical-overannotation
-  statement: Duplicate attribution where it adds no new claim, target, or useful evidence locus.
+  statement: Duplication of attribution where it adds no new claim, target, or useful evidence locus.
   normative_force: SHOULD NOT
   scope: choosing attribution granularity
   rationale: Proportionate annotation makes the actual architectural commitment easier to find and

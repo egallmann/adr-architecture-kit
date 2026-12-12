@@ -53,7 +53,7 @@ normative_propositions:
 - id: 01a24e0d-8c73-70cc-bef1-e5ed1b674edf
   alias_id: NP-0123
   alias_name: prohibit-silent-contract-substitution
-  statement: Silently substitute weaker or materially different behavior for the exact applicable
+  statement: Silent substitution of weaker or materially different behavior for the exact applicable
     contract.
   normative_force: MUST NOT
   scope: implementing, adapting or routing a contracted operation
@@ -71,7 +71,7 @@ normative_propositions:
 - id: 01a24e0d-8c73-70cc-bef1-e5efcb1361cb
   alias_id: NP-0125
   alias_name: prohibit-simulated-success
-  statement: Represent simulated, incomplete or unimplemented capability as successful execution
+  statement: Representation of simulated, incomplete or unimplemented capability as successful execution
     of the requested operation.
   normative_force: MUST NOT
   scope: producing an outcome for a requested capability

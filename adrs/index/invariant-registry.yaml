@@ -17744,9 +17744,9 @@ entities:
   alias_ref: INV-0295:embedded-lifecycle-requires-qualified-declaring-ownership
   entity_type: invariant
   name: INV-0295
-  summary: Inherited lifecycle MUST equal the unique qualified declaring ADR status
-    for an explicitly selected built-in ownership rule; reference-only, custom, owner-local
-    and unqualified standalone contexts MUST NOT acquire that r
+  summary: Inherited lifecycle MUST equal the literal authored status of the unique
+    qualified declaring ADR under an explicitly selected ownership rule. Built-in
+    rules retain their exact scope. An embedded regular custom entity MUS
   uri: adr://adr-architecture-kit/entities/01a16457-a08c-76a2-8c85-0c2e0ba076a9
   created_at: '2026-10-22T16:00:26.764Z'
   entity_fingerprint: sha256:3686db99484bc70bdbd7d7a14ee6b2e9d9b9c44760d36a9035d92d1865e0874b
@@ -17760,9 +17760,12 @@ entities:
     adr_id: 01a16457-a08c-76a2-8c85-0c34a56ce5f2
     adr_alias_id: ADR-L-0037
     scope: semantic-authority
-    statement: Inherited lifecycle MUST equal the unique qualified declaring ADR status
-      for an explicitly selected built-in ownership rule; reference-only, custom,
-      owner-local and unqualified standalone contexts MUST NOT acquire that rule.
+    statement: Inherited lifecycle MUST equal the literal authored status of the unique
+      qualified declaring ADR under an explicitly selected ownership rule. Built-in
+      rules retain their exact scope. An embedded regular custom entity MUST satisfy
+      the separately selected successor rule in DEC-9003. Reference-only, relationship,
+      owner-local and unqualified standalone occurrences MUST NOT acquire inherited
+      lifecycle.
     enforcement_level: must
     declaration_mode: local
     upheld_by_decisions:

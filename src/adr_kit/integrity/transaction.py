@@ -61,12 +61,28 @@ def _verify_preimages(root: Path, preimages: Mapping[str, bytes | None]) -> None
 
 
 _GUARDED_JOURNAL = ".adr-kit/guarded-consumer-journal"
+_GUARDED_LEASE = ".adr-kit/guarded-consumer.lock"
+
+
+def _guarded_write_path(root: Path, relative_path: str) -> Path:
+    path = _checked_path(root, relative_path)
+    components = Path(relative_path).parts
+    if sys.platform == "win32":
+        if any(":" in part for part in components):
+            raise TransactionAborted(f"invalid guarded write path: {relative_path}")
+        components = tuple(part.rstrip(" .").casefold() for part in components)
+    for infrastructure in (_GUARDED_JOURNAL, _GUARDED_LEASE):
+        reserved = Path(infrastructure).parts
+        overlap = min(len(components), len(reserved))
+        if components[:overlap] == reserved[:overlap]:
+            raise TransactionAborted(f"transaction infrastructure is reserved: {relative_path}")
+    return path
 
 
 @contextmanager
 def _writer_lease(root: Path) -> Iterator[None]:
     """Coordinate guarded writers and recovery on the local filesystem."""
-    path = _checked_path(root, ".adr-kit/guarded-consumer.lock")
+    path = _checked_path(root, _GUARDED_LEASE)
     path.parent.mkdir(parents=True, exist_ok=True)
     # The lock entry remains in place so every cooperating process locks the same file.
     with path.open("a+b") as lease:
@@ -128,6 +144,10 @@ def commit_all_or_none(
         journal = _checked_path(root, _GUARDED_JOURNAL)
         if journal_root is not None and journal_root.resolve() != journal:
             raise TransactionAborted("guarded writes require the project transaction journal")
+        for item in writes:
+            _guarded_write_path(root, item.relative_path)
+        if validate_applied is None:
+            validate_applied = validate_staged
         lease = _writer_lease(root)
     with lease:
         if preimages is not None and journal.exists():
@@ -358,7 +378,7 @@ def _recover(journal: Path, root: Path, *, guarded_journal: bool = False) -> Non
             raise TransactionAborted("inconsistent guarded journal")
         changes: list[tuple[Path, bytes | None]] = []
         for item in reversed(guarded):
-            absolute = _checked_path(root, item["relative_path"])
+            absolute = _guarded_write_path(root, item["relative_path"])
             backup = (
                 _checked_path(journal.resolve(), item["backup"]) if item.get("backup") else None
             )

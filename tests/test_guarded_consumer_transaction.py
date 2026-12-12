@@ -25,6 +25,23 @@ def test_consumer_guard_rolls_back_failed_post_apply_and_refuses_stale_input(tmp
         validate(root)
         raise TransactionAborted("semantic validation failed")
 
+    guarded_paths = {
+        ".adr-kit": "transaction infrastructure is reserved",
+        ".adr-kit/guarded-consumer.lock": "transaction infrastructure is reserved",
+        ".adr-kit/guarded-consumer-journal/state": "transaction infrastructure is reserved",
+    }
+    if sys.platform == "win32":
+        guarded_paths[".adr-kit/guarded-consumer.lock:stream"] = "invalid guarded write path"
+    for reserved, reason in guarded_paths.items():
+        with pytest.raises(TransactionAborted, match=reason):
+            commit_all_or_none(
+                tmp_path,
+                [PlannedWrite(reserved, tmp_path / reserved, b"forbidden", "create")],
+                validate_staged=validate,
+                preimages={reserved: None},
+            )
+    assert not (tmp_path / ".adr-kit").exists()
+
     duplicate = "adrs/SOURCE.yaml" if sys.platform == "win32" else write.relative_path
     with pytest.raises(TransactionAborted, match="invalid guarded write"):
         commit_all_or_none(
@@ -58,6 +75,20 @@ def test_consumer_guard_rolls_back_failed_post_apply_and_refuses_stale_input(tmp
             fault=competing_write,
         )
     assert path.read_bytes() == b"concurrent"
+
+    checked_roots = []
+
+    def validate_both_states(root: Path) -> None:
+        validate(root)
+        checked_roots.append(root)
+
+    commit_all_or_none(
+        tmp_path,
+        [write],
+        validate_staged=validate_both_states,
+        preimages={write.relative_path: b"concurrent"},
+    )
+    assert checked_roots == [tmp_path / ".adr-kit/guarded-consumer-journal/post-state", tmp_path]
 
 
 def test_interrupted_consumer_apply_requires_an_exact_recovery_preimage(tmp_path: Path):

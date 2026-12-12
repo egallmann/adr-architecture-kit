@@ -27,6 +27,7 @@ export async function executeExpandedAliasQualification(
 export async function reopenExpandedAliasQualification(
   directory: string,
   authority: Record<string, unknown>,
+  sources: readonly Record<string, unknown>[],
 ): Promise<Record<string, unknown>> {
   const contents = await Promise.all(artifacts.map(async (name) => {
     const filename = `expanded-candidate-${name}.json`;
@@ -35,5 +36,6 @@ export async function reopenExpandedAliasQualification(
   }));
   return executeExpandedAliasQualification("open_repository", authority, {
     artifacts: Object.fromEntries(contents),
+    sources,
   });
 }

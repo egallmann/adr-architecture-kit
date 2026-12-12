@@ -1,3 +1,5 @@
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -22,6 +24,16 @@ def test_consumer_guard_rolls_back_failed_post_apply_and_refuses_stale_input(tmp
     def reject_applied(root: Path) -> None:
         validate(root)
         raise TransactionAborted("semantic validation failed")
+
+    duplicate = "adrs/SOURCE.yaml" if sys.platform == "win32" else write.relative_path
+    with pytest.raises(TransactionAborted, match="invalid guarded write"):
+        commit_all_or_none(
+            tmp_path,
+            [write, PlannedWrite(duplicate, tmp_path / duplicate, b"different", "update")],
+            validate_staged=validate,
+            preimages={write.relative_path: b"original", duplicate: b"original"},
+        )
+    assert path.read_bytes() == b"original"
 
     with pytest.raises(TransactionAborted, match="semantic validation failed"):
         commit_all_or_none(
@@ -49,40 +61,95 @@ def test_consumer_guard_rolls_back_failed_post_apply_and_refuses_stale_input(tmp
 
 
 def test_interrupted_consumer_apply_requires_an_exact_recovery_preimage(tmp_path: Path):
-    class Interruption(BaseException):
-        pass
-
     addr = tmp_path / "adrs" / "new.yaml"
+    addr.parent.mkdir()
+    addr.write_bytes(b"original")
     register = tmp_path / ".adr-kit" / "allocation.json"
-    journal = tmp_path / ".adr-kit" / "consumer-transaction"
+    journal = tmp_path / ".adr-kit" / "guarded-consumer-journal"
     writes = [
-        PlannedWrite("adrs/new.yaml", addr, b"proposed", "create"),
+        PlannedWrite("adrs/new.yaml", addr, b"proposed", "update"),
         PlannedWrite(".adr-kit/allocation.json", register, b"register", "create"),
     ]
+    preimages = {writes[0].relative_path: b"original", writes[1].relative_path: None}
 
     def staged(root: Path) -> None:
         assert (root / writes[0].relative_path).read_bytes() == b"proposed"
         assert (root / writes[1].relative_path).read_bytes() == b"register"
 
-    def interrupt(phase: str) -> None:
-        if phase == "after_partial_commit":
-            raise Interruption
+    def rival(operation: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            [
+                sys.executable,
+                "-c",
+                """
+import os
+import sys
+from pathlib import Path
+from adr_kit.integrity.transaction import PlannedWrite, TransactionAborted, commit_all_or_none, recover_interrupted_commit
 
-    with pytest.raises(Interruption):
+root = Path(sys.argv[1])
+journal = root / ".adr-kit/guarded-consumer-journal"
+operation = sys.argv[2]
+try:
+    if operation == "recover":
+        recover_interrupted_commit(journal, root)
+    else:
+        def fault(phase):
+            if operation == "crash" and phase == "after_partial_commit":
+                os._exit(73)
+        writes = [
+            PlannedWrite("adrs/new.yaml", root / "adrs/new.yaml", b"proposed", "update"),
+            PlannedWrite(".adr-kit/allocation.json", root / ".adr-kit/allocation.json", b"register", "create"),
+        ]
+        commit_all_or_none(root, writes, validate_staged=lambda _: None, fault=fault,
+                           preimages={writes[0].relative_path: b"original", writes[1].relative_path: None})
+except TransactionAborted as error:
+    print(error)
+    sys.exit(74)
+""",
+                str(tmp_path),
+                operation,
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+    def check_live_writer(phase: str) -> None:
+        if phase == "after_partial_commit":
+            for operation in ("write", "recover"):
+                blocked = rival(operation)
+                assert blocked.returncode == 74, blocked.stderr
+                assert "holds the lease" in blocked.stdout
+            raise TransactionAborted("end competing writer control")
+
+    with pytest.raises(TransactionAborted, match="end competing writer control"):
         commit_all_or_none(
             tmp_path,
             writes,
             validate_staged=staged,
-            preimages={write.relative_path: None for write in writes},
+            preimages=preimages,
             journal_root=journal,
-            fault=interrupt,
+            fault=check_live_writer,
         )
+    assert addr.read_bytes() == b"original" and not register.exists()
+    crashed = rival("crash")
+    assert crashed.returncode == 73, crashed.stderr
     assert addr.read_bytes() == b"proposed" and not register.exists()
+    blocked = rival("write")
+    assert blocked.returncode == 74
+    assert "requires explicit recovery" in blocked.stdout
     addr.write_bytes(b"foreign content")
     with pytest.raises(TransactionAborted, match="recovery preimage conflict"):
         recover_interrupted_commit(journal, tmp_path)
     assert addr.read_bytes() == b"foreign content"
     addr.write_bytes(b"proposed")
+    backup = journal / "backups" / writes[0].relative_path
+    backup.write_bytes(b"corrupt")
+    with pytest.raises(TransactionAborted, match="recovery backup mismatch"):
+        recover_interrupted_commit(journal, tmp_path)
+    assert addr.read_bytes() == b"proposed"
+    backup.write_bytes(b"original")
     recover_interrupted_commit(journal, tmp_path)
     recover_interrupted_commit(journal, tmp_path)
-    assert not addr.exists() and not register.exists()
+    assert addr.read_bytes() == b"original" and not register.exists() and not journal.exists()

@@ -37,12 +37,15 @@ def execute_expanded_alias_qualification(
 
 
 def reopen_expanded_alias_qualification(
-    directory: Path, authority: dict[str, Any]
+    directory: Path, authority: dict[str, Any], sources: list[dict[str, Any]]
 ) -> dict[str, Any]:
     """Load fixed repository artifacts byte for byte and delegate their verification."""
     names = (f"expanded-candidate-{name}.json" for name in _ARTIFACTS)
     return execute_expanded_alias_qualification(
         "open_repository",
         authority,
-        {"artifacts": {name: (directory / name).read_bytes().decode("utf-8") for name in names}},
+        {
+            "artifacts": {name: (directory / name).read_bytes().decode("utf-8") for name in names},
+            "sources": sources,
+        },
     )

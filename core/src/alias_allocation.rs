@@ -9,12 +9,14 @@ use std::collections::{BTreeMap, BTreeSet};
 
 const MAX_ALIAS: u64 = (1 << 53) - 1;
 
-// These are the numeric sequences exercised by the logical profile. Evidence
-// expectations use symbolic aliases, so they do not enter this inventory.
+// Built-in numeric sequences from qualified source types. Symbolic aliases
+// and consumer-defined CEC families have separately governed qualifications.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(crate) enum Family {
     LogicalAdr,
     VisionAdr,
+    PhysicalSystemAdr,
+    PhysicalComponentAdr,
     Decision,
     Invariant,
     NormativeProposition,
@@ -22,12 +24,20 @@ pub(crate) enum Family {
     Boundary,
     Contract,
     Gap,
+    System,
+    SystemBoundary,
+    Component,
+    Interface,
+    DataFlow,
+    ImplementationDecision,
 }
 
 impl Family {
-    pub(crate) const FAMILIES: [Self; 9] = [
+    pub(crate) const FAMILIES: [Self; 17] = [
         Self::LogicalAdr,
         Self::VisionAdr,
+        Self::PhysicalSystemAdr,
+        Self::PhysicalComponentAdr,
         Self::Decision,
         Self::Invariant,
         Self::NormativeProposition,
@@ -35,12 +45,20 @@ impl Family {
         Self::Boundary,
         Self::Contract,
         Self::Gap,
+        Self::System,
+        Self::SystemBoundary,
+        Self::Component,
+        Self::Interface,
+        Self::DataFlow,
+        Self::ImplementationDecision,
     ];
 
     pub(crate) fn prefix(self) -> &'static str {
         match self {
             Self::LogicalAdr => "ADR-L",
             Self::VisionAdr => "ADR-V",
+            Self::PhysicalSystemAdr => "ADR-PS",
+            Self::PhysicalComponentAdr => "ADR-PC",
             Self::Decision => "DEC",
             Self::Invariant => "INV",
             Self::NormativeProposition => "NP",
@@ -48,6 +66,12 @@ impl Family {
             Self::Boundary => "BOUND",
             Self::Contract => "CONTRACT",
             Self::Gap => "GAP",
+            Self::System => "SYS",
+            Self::SystemBoundary => "SYSBOUND",
+            Self::Component => "COMP",
+            Self::Interface => "IFACE",
+            Self::DataFlow => "FLOW",
+            Self::ImplementationDecision => "IMPL",
         }
     }
 
@@ -55,6 +79,8 @@ impl Family {
         Some(match ty {
             "adr/logical" if alias.starts_with("ADR-V-") => Self::VisionAdr,
             "adr/logical" => Self::LogicalAdr,
+            "adr/physical-system" => Self::PhysicalSystemAdr,
+            "adr/physical-component" => Self::PhysicalComponentAdr,
             "entity/decision" => Self::Decision,
             "entity/invariant" => Self::Invariant,
             "entity/normative_proposition" => Self::NormativeProposition,
@@ -62,6 +88,12 @@ impl Family {
             "entity/boundary" => Self::Boundary,
             "entity/contract" => Self::Contract,
             "entity/gap" => Self::Gap,
+            "entity/system" => Self::System,
+            "entity/system_boundary" => Self::SystemBoundary,
+            "entity/component" => Self::Component,
+            "entity/interface" => Self::Interface,
+            "entity/data_flow" => Self::DataFlow,
+            "entity/implementation_decision" => Self::ImplementationDecision,
             _ => return None,
         })
     }

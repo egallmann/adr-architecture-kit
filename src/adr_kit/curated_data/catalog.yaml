@@ -8,7 +8,7 @@ entries:
     them, including significant choices internal to a component. An architecture decision record
     (ADR) gives future authors and reviewers the commitment and its rationale.
   filename: ADR-L-0001-foundation-architectural-authoring.yaml
-  digest: sha256:e4508c2f18f8ab5b04c2f38e2d6978528fdbab648ba5df207038f97c1867e13b
+  digest: sha256:d30f32162c86bbcf42a34856747cc3cdcf2e76a5980884455b244b8286652bbd
   source_schema: https://adr-kit.ste.systems/schema/authoring/v1.7/adr-logical.schema.json
 - id: 01a237d4-37a3-74b3-8e77-cae3f2ff5bff
   key: foundation-normative-reasoning
@@ -18,7 +18,7 @@ entries:
     normative, and epistemic boundaries. Bounded-outcome determinism permits materially different
     results within those boundaries.
   filename: ADR-L-0002-foundation-normative-reasoning.yaml
-  digest: sha256:210e9b804537e49e67d67522b940aac847b0c732412ac44b79743b6fb4b6ebf3
+  digest: sha256:c29f62350bb3283ebac540b3fc03bd66f239580910f0a321dce706aaed1ff34c
   source_schema: https://adr-kit.ste.systems/schema/authoring/v1.7/adr-logical.schema.json
 - id: 01a237d4-37a3-74b3-8e77-cae4d59ccc75
   key: foundation-architectural-integrity
@@ -27,16 +27,16 @@ entries:
   description: Architectural intent must stay addressable through revision, adoption, and independent
     review. Identity, local recognition, and governing authority answer different questions.
   filename: ADR-L-0003-foundation-architectural-integrity.yaml
-  digest: sha256:7974f109d822c6be1b432f91115bfeb5ce5cf859ab4f2f13e568ac4ae616decc
+  digest: sha256:eedf3458c96d89bcc79f513627d6a4b8164d0fbeb90306a0112f0b737ce4692e
   source_schema: https://adr-kit.ste.systems/schema/authoring/v1.7/adr-logical.schema.json
 - id: 01a237d4-37a3-74b3-8e77-cae57dfd7497
   key: foundation-architectural-linkage
-  title: Architectural Linkage
+  title: Foundational Architectural Linkage
   classification: foundation
   description: A useful link makes a material relationship available to later reasoning. A link's
     direction, target, and kind determine what it says.
   filename: ADR-L-0004-foundation-architectural-linkage.yaml
-  digest: sha256:2a4730c942488b924ae8ccb2425d207fdb10047d15c36ea40a44fb20b061ac79
+  digest: sha256:8f852e9d9aa3190b0238d94b39a662ef5ecbbdb09e25eda686efcb66f81b3c51
   source_schema: https://adr-kit.ste.systems/schema/authoring/v1.7/adr-logical.schema.json
 - id: 01a24902-91cc-72c5-a7da-7bcd77938490
   key: operational-engineering-economy
@@ -45,7 +45,7 @@ entries:
   description: Keep the cost of understanding and changing a realization proportionate to the obligations
     it serves.
   filename: ADR-L-0005-operational-engineering-economy.yaml
-  digest: sha256:eefc8913f464c032e0d19e22769b415c67f33b65b6f10113814e2a3f151d3d05
+  digest: sha256:34464b059dbc41809076e47be0c857bcb751175adf0af9be980e966b4568c9d5
   source_schema: https://adr-kit.ste.systems/schema/authoring/v1.7/adr-logical.schema.json
 - id: 01a24902-91d0-72ff-be30-7a1b76f8677b
   key: operational-engineering-assurance
@@ -54,7 +54,7 @@ entries:
   description: Direct verification effort toward uncertainty that can change an engineering or admission
     decision.
   filename: ADR-L-0006-operational-engineering-assurance.yaml
-  digest: sha256:4a83c013e24ed93b3b2d2c235aa812b6be63245fa2c1f19c4cf6c11eec007b56
+  digest: sha256:c572e34e359c5501e879f379fa10bcf29d1ab744211a3f621c168c78a2a032f3
   source_schema: https://adr-kit.ste.systems/schema/authoring/v1.7/adr-logical.schema.json
 - id: 01a24902-91d4-71e3-b76e-2ea23c77cabd
   key: operational-implementation-integrity
@@ -63,16 +63,16 @@ entries:
   description: Preserve the meaning of committed architecture through execution, integration and
     reporting.
   filename: ADR-L-0007-operational-implementation-integrity.yaml
-  digest: sha256:b92421df333ee38946b6913ac6e20cb0f9e47fe96176de49d4f0c539dec6c393
+  digest: sha256:39457e720fb419e8984cfa4095a2992f63aaaa2aa2779d7ae1eb8b3f9ee719ac
   source_schema: https://adr-kit.ste.systems/schema/authoring/v1.7/adr-logical.schema.json
 - id: 01a24902-91d8-75d2-ba98-28c40c1acf5f
   key: operational-architectural-linkage
-  title: Architectural Linkage
+  title: Operational Architectural Linkage
   classification: operational
   description: Keep realization and dependency claims discoverable across the artifacts that collectively
     embody an architecture.
   filename: ADR-L-0008-operational-architectural-linkage.yaml
-  digest: sha256:49914b0b6ecf493e0136f4b1d0e000a439c0c75cc499df33b9aa36e3342bf7d4
+  digest: sha256:7a6e4754bf2af494385be5db3402f77b6c83e5465d3ede9630f42123f0a90a8f
   source_schema: https://adr-kit.ste.systems/schema/authoring/v1.7/adr-logical.schema.json
 selections:
   foundations:

@@ -12,6 +12,8 @@ context: >-
   Engineering choices become architectural commitments when later work must rely on
   them, including significant choices internal to a component. An architecture
   decision record (ADR) gives future authors and reviewers the commitment and its rationale.
+  Curated ADRs are intentionally proposed. Distribution makes them available for
+  review and adoption. Governing authority depends on the consumer's own governance.
 decisions:
   - id: 01a237d4-37a3-74b3-8e77-cae6d0f61c9d
     alias_id: DEC-0001
@@ -34,10 +36,10 @@ decisions:
       from duplicate effects on retry. A physical-system ADR chooses boundaries and
       interactions that realize that intent. A physical-component ADR commits
       responsibilities, interfaces, and significant internal design within those
-      boundaries. Code, configuration, and deployment embody the commitments.
-      Decompose where responsibilities,
-      independently changing contracts, or failure boundaries make the distinction
-      useful.
+      boundaries. Realization is the design that carries intent into practice.
+      Embodiment is how concrete artifacts such as code, configuration, and
+      deployment express that realization. Decompose where responsibilities,
+      independently changing contracts, or failure boundaries make the distinction useful.
 invariants:
   - id: 01a237d4-37a3-74b3-8e77-cae864dc88f5
     alias_id: INV-0001

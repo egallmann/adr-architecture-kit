@@ -55,7 +55,7 @@ normative_propositions:
 - id: 01a24902-91cc-72c5-a7da-7bd280aa2b7f
   alias_id: NP-0102
   alias_name: avoid-speculative-extension-mechanisms
-  statement: Introduce extension machinery whose complexity is justified only by hypothetical future
+  statement: Introduction of extension machinery whose complexity is justified only by hypothetical future
     variations.
   normative_force: SHOULD NOT
   scope: adding an abstraction or extension point

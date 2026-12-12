@@ -10,7 +10,8 @@ authors: [ADR-Kit foundation draft]
 context: >-
   Governed reasoning selects or assesses outcomes within applicable semantic,
   authority, normative, and epistemic boundaries. Bounded-outcome determinism
-  permits materially different results within those boundaries.
+  fixes what makes a result admissible when the governing conditions are known.
+  Several materially different results can meet the same conditions.
 decisions:
   - id: 01a237d4-37a3-74b3-8e77-caea6d638e22
     alias_id: DEC-0003
@@ -19,7 +20,9 @@ decisions:
     rationale: >-
       Ask which requirement, exclusion, preference, explicit permission, or other
       material normative distinction would disappear if the proposition were omitted.
-      Use an invariant for an enduring architectural property. An invariant can use
+      A carrier is the kind of authored artifact or field that holds the claim and
+      gives it a semantic role. Use an invariant for an enduring architectural
+      property. An invariant can use
       strong normative language independently of its enforcement metadata. Use a
       decision to record a choice and rationale to explain it. A modal verb and a
       valid shape alone establish neither materiality nor carrier suitability.
@@ -56,9 +59,10 @@ invariants:
     enforcement_mechanism: policy
     verification_method: manual
     rationale: >-
-      Force and structural validity cannot establish effectivity or concrete
-      applicability. Use declared or validly inherited scope and available facts.
-      A global scope stays within the source's competence.
+      Competence is a source's authority to govern the relevant domain. Effectivity
+      determines whether its declaration is in force at the relevant time or revision.
+      Use declared or validly inherited scope and available facts for applicability
+      to the case. A global scope stays within the source's competence.
     upheld_by_decisions: [01a237d4-37a3-74b3-8e77-caeb698df31a]
 normative_propositions:
   - id: 01a237fd-7d4d-77a7-842c-967f9b3359ea

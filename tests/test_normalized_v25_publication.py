@@ -41,7 +41,7 @@ NAMES = [
     "relationship-registry.schema.json",
     "unresolved-registry.schema.json",
 ]
-EXPECTED_SCF = "scf:v1:sha256:8add85ef43f1fec70c93c79e177331b35eaedd6b34622dd68399291f6c26cb3a"
+EXPECTED_SCF = "scf:v1:sha256:4af408b7328392e9542d1209f11f8e193280f63abb6eb4ee8aa971ac1e8f23ef"
 UUID = "019109a0-b1c2-7def-8a00-112233445566"
 BASELINE_GIT_BLOBS = {
     "contracts/compatibility/host-capabilities.json": "c1f0c7c9d1bede96b1645141a00da63f3e37a0d3",
@@ -247,7 +247,7 @@ def test_nm25_schemas_are_draft07_and_all_refs_resolve_without_network() -> None
         )
 
 
-def test_nm25_changes_exactly_version_lifecycle_and_authorized_alias_width() -> None:
+def test_nm25_changes_exactly_version_lifecycle_alias_width_and_evidence_presence() -> None:
     for name in NAMES:
         predecessor = (OLD_ROOT / name).read_text(encoding="utf-8")
         expected = predecessor.replace("v2.4", "v2.5").replace('"2.4"', '"2.5"')
@@ -259,7 +259,20 @@ def test_nm25_changes_exactly_version_lifecycle_and_authorized_alias_width() -> 
         key = name.removesuffix(".json")
         current = SCHEMA_ROOT / name
         if key in PATHS:
-            assert read_json(current) == normalized_width_candidate(key, json.loads(expected))
+            candidate = normalized_width_candidate(key, json.loads(expected))
+            if name == "normalized-entity.schema.json":
+                condition = next(
+                    rule
+                    for rule in candidate["oneOf"][0]["allOf"]
+                    if rule["if"]["properties"]["entity_type"] == {"const": "evidence_expectation"}
+                )
+                assert condition["then"]["required"] == [
+                    "evidence_kind",
+                    "description",
+                    "related_entity_ids",
+                ]
+                condition["then"]["required"] = ["evidence_kind", "description"]
+            assert read_json(current) == candidate
         else:
             assert current.read_text(encoding="utf-8") == expected
 

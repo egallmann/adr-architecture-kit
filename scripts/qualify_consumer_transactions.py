@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from collections.abc import Callable
 import os
 from pathlib import Path
 import subprocess
@@ -18,7 +19,6 @@ from adr_kit.integrity.transaction import (
     TransactionAborted,
     recover_interrupted_commit,
 )
-
 
 REPO = Path(__file__).resolve().parents[1]
 RELATIVE = "adrs/logical/working.yaml"
@@ -88,7 +88,7 @@ def main() -> None:
             assert active.stdout.readline().strip() == "applied"
             assert target.read_bytes() == NODE
             try:
-                for attempt in (
+                attempts: tuple[Callable[[], None], ...] = (
                     lambda: recover_consumer_transaction(executor, root),
                     lambda: recover_interrupted_commit(journal, root),
                     lambda: apply_consumer_transaction(
@@ -98,7 +98,8 @@ def main() -> None:
                         {RELATIVE: NODE},
                         validate,
                     ),
-                ):
+                )
+                for attempt in attempts:
                     try:
                         attempt()
                     except TransactionAborted as error:
@@ -113,7 +114,7 @@ def main() -> None:
         recover_interrupted_commit(journal, root)
         assert target.read_bytes() == PRIOR and not journal.exists()
 
-        crash = subprocess.run(
+        with subprocess.Popen(
             [
                 sys.executable,
                 "-c",
@@ -126,17 +127,31 @@ root = Path(sys.argv[1])
 relative = 'adrs/logical/working.yaml'
 def interrupt(phase):
     if phase == 'after_partial_commit':
-        os._exit(73)
+        print('applied', flush=True)
+        if input() == 'interrupt':
+            os._exit(73)
 commit_all_or_none(root, [PlannedWrite(relative, root / relative, b'new Python bytes', 'update')],
                    preimages={relative: b'python revision\\n'}, validate_staged=lambda scope: None,
                    fault=interrupt)
 """,
                 str(root),
             ],
-            check=False,
-            timeout=30,
-        )
-        assert crash.returncode == 73
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            text=True,
+        ) as active:
+            assert active.stdout and active.stdin
+            assert active.stdout.readline().strip() == "applied"
+            try:
+                for operation in ("apply", "recover"):
+                    blocked = subprocess.run(
+                        [*node, operation], capture_output=True, text=True, timeout=30
+                    )
+                    assert blocked.returncode and "holds the lease" in blocked.stderr
+            finally:
+                active.stdin.write("interrupt\n")
+                active.stdin.close()
+            assert active.wait(timeout=30) == 73
         backup = journal / "backups" / RELATIVE
         backup.write_bytes(b"corrupt backup")
         bad_backup = subprocess.run([*node, "recover"], capture_output=True, text=True, timeout=30)

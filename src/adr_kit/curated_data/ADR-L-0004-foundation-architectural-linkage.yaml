@@ -3,7 +3,7 @@ adr_type: logical
 id: 01a237d4-37a3-74b3-8e77-cae57dfd7497
 alias_id: ADR-L-0004
 alias_name: foundation-architectural-linkage
-title: Architectural Linkage
+title: Foundational Architectural Linkage
 status: proposed
 created_date: '2026-12-02'
 authors: [ADR-Kit foundation draft]

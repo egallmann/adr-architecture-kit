@@ -20,7 +20,8 @@ decisions:
     rationale: >-
       A faithful import preserves the root and unchanged constituent UUIDs.
       Reconcile consumer-local aliases while preserving UUID references and resolve
-      identities in their namespaces. The consumer independently governs its local
+      identities in their namespaces. Numeric aliases are stable local identifiers.
+      Gaps in their numbering are valid. The consumer independently governs its local
       revision. Shared UUID values convey no authority. An editorial NP change may
       retain identity when meaning is unchanged. A material change to statement,
       force, or scope needs a new UUID. Extending a card-charge retry requirement to
@@ -32,7 +33,8 @@ decisions:
     summary: Review proposed changes against the exact source and evidence.
     rationale: >-
       Acceptance, installation, and validation alone cannot establish effectivity.
-      Competent governance admits a specific immutable source basis. Amend an ongoing
+      Admission is the decision by competent governance to accept a specific
+      immutable source basis. Amend an ongoing
       commitment through a reviewed revision, supersede a commitment with its
       replacement, or retire it when it ceases to govern. Check affected references
       and retain past intent in historical revisions. An NP has no independent

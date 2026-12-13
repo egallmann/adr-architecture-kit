@@ -55,7 +55,7 @@ normative_propositions:
 - id: 01a24902-91d0-72ff-be30-7a20c9ea201f
   alias_id: NP-0106
   alias_name: avoid-coverage-driven-redundancy
-  statement: Add redundant verification solely to raise a coverage statistic or check count.
+  statement: Addition of redundant verification solely to raise a coverage statistic or check count.
   normative_force: SHOULD NOT
   scope: choosing additional tests or CI checks
   rationale: A metric can identify a gap. The added check needs its own useful signal about behavior,

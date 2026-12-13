@@ -5,8 +5,8 @@ artifact_kind: rendered_adr_markdown
 generator_id: adr-projection-markdown
 generator_version: 3
 hash_algorithm: sha256
-source_hash: b700d66606a00c00e934662c4a8b2901240c8951fee39aa29930faf06f0648ca
-rendered_hash: 4f101e4eb7c14fcddd89c81e81cee899b9ba46ca7f20f6e097c73ea107d5bb30
+source_hash: 29de45ae2c6410d1244860c97062727be3968217a92141c4c071b04358a6a1c3
+rendered_hash: 630e9b79ebb8cf51aab1d128547a2212a40dd0f717ecbf2f7a9340745b352737
 -->
 
 # ADR-L-0037: Lossless Authored Lifecycle and Declaring-ADR Provenance
@@ -156,10 +156,21 @@ This rule does not authorize additional composition bindings or compiler
 insertion paths. References are not definitions and do not propagate lifecycle.
 Duplicate or ambiguous declaring ownership cannot be resolved by traversal.
 
-Normative propositions remain lifecycle-free. Custom entities, relationships,
-owner-local topology values and standalone units lacking qualified declaring
-context acquire no lifecycle rule here. Custom existence_state is a separate
-semantic domain. A missing rule is unavailable, never an implicit fallback.
+Normative propositions remain lifecycle-free. The built-in rules do not apply
+to custom entities, relationships, owner-local topology values or standalone
+units lacking qualified declaring context.
+
+Under the separately published and qualified successor selected by DEC-9006,
+an embedded regular custom entity may inherit the literal authored status of
+its unique declaring ADR. Independently qualify the selected CEC registry,
+custom type and definition, canonical child and declaring ADR identities,
+exact source schema and occurrence, containment and parent ownership rule.
+Qualify any ACC composition binding used to establish that occurrence. A
+reference, a custom relationship or an unqualified standalone occurrence
+cannot supply this rule. Keep custom existence_state, operational state and
+governing effectivity distinct from the declaration's lifecycle. Apply
+DEC-9004 and DEC-9005 to the selected successor source and AI resources.
+Missing or ambiguous qualification leaves inheritance unavailable.
 Propagation is explicitly governed semantic interpretation, not ceremony or
 an authored child field. It changes no child identity or source bytes.
 
@@ -314,7 +325,32 @@ fail-closed handling of unclassified fields, semantic extension comparison,
 relationship semantics, minimal sealed roots, independent representation
 verification, and whole-ledger equality for each Constructed result.
 Qualify the authorized width delta explicitly and retain all unrelated
-compatibility checks. Other source or operation scopes follow their retained
+compatibility checks.
+
+For this separately qualified successor, apply DEC-0271 to the exact
+authored entity/evidence_expectation#/related_entities selector and the
+normalized evidence_expectation /related_entity_ids destination. Omission
+in the qualified source requires absence in the normalized entity.
+A present array requires a present array of its qualified canonical UUIDs,
+preserving an explicit empty array and the applicable order and multiplicity.
+Qualify the exact source selector, conditional NM requirement and AI field
+disposition, including the producer for a present value and the rule
+establishing declared absence. Completeness requires satisfaction of every
+applicable semantic obligation, including verification of applicable
+absence. It does not require population of an inapplicable destination.
+Compare the presence distinction through independent expected and observed
+ledgers. Compilation and repository reopening must preserve and verify the
+distinction against the qualified source basis. Keep other destinations and
+historical selectors under their existing exact authority.
+
+Qualify the embedded custom lifecycle rule in DEC-9003 only through this
+successor's independently selected CEC and its exact source, ownership,
+lifecycle value and provenance resources. Publish and qualify the affected
+resources before selecting the rule. Historical lifecycle rules retain
+their original scope. These refinements do not themselves change the
+disposition of any executable candidate obligation.
+
+Other source or operation scopes follow their retained
 authority or yield an explicit unsupported outcome. Existing forward
 destination obligations remain governed under ADR-L-0042 DEC-9036.
 
@@ -404,7 +440,7 @@ by this governance change.
 | --- | --- | --- | --- |
 | INV-0293 | Successor interpretation MUST preserve each authored ADR status literally; accepted MUST NOT become active,… | MUST / design | automated |
 | INV-0294 | Native standalone fragments MUST remain roots without synthetic ADRs; complete interpretation MUST remain… | MUST / design | automated |
-| INV-0295 | Inherited lifecycle MUST equal the unique qualified declaring ADR status for an explicitly selected built-in… | MUST / design | automated |
+| INV-0295 | Inherited lifecycle MUST equal the literal authored status of the unique qualified declaring ADR under an explicitly… | MUST / design | automated |
 | INV-0296 | Every inherited lifecycle MUST have independently verified AI-qualified metadata.ai_lifecycle_provenance bound to… | MUST / design | automated |
 | INV-0297 | Whole-ledger equality MUST compare the literal lifecycle and meaning-bearing contextual provenance under child… | MUST / design | automated |
 | INV-0298 | Successor construction MUST select exact published authority for its declared capability. For expanded-alias… | MUST / design | automated |
@@ -451,7 +487,7 @@ Separate native standalone representation from qualified complete interpretation
 
 **Statement**
 
-Inherited lifecycle MUST equal the unique qualified declaring ADR status for an explicitly selected built-in ownership rule; reference-only, custom, owner-local and unqualified standalone contexts MUST NOT acquire that rule.
+Inherited lifecycle MUST equal the literal authored status of the unique qualified declaring ADR under an explicitly selected ownership rule. Built-in rules retain their exact scope. An embedded regular custom entity MUST satisfy the separately selected successor rule in DEC-9003. Reference-only, relationship, owner-local and unqualified standalone occurrences MUST NOT acquire inherited lifecycle.
 
 **Scope:** semantic-authority
 
@@ -641,6 +677,17 @@ or a required PR artifact. Derived projections and indexes are generated,
 never independent authority. Historical published contracts remain unchanged.
 NM 2.5, AI 1.3 and ACC 1.3 publication remain separate prerequisites before
 resuming successor lifecycle interpretation.
+
+The owner approved this amendment for architectural admission and merge in
+the Codex task "ADR-Kit v0.14 — Final Authority Admission and Public
+Capability Convergence", PR #231 architectural revision
+efdd52599ec67c2d19d301edf4dc8143ddd92f75. The attached instruction states
+"Joint review supports all three reviewed drafts" and directs authentic
+architectural admission for this revision. Approval source is this task in
+codex://threads/01a2378d-5d44-74e2-b50a-e7e129134807, attached request SHA-256
+891225b2257ee0bd7dc28264490b77d96d480e2431206ff86c5ef5a41f14fede.
+The repository approver and authenticated repository owner are egallmann.
+This records scoped amendment approval. Historical approvals remain in place.
 
 
 ---

@@ -80,10 +80,9 @@ fn source_basis(sources: &SealedSources) -> Json {
 fn artifacts(
     authority: &Qualification,
     output: &expanded_normalization::Output,
-    input: Inputs<'_>,
     source: &SealedSources,
 ) -> Result<Json, String> {
-    let bundle = expanded_bundle::compile(authority, output, input, source)?;
+    let bundle = expanded_bundle::compile(authority, output, source)?;
     let documents = bundle
         .as_object()
         .ok_or("compiled bundle must be an object")?;
@@ -276,8 +275,7 @@ fn evaluate(
             let output = expanded_normalization::normalize(input, &source, &selections)?;
             // Apply the same identity, ownership, alias and reference integrity checks
             // as the ordinary candidate compilation/reopening path.
-            expanded_bundle::compile(authority, &output, input, &source)
-                .map_err(Failure::unavailable)?;
+            expanded_bundle::compile(authority, &output, &source).map_err(Failure::unavailable)?;
             Ok(object([
                 ("sources".into(), Json::Array(prepared)),
                 ("source_basis".into(), source_basis(&source)),
@@ -297,7 +295,7 @@ fn evaluate(
                 ("source_basis".into(), source_basis(&source)),
                 (
                     "artifacts".into(),
-                    artifacts(authority, &output, input, &source).map_err(Failure::unavailable)?,
+                    artifacts(authority, &output, &source).map_err(Failure::unavailable)?,
                 ),
                 ("model".into(), output.model),
             ]))
@@ -337,7 +335,7 @@ fn evaluate(
                 ),
                 (
                     "artifacts".into(),
-                    artifacts(authority, &result.output, input, &result.proposed)
+                    artifacts(authority, &result.output, &result.proposed)
                         .map_err(Failure::unavailable)?,
                 ),
                 ("model".into(), result.output.model),

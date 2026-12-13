@@ -162,18 +162,28 @@ function canonical(value) {
   return JSON.stringify(value);
 }
 const digest = (value) => "sha256:" + createHash("sha256").update(canonical(value)).digest("hex");
-const inconsistent = structuredClone(output.artifacts);
-const entities = JSON.parse(inconsistent["expanded-candidate-entities.json"]);
-const rehashedRefinement = entities.entities.find(({ id }) => id === refinement.id);
-rehashedRefinement.metadata.semantic_extensions["entity/decision#/refines"] = [predecessor.id];
-const model = { ...structuredClone(output.model), entities: entities.entities };
-delete model.fingerprint;
-const rehashedIndex = JSON.parse(inconsistent["expanded-candidate-index.json"]);
-rehashedIndex.registries.entities = digest(entities);
-rehashedIndex.model.fingerprint = digest(model);
-inconsistent["expanded-candidate-index.json"] = canonical(rehashedIndex) + "\n";
-inconsistent["expanded-candidate-entities.json"] = canonical(entities) + "\n";
-const [opened, rejected, mismatched, authorityFailure, invalid, unresolved, unavailable, rehashed, empty] = await both([
+function rehashEntities(edit) {
+  const artifacts = structuredClone(output.artifacts);
+  const entities = JSON.parse(artifacts["expanded-candidate-entities.json"]);
+  edit(entities.entities.find(({ id }) => id === refinement.id));
+  const model = { ...structuredClone(output.model), entities: entities.entities };
+  delete model.fingerprint;
+  const index = JSON.parse(artifacts["expanded-candidate-index.json"]);
+  index.registries.entities = digest(entities);
+  index.model.fingerprint = digest(model);
+  artifacts["expanded-candidate-index.json"] = canonical(index) + "\n";
+  artifacts["expanded-candidate-entities.json"] = canonical(entities) + "\n";
+  return artifacts;
+}
+const inconsistent = rehashEntities((entity) => {
+  entity.metadata.semantic_extensions["entity/decision#/refines"] = [predecessor.id];
+});
+const changedEntity = rehashEntities((entity) => {
+  entity.name = "An internally valid but unauthored decision label";
+  const fields = ["id", "alias_id", "alias_name", "entity_type", "name", "extension"];
+  entity.entity_fingerprint = digest(Object.fromEntries(fields.map((key) => [key, entity[key] ?? null])));
+});
+const [opened, rejected, mismatched, authorityFailure, invalid, unresolved, unavailable, rehashed, empty, changed] = await both([
   { directory, authority, sources: proposed },
   { directory: await writeBundle("tampered", tampered), authority, sources: proposed },
   { directory: await writeBundle("wrong-authority", wrongIndex), authority, sources: proposed },
@@ -183,6 +193,7 @@ const [opened, rejected, mismatched, authorityFailure, invalid, unresolved, unav
   { operation: "compile_architecture", authority, request: { sources: incomplete } },
   { directory: await writeBundle("rehashed-invalid-reference", inconsistent), authority, sources: proposed },
   { operation: "compile_architecture", authority, request: { sources: explicitEmpty } },
+  { directory: await writeBundle("rehashed-unauthored-entity", changedEntity), authority, sources: proposed },
 ]);
 assert.equal(opened.success, true);
 assert.deepEqual(opened.result.model, output.model);
@@ -203,6 +214,8 @@ const emptyExpectation = empty.result.model.entities.find(({ entity_type }) => e
 assert.deepEqual(emptyExpectation.related_entity_ids, []);
 assert.equal(rehashed.outcome, "Rejected");
 assert.match(rehashed.message, /repository reference closure:.*ineligible type/);
+assert.equal(changed.outcome, "Rejected");
+assert.match(changed.message, /entities differ from the exact source collection/);
 const artifactHashes = Object.fromEntries(Object.entries(output.artifacts).map(([name, body]) =>
   [name, createHash("sha256").update(body).digest("hex")]));
 const physical = await readJson(new URL("expanded-physical-sources.json", paths));
@@ -274,7 +287,7 @@ const [omittedTopology, wrongBasis] = await both([
   { directory: await writeBundle("wrong-source-basis", physicalOutput.artifacts), authority, sources: physical },
 ]);
 assert.equal(omittedTopology.outcome, "Rejected");
-assert.match(omittedTopology.message, /missing relationships from the exact source collection/);
+assert.match(omittedTopology.message, /relationships differ from the exact source collection/);
 assert.equal(wrongBasis.outcome, "Rejected");
 assert.match(wrongBasis.message, /independently supplied source scope/);
 const evidence = {
@@ -299,7 +312,8 @@ const evidence = {
   profile: opened.profile,
   negative_outcomes: { authority: authorityFailure.outcome, malformed_alias: invalid.outcome,
     missing_reference: unresolved.outcome, missing_producer: unavailable.outcome,
-    rehashed_invalid_reference: rehashed.outcome },
+    rehashed_invalid_reference: rehashed.outcome,
+    rehashed_unauthored_entity: changed.outcome },
 };
 await writeFile(join(staged, "host-evidence.json"), JSON.stringify(evidence, null, 2) + "\n");
 console.log(JSON.stringify(evidence, null, 2));

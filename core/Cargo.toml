@@ -6,6 +6,12 @@ publish = false
 
 [features]
 expanded-alias-candidate = []
+consumer-transactions = []
+
+[[bin]]
+name = "adr-kit-consumer-transaction"
+path = "src/bin/consumer_transaction.rs"
+required-features = ["consumer-transactions"]
 
 [lib]
 crate-type = ["cdylib", "rlib"]

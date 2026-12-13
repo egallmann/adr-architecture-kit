@@ -529,6 +529,17 @@ notes: |-
   never independent authority. Historical published contracts remain unchanged.
   NM 2.5, AI 1.3 and ACC 1.3 publication remain separate prerequisites before
   resuming successor lifecycle interpretation.
+
+  The owner approved this amendment for architectural admission and merge in
+  the Codex task "ADR-Kit v0.14 — Final Authority Admission and Public
+  Capability Convergence", PR #231 architectural revision
+  efdd52599ec67c2d19d301edf4dc8143ddd92f75. The attached instruction states
+  "Joint review supports all three reviewed drafts" and directs authentic
+  architectural admission for this revision. Approval source is this task in
+  codex://threads/01a2378d-5d44-74e2-b50a-e7e129134807, attached request SHA-256
+  891225b2257ee0bd7dc28264490b77d96d480e2431206ff86c5ef5a41f14fede.
+  The repository approver and authenticated repository owner are egallmann.
+  This records scoped amendment approval. Historical approvals remain in place.
 governance:
   approved_by: egallmann
   approved_date: '2026-10-22T16:53:50Z'

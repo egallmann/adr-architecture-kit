@@ -1086,6 +1086,17 @@ notes: |-
   f41df14868cde0efe144c046d629e3e6df2bbc882be25a758c4cf77370153537.
   The repository approver identity egallmann was verified. This records the
   scoped amendment approval. Historical approvals remain in place.
+
+  The owner approved this amendment for architectural admission and merge in
+  the Codex task "ADR-Kit v0.14 — Final Authority Admission and Public
+  Capability Convergence", PR #231 architectural revision
+  efdd52599ec67c2d19d301edf4dc8143ddd92f75. The attached instruction states
+  "Joint review supports all three reviewed drafts" and directs authentic
+  architectural admission for this revision. Approval source is this task in
+  codex://threads/01a2378d-5d44-74e2-b50a-e7e129134807, attached request SHA-256
+  891225b2257ee0bd7dc28264490b77d96d480e2431206ff86c5ef5a41f14fede.
+  The repository approver and authenticated repository owner are egallmann.
+  This records scoped amendment approval. Historical approvals remain in place.
 governance:
   approved_by: egallmann
   approved_date: '2026-10-25T20:24:36Z'

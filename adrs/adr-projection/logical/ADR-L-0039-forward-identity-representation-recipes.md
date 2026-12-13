@@ -5,8 +5,8 @@ artifact_kind: rendered_adr_markdown
 generator_id: adr-projection-markdown
 generator_version: 3
 hash_algorithm: sha256
-source_hash: dc1757b6d91bbf94982847288c6aa65ba2ce4c2220d457d2c217832241a33849
-rendered_hash: a52d8a75f3c9eff8b936d029b1a2a5ea5f79c393709a73ef7f8500414b34408b
+source_hash: d8e80dc598902f0a60dfd4bd4fd9750dd4dd7a3059c85f156ae3f189c9727106
+rendered_hash: 36d791c3c04feb01b96148daefdb7ea604194e87d8208b130d37d035c9d13981
 -->
 
 # ADR-L-0039: Forward Identity Representation Recipes
@@ -1203,6 +1203,17 @@ codex://threads/01a2378d-5d44-74e2-b50a-e7e129134807, attached request SHA-256
 f41df14868cde0efe144c046d629e3e6df2bbc882be25a758c4cf77370153537.
 The repository approver identity egallmann was verified. This records the
 scoped amendment approval. Historical approvals remain in place.
+
+The owner approved this amendment for architectural admission and merge in
+the Codex task "ADR-Kit v0.14 — Final Authority Admission and Public
+Capability Convergence", PR #231 architectural revision
+efdd52599ec67c2d19d301edf4dc8143ddd92f75. The attached instruction states
+"Joint review supports all three reviewed drafts" and directs authentic
+architectural admission for this revision. Approval source is this task in
+codex://threads/01a2378d-5d44-74e2-b50a-e7e129134807, attached request SHA-256
+891225b2257ee0bd7dc28264490b77d96d480e2431206ff86c5ef5a41f14fede.
+The repository approver and authenticated repository owner are egallmann.
+This records scoped amendment approval. Historical approvals remain in place.
 
 
 ---

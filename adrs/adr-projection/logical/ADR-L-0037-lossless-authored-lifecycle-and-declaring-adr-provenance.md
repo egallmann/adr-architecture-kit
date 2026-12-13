@@ -5,8 +5,8 @@ artifact_kind: rendered_adr_markdown
 generator_id: adr-projection-markdown
 generator_version: 3
 hash_algorithm: sha256
-source_hash: 60cc7d6d1fa68960fed8c88caea244f202dbc9cdd7debf1b8cda599647d18c1d
-rendered_hash: 12ffcb96a3181f802d2689983b9a408ac6e8c16660eded84c1ca3e5e8b6ca05e
+source_hash: 29de45ae2c6410d1244860c97062727be3968217a92141c4c071b04358a6a1c3
+rendered_hash: 630e9b79ebb8cf51aab1d128547a2212a40dd0f717ecbf2f7a9340745b352737
 -->
 
 # ADR-L-0037: Lossless Authored Lifecycle and Declaring-ADR Provenance
@@ -677,6 +677,17 @@ or a required PR artifact. Derived projections and indexes are generated,
 never independent authority. Historical published contracts remain unchanged.
 NM 2.5, AI 1.3 and ACC 1.3 publication remain separate prerequisites before
 resuming successor lifecycle interpretation.
+
+The owner approved this amendment for architectural admission and merge in
+the Codex task "ADR-Kit v0.14 — Final Authority Admission and Public
+Capability Convergence", PR #231 architectural revision
+efdd52599ec67c2d19d301edf4dc8143ddd92f75. The attached instruction states
+"Joint review supports all three reviewed drafts" and directs authentic
+architectural admission for this revision. Approval source is this task in
+codex://threads/01a2378d-5d44-74e2-b50a-e7e129134807, attached request SHA-256
+891225b2257ee0bd7dc28264490b77d96d480e2431206ff86c5ef5a41f14fede.
+The repository approver and authenticated repository owner are egallmann.
+This records scoped amendment approval. Historical approvals remain in place.
 
 
 ---

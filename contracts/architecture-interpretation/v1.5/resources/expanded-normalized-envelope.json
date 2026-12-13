@@ -6,7 +6,8 @@
     "architecture-interpretation/1.5/required-output-derivations",
     "authoring/1.8/schema/adr-common.schema",
     "authoring/1.8/schema/adr-physical-system.schema",
-    "normalized-model/2.5/schema/normalized-entity.schema"
+    "normalized-model/2.5/schema/normalized-entity.schema",
+    "normalized-model/2.5/schema/unresolved-registry.schema"
   ],
   "basis": "exact_sealed_source_and_independently_verified_authored_fields",
   "rows": [
@@ -443,5 +444,19 @@
     },
     "omitted": "destination_absent",
     "present": "preserve_qualified_uuid_array"
+  },
+  "repository_topology_unresolved": {
+    "source": {
+      "canonical_resource_key": "authoring/1.8/schema/adr-physical-system.schema",
+      "content_digest": "sha256:cc6f4a49ade86159172ee3342b267ef70ace926febcdb6d0c5dd29659a4c45d8",
+      "schema_pointer": "/properties/component_topology/properties/relationships/items"
+    },
+    "destination": {
+      "canonical_resource_key": "normalized-model/2.5/schema/unresolved-registry.schema",
+      "content_digest": "sha256:b07e6021ade7efd91371f48b989ef91d22acc073b812519a297c2f0ba8fe7fec",
+      "schema_pointer": "/definitions/unresolved_item"
+    },
+    "operation": "owner_local_topology_missing_key",
+    "construction": "unresolved_prevents_constructed"
   }
 }

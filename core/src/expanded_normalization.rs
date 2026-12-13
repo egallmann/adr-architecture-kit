@@ -110,6 +110,7 @@ const DEFERRED_REFERENCES: &[&str] = &[
 pub(crate) fn reference_findings<'a>(
     occurrences: impl IntoIterator<Item = (&'a str, &'a str, &'a Json)>,
     normalized: bool,
+    allow_unresolved_topology_relationships: bool,
 ) -> Failure {
     let occurrences: Vec<_> = occurrences.into_iter().collect();
     let mut findings = Failure::default();
@@ -316,7 +317,7 @@ pub(crate) fn reference_findings<'a>(
             ));
         }
     }
-    if !normalized {
+    if !normalized && !allow_unresolved_topology_relationships {
         for &(_, owner, root) in occurrences
             .iter()
             .filter(|(ty, _, _)| *ty == "adr/physical-system")
@@ -367,6 +368,23 @@ pub(crate) fn normalize(
     s: &identity::SealedSources,
     selections: &[identity::Selection],
 ) -> Result<Output, Failure> {
+    normalize_scope(i, s, selections, false)
+}
+
+pub(crate) fn normalize_repository(
+    i: identity::Inputs<'_>,
+    s: &identity::SealedSources,
+    selections: &[identity::Selection],
+) -> Result<Output, Failure> {
+    normalize_scope(i, s, selections, true)
+}
+
+fn normalize_scope(
+    i: identity::Inputs<'_>,
+    s: &identity::SealedSources,
+    selections: &[identity::Selection],
+    repository_projection: bool,
+) -> Result<Output, Failure> {
     let (authority, source_units) = identity::sealed_units(i, s)?;
     let mut failures = reference_findings(
         source_units.iter().map(|unit| {
@@ -377,6 +395,7 @@ pub(crate) fn normalize(
             )
         }),
         false,
+        repository_projection,
     );
     let scope = array(&authority.resources()[RECIPES], "rows");
     for unit in &source_units {
@@ -400,7 +419,7 @@ pub(crate) fn normalize(
             "A complete model must cover every sealed source occurrence",
         ));
     }
-    normalize_verified(i, s, selections, &q, &units)
+    normalize_verified(i, s, selections, &q, &units, repository_projection)
 }
 
 fn normalize_verified(
@@ -409,6 +428,7 @@ fn normalize_verified(
     selections: &[identity::Selection],
     q: &crate::candidate_authority::Qualification,
     units: &[identity::Unit],
+    repository_projection: bool,
 ) -> Result<Output, Failure> {
     let attrs = identity::execute(i, Some(s), selections);
     let ids = identity::verify(i, Some(s), selections, &attrs);
@@ -422,7 +442,7 @@ fn normalize_verified(
         failures.extend(verified.findings().to_vec().into());
     }
     failures.finish()?;
-    project(s, q, units, &attrs, &fields).map_err(Failure::unavailable)
+    project(s, q, units, &attrs, &fields, repository_projection).map_err(Failure::unavailable)
 }
 
 fn project(
@@ -431,6 +451,7 @@ fn project(
     units: &[identity::Unit],
     attrs: &identity::Projection,
     fields: &semantic_fields::Projection,
+    repository_projection: bool,
 ) -> Result<Output, String> {
     if s.basis().artifacts.is_empty()
         || s.basis().artifacts.iter().any(|artifact| {
@@ -470,6 +491,7 @@ fn project(
     let mut entities = vec![];
     let mut qualified = BTreeSet::new();
     let mut relationships = vec![];
+    let mut unresolved = vec![];
     for unit in units {
         let ty = unit.selection.semantic_type.as_str();
         let proposition = ty == NP;
@@ -561,13 +583,25 @@ fn project(
             let topology = get(&unit.value, "component_topology");
             let components = array(topology, "components");
             for (index, authored) in array(topology, "relationships").iter().enumerate() {
-                relationships.push(topology_record(
-                    id,
-                    &artifact.source_ref,
-                    components,
-                    index,
-                    authored,
-                )?);
+                match project_topology(id, &artifact.source_ref, components, index, authored)? {
+                    TopologyProjection::Relationship(record) => relationships.push(record),
+                    TopologyProjection::Unresolved(record)
+                        if repository_projection
+                            && text(get(recipe, "repository_topology_unresolved"), "operation")
+                                == "owner_local_topology_missing_key"
+                            && text(
+                                get(recipe, "repository_topology_unresolved"),
+                                "construction",
+                            ) == "unresolved_prevents_constructed" =>
+                    {
+                        unresolved.push(record)
+                    }
+                    TopologyProjection::Unresolved(_) => {
+                        return Err(
+                            "topology unresolved output is outside the qualified projection".into(),
+                        );
+                    }
+                }
             }
         }
         let source_type = if proposition {
@@ -746,7 +780,7 @@ fn project(
         ("architecture_namespace".into(), string(namespace)),
         ("entities".into(), Json::Array(entities)),
         ("relationships".into(), Json::Array(relationships)),
-        ("unresolved".into(), Json::Array(vec![])),
+        ("unresolved".into(), Json::Array(unresolved)),
     ]);
     let fingerprint = released::digest_json(&Json::Object(model.clone()))?;
     model.insert("fingerprint".into(), string(fingerprint));
@@ -758,28 +792,54 @@ fn project(
     })
 }
 
-pub(crate) fn topology_record(
+pub(crate) enum TopologyProjection {
+    Relationship(Json),
+    Unresolved(Json),
+}
+
+pub(crate) fn project_topology(
     owner: &str,
     source_ref: &str,
     components: &[Json],
     occurrence: usize,
     authored: &Json,
-) -> Result<Json, String> {
-    let endpoint = |selector| -> Result<&str, String> {
+) -> Result<TopologyProjection, String> {
+    let endpoint = |selector| {
         let key = text(authored, selector);
         components
             .iter()
             .find(|component| text(component, "topology_key") == key)
             .map(|component| text(component, "component_ref"))
-            .ok_or_else(|| format!("Missing owner-local topology relationship key {key}"))
+    };
+    let pointer = format!("/component_topology/relationships/{occurrence}");
+    let (Some(from), Some(to)) = (endpoint("from_key"), endpoint("to_key")) else {
+        use crate::architecture_interpretation::{
+            InterpretationSourceContext, unresolved_topology_projection,
+        };
+        let context = InterpretationSourceContext {
+            canonical_source_ref: source_ref.into(),
+            source_pointer: pointer,
+        };
+        let mut record = unresolved_topology_projection(authored, components, &context)?;
+        let fields = record
+            .as_object_mut()
+            .ok_or("invalid topology unresolved record")?;
+        fields.insert("subject".into(), string(owner));
+        let details = fields
+            .get_mut("details")
+            .and_then(Json::as_object_mut)
+            .ok_or("missing topology unresolved evidence")?;
+        details.insert("source_ref".into(), string(source_ref));
+        details.insert("authored".into(), authored.clone());
+        return Ok(TopologyProjection::Unresolved(record));
     };
     let mut record = released::compatibility_relationship(
         text(authored, "type"),
-        endpoint("from_key")?,
-        endpoint("to_key")?,
+        from,
+        to,
         source_ref,
         owner,
-        &format!("/component_topology/relationships/{occurrence}"),
+        &pointer,
         Some(Json::Array(vec![authored.clone()])),
     );
     record.as_object_mut().unwrap().insert(
@@ -799,7 +859,7 @@ pub(crate) fn topology_record(
             ),
         ]),
     );
-    Ok(record)
+    Ok(TopologyProjection::Relationship(record))
 }
 
 fn put(

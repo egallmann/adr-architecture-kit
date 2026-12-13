@@ -813,6 +813,7 @@ def qualify_expanded_envelope(root: Path, raw: dict[str, Any]) -> int:
     )
     physical_system = EXPANDED_AUTHORING + "adr-physical-system.schema"
     common_schema = EXPANDED_AUTHORING + "adr-common.schema"
+    unresolved_schema = "normalized-model/2.5/schema/unresolved-registry.schema"
     require(
         set(envelope)
         == {
@@ -826,10 +827,12 @@ def qualify_expanded_envelope(root: Path, raw: dict[str, Any]) -> int:
             "normalized_entity",
             "local_system_definition",
             "evidence_reference_presence",
+            "repository_topology_unresolved",
         }
         and envelope["basis"] == "exact_sealed_source_and_independently_verified_authored_fields"
         and set(envelope["semanticDependencies"]) == {
-            normalized_key, PREFIX + CATALOG, owner, CONTEXT, physical_system, common_schema
+            normalized_key, PREFIX + CATALOG, owner, CONTEXT, physical_system, common_schema,
+            unresolved_schema,
         }
         and envelope["catalog"] == qualification(root, PREFIX + CATALOG)
         and envelope["normalized_entity"] == qualification(root, normalized_key),
@@ -868,6 +871,18 @@ def qualify_expanded_envelope(root: Path, raw: dict[str, Any]) -> int:
             "present": "preserve_qualified_uuid_array",
         },
         "changed_evidence_reference_presence",
+    )
+    require(
+        envelope["repository_topology_unresolved"]
+        == {
+            "source": qualification(
+                root, physical_system, "/properties/component_topology/properties/relationships/items"
+            ),
+            "destination": qualification(root, unresolved_schema, "/definitions/unresolved_item"),
+            "operation": "owner_local_topology_missing_key",
+            "construction": "unresolved_prevents_constructed",
+        },
+        "changed_repository_topology_unresolved_authority",
     )
     actual = {(r["semantic_type"], r["destination"]): r["operation"] for r in envelope["rows"]}
     require(

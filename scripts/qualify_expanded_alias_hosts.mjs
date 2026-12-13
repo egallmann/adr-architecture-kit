@@ -321,7 +321,63 @@ assert.equal(omittedTopology.outcome, "Rejected");
 assert.match(omittedTopology.message, /relationships differ from the exact source collection/);
 assert.equal(wrongBasis.outcome, "Rejected");
 assert.match(wrongBasis.message, /independently supplied source scope/);
+const pendingTopology = structuredClone(physical);
+const pendingRoot = pendingTopology[1].document;
+const pendingRelationships = pendingRoot.component_topology.relationships;
+pendingRelationships.push(structuredClone(pendingRelationships[0]));
+pendingRelationships[0].from_key = "TOPO-MISSING";
+const topologyRequest = { operation: "compile_architecture", authority, request: { sources: pendingTopology } };
+const [pendingBundle, repeatPending] = await both([topologyRequest, topologyRequest]);
+assert.equal(pendingBundle.success, true, JSON.stringify(pendingBundle));
+assert.deepEqual(repeatPending.result.artifacts, pendingBundle.result.artifacts);
+const pendingModel = pendingBundle.result.model;
+assert.equal(pendingModel.relationships.length, 1);
+assert.equal(pendingModel.relationships[0].source_pointer, "/component_topology/relationships/1");
+assert.equal(pendingModel.unresolved.length, 1);
+const [pendingRecord] = pendingModel.unresolved;
+assert.equal(pendingRecord.code, "topology_key_unresolved");
+assert.equal(pendingRecord.subject, pendingRoot.id);
+assert.equal(pendingRecord.source_pointer, "/component_topology/relationships/0");
+assert.deepEqual(pendingRecord.details.authored, pendingRelationships[0]);
+assert.deepEqual(pendingRecord.details.missing_keys, ["TOPO-MISSING"]);
+
+const alternateArtifacts = structuredClone(pendingBundle.result.artifacts);
+const alternateRegistry = JSON.parse(alternateArtifacts["expanded-candidate-unresolved.json"]);
+const [alternate] = alternateRegistry.unresolved;
+alternate.details.missing_keys = ["TOPO-ALTERNATE"];
+alternate.details.authored.from_key = "TOPO-ALTERNATE";
+alternate.message = "unresolved interpretation: missing TOPO-ALTERNATE";
+const alternateModel = { ...structuredClone(pendingModel), unresolved: alternateRegistry.unresolved };
+delete alternateModel.fingerprint;
+const alternateIndex = JSON.parse(alternateArtifacts["expanded-candidate-index.json"]);
+alternateIndex.registries.unresolved = digest(alternateRegistry);
+alternateIndex.model.fingerprint = digest(alternateModel);
+alternateArtifacts["expanded-candidate-unresolved.json"] = canonical(alternateRegistry) + "\n";
+alternateArtifacts["expanded-candidate-index.json"] = canonical(alternateIndex) + "\n";
+
+const [pendingOpened, alternateRejected, pendingConstruction] = await both([
+  { directory: await writeBundle("topology-unresolved", pendingBundle.result.artifacts), authority, sources: pendingTopology },
+  { directory: await writeBundle("rehashed-unresolved", alternateArtifacts), authority, sources: pendingTopology },
+  { operation: "construct_authoring_set", authority, request: {
+    sources: pendingTopology, accepted_digest: pendingBundle.result.source_basis.digest,
+    root_id: pendingRoot.id, context: pendingRoot.context, system: pendingRoot.system,
+  } },
+]);
+assert.deepEqual(pendingOpened.result?.model, pendingModel);
+assert.equal(alternateRejected.outcome, "Rejected");
+assert.match(alternateRejected.message, /unresolved differ from the exact source collection/);
+assert.equal(pendingConstruction.outcome, "Unresolved");
+assert.equal(pendingConstruction.result, undefined);
+
 const evidence = {
+  unresolved_topology: {
+    exact_owner: pendingRecord.subject,
+    nonempty_registry: pendingModel.unresolved.length,
+    resolved_compatibility_records: pendingModel.relationships.length,
+    intact_bundle_reopened: pendingOpened.success,
+    internally_consistent_unauthored_record: alternateRejected.outcome,
+    construction_outcome: pendingConstruction.outcome,
+  },
   reference_presence: {
     omitted_destination_is_absent: true,
     explicit_empty_destination: expectation(empty.result).related_entity_ids,

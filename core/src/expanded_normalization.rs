@@ -1,9 +1,10 @@
 //! Bounded candidate normalized output. No production transport registration.
 use crate::{
+    Json,
     architecture_interpretation_v13::qualified_schema_map,
     expanded_outcomes::{Failure, Status},
     identity_representation as identity, materialization as released, schema_validation as schema,
-    semantic_fields, string, Json,
+    semantic_fields, string,
 };
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -386,14 +387,6 @@ pub(crate) fn normalize(
                 ty,
                 "No complete output producer is qualified for this occurrence",
             ));
-        } else if ty == "entity/evidence_expectation"
-            && unit.value.get("related_entities").is_none()
-        {
-            failures.extend(Failure::one(
-                Status::Unavailable,
-                "entity/evidence_expectation#/related_entities",
-                "No qualified producer for required /related_entity_ids when the authored reference field is absent",
-            ));
         }
     }
     let prepared = identity::qualified_occurrences(i, Some(s), selections);
@@ -510,6 +503,17 @@ fn project(
             .find(|r| text(r, "semantic_type") == ty)
             .ok_or("missing output catalog row")?;
         put_literal_labels(row, field, &mut entity, &map, resources)?;
+        if ty == "entity/evidence_expectation" {
+            let rule = get(recipe, "evidence_reference_presence");
+            if text(rule, "omitted") != "destination_absent"
+                || text(rule, "present") != "preserve_qualified_uuid_array"
+                || unit.value.get("related_entities") != entity.get("related_entity_ids")
+            {
+                return Err(
+                    "Evidence Expectation references differ from the qualified source".into(),
+                );
+            }
+        }
         if ty == "entity/data_flow" && entity.contains_key("path") {
             let authority = array(row, "outputs")
                 .iter()

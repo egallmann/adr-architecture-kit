@@ -150,8 +150,8 @@ const invalidSource = structuredClone(sources);
 invalidSource[0].document.alias_id += "\n";
 const missingEndpoint = structuredClone(proposed);
 missingEndpoint[0].document.related_adrs = ["019109a0-b1c2-7def-8a00-1122334455ff"];
-const incomplete = structuredClone(proposed);
-delete incomplete[0].document.evidence_expectations[0].related_entities;
+const omitted = structuredClone(proposed);
+delete omitted[0].document.evidence_expectations[0].related_entities;
 const explicitEmpty = structuredClone(proposed);
 explicitEmpty[0].document.evidence_expectations[0].related_entities = [];
 function canonical(value) {
@@ -162,11 +162,11 @@ function canonical(value) {
   return JSON.stringify(value);
 }
 const digest = (value) => "sha256:" + createHash("sha256").update(canonical(value)).digest("hex");
-function rehashEntities(edit) {
-  const artifacts = structuredClone(output.artifacts);
+function rehashEntities(edit, base = output, target = refinement.id) {
+  const artifacts = structuredClone(base.artifacts);
   const entities = JSON.parse(artifacts["expanded-candidate-entities.json"]);
-  edit(entities.entities.find(({ id }) => id === refinement.id));
-  const model = { ...structuredClone(output.model), entities: entities.entities };
+  edit(entities.entities.find(({ id }) => id === target));
+  const model = { ...structuredClone(base.model), entities: entities.entities };
   delete model.fingerprint;
   const index = JSON.parse(artifacts["expanded-candidate-index.json"]);
   index.registries.entities = digest(entities);
@@ -183,14 +183,14 @@ const changedEntity = rehashEntities((entity) => {
   const fields = ["id", "alias_id", "alias_name", "entity_type", "name", "extension"];
   entity.entity_fingerprint = digest(Object.fromEntries(fields.map((key) => [key, entity[key] ?? null])));
 });
-const [opened, rejected, mismatched, authorityFailure, invalid, unresolved, unavailable, rehashed, empty, changed] = await both([
+const [opened, rejected, mismatched, authorityFailure, invalid, unresolved, absent, rehashed, empty, changed] = await both([
   { directory, authority, sources: proposed },
   { directory: await writeBundle("tampered", tampered), authority, sources: proposed },
   { directory: await writeBundle("wrong-authority", wrongIndex), authority, sources: proposed },
   { directory, authority: changedAuthority, sources: proposed },
   { operation: "validate_authoring", authority, request: { sources: invalidSource } },
   { operation: "compile_architecture", authority, request: { sources: missingEndpoint } },
-  { operation: "compile_architecture", authority, request: { sources: incomplete } },
+  { operation: "compile_architecture", authority, request: { sources: omitted } },
   { directory: await writeBundle("rehashed-invalid-reference", inconsistent), authority, sources: proposed },
   { operation: "compile_architecture", authority, request: { sources: explicitEmpty } },
   { directory: await writeBundle("rehashed-unauthored-entity", changedEntity), authority, sources: proposed },
@@ -206,12 +206,43 @@ assert.equal(unresolved.success, false);
 assert.equal(unresolved.outcome, "Unresolved");
 assert.match(unresolved.message, /absent canonical target/);
 assert.equal(unresolved.result, undefined);
-assert.equal(unavailable.outcome, "Unavailable");
-assert.match(unavailable.message, /required \/related_entity_ids/);
-assert.equal(unavailable.result, undefined);
+assert.equal(absent.success, true, JSON.stringify(absent));
 assert.equal(empty.success, true, JSON.stringify(empty));
-const emptyExpectation = empty.result.model.entities.find(({ entity_type }) => entity_type === "evidence_expectation");
-assert.deepEqual(emptyExpectation.related_entity_ids, []);
+const expectationId = omitted[0].document.evidence_expectations[0].id;
+const expectation = result => result.model.entities.find(({ id }) => id === expectationId);
+assert.equal(Object.hasOwn(expectation(absent.result), "related_entity_ids"), false);
+assert.deepEqual(expectation(empty.result).related_entity_ids, []);
+assert.deepEqual(expectation(output).related_entity_ids, proposed[0].document.evidence_expectations[0].related_entities);
+
+const absenceBasis = structuredClone(sources);
+delete absenceBasis[0].document.evidence_expectations[0].related_entities;
+const [qualifiedAbsence] = await both([
+  { operation: "validate_authoring", authority, request: { sources: absenceBasis } },
+]);
+assert.equal(qualifiedAbsence.success, true, JSON.stringify(qualifiedAbsence));
+const [absenceConstruction, absenceOpened, emptyOpened, fabricatedEmpty, fabricatedAbsence] = await both([
+  { operation: "construct_authoring_set", authority, request: {
+    ...request, sources: absenceBasis, accepted_digest: qualifiedAbsence.result.source_basis.digest,
+  } },
+  { directory: await writeBundle("evidence-omitted", absent.result.artifacts), authority, sources: omitted },
+  { directory: await writeBundle("evidence-empty", empty.result.artifacts), authority, sources: explicitEmpty },
+  { directory: await writeBundle("rehashed-evidence-empty", rehashEntities(entity => {
+    entity.related_entity_ids = [];
+  }, absent.result, expectationId)), authority, sources: omitted },
+  { directory: await writeBundle("rehashed-evidence-omitted", rehashEntities(entity => {
+    delete entity.related_entity_ids;
+  }, empty.result, expectationId)), authority, sources: explicitEmpty },
+]);
+assert.equal(absenceConstruction.result?.outcome, "Constructed", JSON.stringify(absenceConstruction));
+assert.equal(absenceConstruction.result.equal_semantic_ledger_entries, output.equal_semantic_ledger_entries - 1);
+assert.deepEqual(absenceConstruction.result.accepted_basis, qualifiedAbsence.result.source_basis);
+assert.deepEqual(absenceConstruction.result.artifacts, absent.result.artifacts);
+assert.deepEqual(absenceOpened.result?.model, absent.result.model);
+assert.deepEqual(emptyOpened.result?.model, empty.result.model);
+for (const negative of [fabricatedEmpty, fabricatedAbsence]) {
+  assert.equal(negative.outcome, "Rejected");
+  assert.match(negative.message, /entities differ from the exact source collection/);
+}
 assert.equal(rehashed.outcome, "Rejected");
 assert.match(rehashed.message, /repository reference closure:.*ineligible type/);
 assert.equal(changed.outcome, "Rejected");
@@ -291,6 +322,14 @@ assert.match(omittedTopology.message, /relationships differ from the exact sourc
 assert.equal(wrongBasis.outcome, "Rejected");
 assert.match(wrongBasis.message, /independently supplied source scope/);
 const evidence = {
+  reference_presence: {
+    omitted_destination_is_absent: true,
+    explicit_empty_destination: expectation(empty.result).related_entity_ids,
+    independently_equal_ledger_entries: absenceConstruction.result.equal_semantic_ledger_entries,
+    passed_reopen_cases: ["omitted", "empty"],
+    rehashed_fabricated_empty: fabricatedEmpty.outcome,
+    rehashed_fabricated_absence: fabricatedAbsence.outcome,
+  },
   physical: {
     independently_equal_ledger_entries: physicalOutput.equal_semantic_ledger_entries,
     qualified_destinations: physicalOutput.qualified_destinations,
@@ -311,7 +350,7 @@ const evidence = {
   artifact_sha256: artifactHashes,
   profile: opened.profile,
   negative_outcomes: { authority: authorityFailure.outcome, malformed_alias: invalid.outcome,
-    missing_reference: unresolved.outcome, missing_producer: unavailable.outcome,
+    missing_reference: unresolved.outcome,
     rehashed_invalid_reference: rehashed.outcome,
     rehashed_unauthored_entity: changed.outcome },
 };

@@ -580,13 +580,13 @@ mod tests {
             .as_object_mut()
             .unwrap()
             .remove("related_entities");
-        let unavailable = call(
+        let still_unresolved = call(
             &mut envelope,
             "compile_architecture",
             json!({"sources": missing}),
         );
-        assert_eq!(unavailable["outcome"], "Unavailable", "{unavailable}");
-        assert_eq!(unavailable["diagnostics"][1]["status"], "Unresolved");
+        assert_eq!(still_unresolved["outcome"], "Unresolved", "{still_unresolved}");
+        assert_eq!(still_unresolved["diagnostics"], unresolved["diagnostics"]);
         missing[0]["document"]["related_adrs"] = json!(["01a237d4-37a3-74b3-8e77-caf26a1b7684"]);
         let invalid = call(
             &mut envelope,
@@ -594,7 +594,7 @@ mod tests {
             json!({"sources": missing}),
         );
         assert_eq!(invalid["outcome"], "Rejected", "{invalid}");
-        assert_eq!(invalid["diagnostics"].as_array().unwrap().len(), 3);
+        assert_eq!(invalid["diagnostics"].as_array().unwrap().len(), 2);
 
         let mut succession = proposed;
         succession[1]["document"]["superseded_by"] = json!("019109a0-b1c2-7def-8a00-1122334455ff");

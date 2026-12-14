@@ -131,6 +131,10 @@ jobs:
         working-directory: packages/node
       - run: npm run browser:check
         working-directory: packages/node
+      - name: Qualify shared consumer journal across both hosts
+        run: |
+          cargo build --locked --manifest-path core/Cargo.toml --features consumer-transactions --bin adr-kit-consumer-transaction
+          python scripts/qualify_consumer_transactions.py core/target/debug/adr-kit-consumer-transaction
 
   governance:
     name: Governance and generated artifacts

@@ -89,6 +89,32 @@ const REFERENCES: &[(&str, &str, &str, &str)] = &[
         "",
         "entity/component",
     ),
+    (
+        "adr/physical-system",
+        "references_components",
+        "",
+        "adr/physical-component",
+    ),
+    ("entity/component", "dependencies", "", ""),
+    (
+        "entity/component",
+        "implements_capabilities",
+        "",
+        "capability",
+    ),
+    ("entity/component", "realizes_entities", "", ""),
+    (
+        "entity/interface",
+        "contract_reference",
+        "",
+        "entity/contract",
+    ),
+    (
+        "entity/implementation_decision",
+        "implements_invariants",
+        "",
+        "invariant",
+    ),
     ("entity/contract", "parties", "", ""),
     ("entity/gap", "affects", "", ""),
     (
@@ -225,9 +251,8 @@ pub(crate) fn reference_findings<'a>(
             let Some(references) = authored else {
                 continue;
             };
-            // The exact ADR successor selector is scalar. The predecessor
-            // selector and the other in-scope selectors are arrays.
-            let values = if field == "superseded_by" {
+            // Only these exact selectors carry a single UUID.
+            let values = if matches!(field, "superseded_by" | "contract_reference") {
                 std::slice::from_ref(references)
             } else if let Some(values) = references.as_array() {
                 values.as_slice()

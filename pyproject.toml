@@ -84,6 +84,7 @@ include-package-data = false
 "adr_kit.promotion.schemas" = ["*.json"]
 "adr_kit.compatibility" = ["*.json"]
 "adr_kit.core" = ["*.wasm", "*.json"]
+"adr_kit.integrity" = ["consumer-executors/*"]
 "adr_kit.semantic_contract" = ["*.json"]
 "adr_kit.semantic_contract.v1_0" = ["*.json", "profiles/*.json", "definitions/*.json", "sets/*.json", "qualifications/*.json", "catalog/*.json", "policy/*.json", "current/*.json"]
 "adr_kit.semantic_contract.v1_0.resources" = ["*.json"]

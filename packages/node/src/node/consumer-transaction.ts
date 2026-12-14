@@ -1,14 +1,39 @@
 /** Internal host binding for the shared guarded consumer journal executor. */
 import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { createInterface } from "node:readline";
+import { fileURLToPath } from "node:url";
 
 type WriteTarget = Readonly<{ relativePath: string; content: Uint8Array }>;
 type Preimages = Readonly<Record<string, Uint8Array | null>>;
 type Validation = (scope: string) => void | Promise<void>;
 type Event = { event: "staged" | "applied"; path: string };
 
+export async function installedConsumerExecutor(): Promise<string> {
+  const target = process.platform + "-" + process.arch;
+  const directory = new URL("../generated/consumer-executors/", import.meta.url);
+  const executable = new URL(
+    "adr-kit-consumer-transaction-" + target + (process.platform === "win32" ? ".exe" : ""),
+    directory,
+  );
+  let matches: boolean;
+  try {
+    const manifest = JSON.parse(await readFile(new URL("manifest.json", directory), "utf8")) as {
+      protocol: number;
+      sha256: Record<string, string>;
+    };
+    const actual = createHash("sha256").update(await readFile(executable)).digest("hex");
+    matches = manifest.protocol === 1 && manifest.sha256[target] === actual;
+  } catch (error) {
+    throw new Error("Packaged consumer executor unavailable for " + target, { cause: error });
+  }
+  if (!matches) throw new Error("Packaged consumer executor integrity check failed for " + target);
+  return fileURLToPath(executable);
+}
+
 export async function applyConsumerTransaction(
-  executor: string,
+  executor: string | undefined,
   root: string,
   writes: readonly WriteTarget[],
   preimages: Preimages,
@@ -23,11 +48,12 @@ export async function applyConsumerTransaction(
     preimages: Object.fromEntries(Object.entries(preimages).map(([path, bytes]) =>
       [path, bytes === null ? null : Array.from(bytes)])),
   };
-  await run(executor, root, "apply", plan, [validateStaged, validateApplied]);
+  const validators = writes.length ? [validateStaged, validateApplied] : [];
+  await run(executor ?? await installedConsumerExecutor(), root, "apply", plan, validators);
 }
 
-export async function recoverConsumerTransaction(executor: string, root: string): Promise<void> {
-  await run(executor, root, "recover", null, []);
+export async function recoverConsumerTransaction(executor: string | undefined, root: string): Promise<void> {
+  await run(executor ?? await installedConsumerExecutor(), root, "recover", null, []);
 }
 
 async function run(
@@ -79,4 +105,6 @@ async function run(
     });
   }
   if (validationError) throw validationError;
+  if (processError) throw processError;
+  if (index !== validators.length) throw new Error("Guarded transaction skipped required validation");
 }

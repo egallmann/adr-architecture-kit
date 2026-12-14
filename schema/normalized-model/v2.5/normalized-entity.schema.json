@@ -43,7 +43,7 @@
         {"if": {"properties": {"entity_type": {"pattern": "^[^:]+$"}}, "required": ["entity_type"]}, "then": {"not": {"required": ["extension"]}}},
         {"if": {"properties": {"entity_type": {"const": "system_boundary"}}, "required": ["entity_type"]}, "then": {"required": ["description"]}},
         {"if": {"properties": {"entity_type": {"const": "data_flow"}}, "required": ["entity_type"]}, "then": {"required": ["description"]}},
-        {"if": {"properties": {"entity_type": {"const": "evidence_expectation"}}, "required": ["entity_type"]}, "then": {"required": ["evidence_kind", "description", "related_entity_ids"]}},
+        {"if": {"properties": {"entity_type": {"const": "evidence_expectation"}}, "required": ["entity_type"]}, "then": {"required": ["evidence_kind", "description"]}},
         {"if": {"required": ["path"]}, "then": {"required": ["path_semantics"]}},
         {"if": {"required": ["path_semantics"]}, "then": {"required": ["path"]}}
       ],

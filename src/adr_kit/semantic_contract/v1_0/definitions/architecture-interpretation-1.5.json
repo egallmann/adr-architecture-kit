@@ -73,7 +73,7 @@
         },
         {
           "canonicalResourceKey": "normalized-model/2.5/schema/normalized-entity.schema",
-          "contentDigest": "sha256:6b9472d5a67a393e2943634c79fafe0389b84c966a0fd8996b05be5adc91d51b"
+          "contentDigest": "sha256:12bec643c63057d12a1071040d55efb07244496e843686396bea21726a3ba532"
         },
         {
           "canonicalResourceKey": "normalized-model/2.5/schema/relationship-record.schema",
@@ -125,7 +125,7 @@
         },
         {
           "canonicalResourceKey": "normalized-model/2.5/schema/normalized-entity.schema",
-          "contentDigest": "sha256:6b9472d5a67a393e2943634c79fafe0389b84c966a0fd8996b05be5adc91d51b"
+          "contentDigest": "sha256:12bec643c63057d12a1071040d55efb07244496e843686396bea21726a3ba532"
         },
         {
           "canonicalResourceKey": "normalized-model/2.5/schema/relationship-record.schema",
@@ -204,7 +204,7 @@
         },
         {
           "canonicalResourceKey": "normalized-model/2.5/schema/normalized-entity.schema",
-          "contentDigest": "sha256:6b9472d5a67a393e2943634c79fafe0389b84c966a0fd8996b05be5adc91d51b"
+          "contentDigest": "sha256:12bec643c63057d12a1071040d55efb07244496e843686396bea21726a3ba532"
         },
         {
           "canonicalResourceKey": "normalized-model/2.5/schema/relationship-record.schema",
@@ -273,7 +273,7 @@
         },
         {
           "canonicalResourceKey": "normalized-model/2.5/schema/normalized-entity.schema",
-          "contentDigest": "sha256:6b9472d5a67a393e2943634c79fafe0389b84c966a0fd8996b05be5adc91d51b"
+          "contentDigest": "sha256:12bec643c63057d12a1071040d55efb07244496e843686396bea21726a3ba532"
         },
         {
           "canonicalResourceKey": "normalized-model/2.5/schema/relationship-record.schema",
@@ -338,7 +338,7 @@
         },
         {
           "canonicalResourceKey": "normalized-model/2.5/schema/normalized-entity.schema",
-          "contentDigest": "sha256:6b9472d5a67a393e2943634c79fafe0389b84c966a0fd8996b05be5adc91d51b"
+          "contentDigest": "sha256:12bec643c63057d12a1071040d55efb07244496e843686396bea21726a3ba532"
         },
         {
           "canonicalResourceKey": "normalized-model/2.5/schema/relationship-record.schema",
@@ -413,7 +413,7 @@
         },
         {
           "canonicalResourceKey": "normalized-model/2.5/schema/normalized-entity.schema",
-          "contentDigest": "sha256:6b9472d5a67a393e2943634c79fafe0389b84c966a0fd8996b05be5adc91d51b"
+          "contentDigest": "sha256:12bec643c63057d12a1071040d55efb07244496e843686396bea21726a3ba532"
         },
         {
           "canonicalResourceKey": "normalized-model/2.5/schema/relationship-record.schema",
@@ -448,7 +448,7 @@
         },
         {
           "canonicalResourceKey": "normalized-model/2.5/schema/normalized-entity.schema",
-          "contentDigest": "sha256:6b9472d5a67a393e2943634c79fafe0389b84c966a0fd8996b05be5adc91d51b"
+          "contentDigest": "sha256:12bec643c63057d12a1071040d55efb07244496e843686396bea21726a3ba532"
         },
         {
           "canonicalResourceKey": "normalized-model/2.5/schema/relationship-record.schema",
@@ -531,7 +531,7 @@
         },
         {
           "canonicalResourceKey": "normalized-model/2.5/schema/normalized-entity.schema",
-          "contentDigest": "sha256:6b9472d5a67a393e2943634c79fafe0389b84c966a0fd8996b05be5adc91d51b"
+          "contentDigest": "sha256:12bec643c63057d12a1071040d55efb07244496e843686396bea21726a3ba532"
         },
         {
           "canonicalResourceKey": "normalized-model/2.5/schema/relationship-record.schema",
@@ -547,7 +547,7 @@
     },
     {
       "canonicalResourceKey": "architecture-interpretation/1.5/conformance",
-      "contentDigest": "sha256:cf0792a9bf39bd57a99afc8f747949ba2dcf88290cd1300c0cde9f12047909d4",
+      "contentDigest": "sha256:17249c7be0051243d8a84f20c95210a2d926de99dce1ffb692ae802511a5eea6",
       "role": "interpretation-conformance",
       "dependencies": [
         {
@@ -556,15 +556,15 @@
         },
         {
           "canonicalResourceKey": "architecture-interpretation/1.5/identity-representation-recipes",
-          "contentDigest": "sha256:d6d6141ca3233e1eeb04ffb89171ee0e9cbbfe48d9f630b6f63ec738d1a37c8e"
+          "contentDigest": "sha256:c48d82310b6a7b9644ac2253cdbfc27c2165b8a2a4c39236a21fbf9f5f71abe1"
         },
         {
           "canonicalResourceKey": "architecture-interpretation/1.5/required-output-derivations",
-          "contentDigest": "sha256:9c3bfb324fe8fe029416453e57dd2b0474f6ef866ad1739e411ab94f041caf66"
+          "contentDigest": "sha256:c75525859dac44b16a3672124077deb2eb50554a2b46e71a951e5deab08c6ab8"
         },
         {
           "canonicalResourceKey": "architecture-interpretation/1.5/rules",
-          "contentDigest": "sha256:d954696f48f770020a7e58d92415af36a43008a76d44b76c8e6052c91868501f"
+          "contentDigest": "sha256:ea4f257fa2b15abddfa8ef04603bc67ed978fb1a963fa48ec9d04b97050d70c2"
         },
         {
           "canonicalResourceKey": "authoring/1.7/schema/adr-common.schema",
@@ -588,7 +588,7 @@
         },
         {
           "canonicalResourceKey": "normalized-model/2.5/schema/normalized-entity.schema",
-          "contentDigest": "sha256:6b9472d5a67a393e2943634c79fafe0389b84c966a0fd8996b05be5adc91d51b"
+          "contentDigest": "sha256:12bec643c63057d12a1071040d55efb07244496e843686396bea21726a3ba532"
         }
       ]
     },
@@ -610,7 +610,7 @@
       "dependencies": [
         {
           "canonicalResourceKey": "architecture-interpretation/1.5/expanded-source-ownership",
-          "contentDigest": "sha256:c9075c5e2122825dc0ba608d180d8df1993c27c39f029e74e546f166e96bf74c"
+          "contentDigest": "sha256:53c655bded03e37b75d157d9c73088265b85645b09e590b831da09ec0dc3b378"
         },
         {
           "canonicalResourceKey": "authoring/1.8/schema/adr-common.schema",
@@ -646,7 +646,7 @@
         },
         {
           "canonicalResourceKey": "normalized-model/2.5/schema/normalized-entity.schema",
-          "contentDigest": "sha256:6b9472d5a67a393e2943634c79fafe0389b84c966a0fd8996b05be5adc91d51b"
+          "contentDigest": "sha256:12bec643c63057d12a1071040d55efb07244496e843686396bea21726a3ba532"
         },
         {
           "canonicalResourceKey": "normalized-model/2.5/schema/relationship-record.schema",
@@ -664,7 +664,7 @@
     },
     {
       "canonicalResourceKey": "architecture-interpretation/1.5/expanded-normalized-envelope",
-      "contentDigest": "sha256:01aa4f081daa8af85de763044a32fd851e01e6e3b98cf204d24dbe01e93e76de",
+      "contentDigest": "sha256:092af31376ee8ad98549337b37a2aec9a9b77b8e46d62fb9c859b8a9bf726841",
       "role": "interpretation-rule",
       "dependencies": [
         {
@@ -673,11 +673,11 @@
         },
         {
           "canonicalResourceKey": "architecture-interpretation/1.5/expanded-source-ownership",
-          "contentDigest": "sha256:c9075c5e2122825dc0ba608d180d8df1993c27c39f029e74e546f166e96bf74c"
+          "contentDigest": "sha256:53c655bded03e37b75d157d9c73088265b85645b09e590b831da09ec0dc3b378"
         },
         {
           "canonicalResourceKey": "architecture-interpretation/1.5/required-output-derivations",
-          "contentDigest": "sha256:9c3bfb324fe8fe029416453e57dd2b0474f6ef866ad1739e411ab94f041caf66"
+          "contentDigest": "sha256:c75525859dac44b16a3672124077deb2eb50554a2b46e71a951e5deab08c6ab8"
         },
         {
           "canonicalResourceKey": "authoring/1.8/schema/adr-common.schema",
@@ -689,18 +689,22 @@
         },
         {
           "canonicalResourceKey": "normalized-model/2.5/schema/normalized-entity.schema",
-          "contentDigest": "sha256:6b9472d5a67a393e2943634c79fafe0389b84c966a0fd8996b05be5adc91d51b"
+          "contentDigest": "sha256:12bec643c63057d12a1071040d55efb07244496e843686396bea21726a3ba532"
+        },
+        {
+          "canonicalResourceKey": "normalized-model/2.5/schema/unresolved-registry.schema",
+          "contentDigest": "sha256:b07e6021ade7efd91371f48b989ef91d22acc073b812519a297c2f0ba8fe7fec"
         }
       ]
     },
     {
       "canonicalResourceKey": "architecture-interpretation/1.5/expanded-source-conformance",
-      "contentDigest": "sha256:18d8e5b34d4f49c714d805c772af46d1077d849af600df6e06538d9e4c29b266",
+      "contentDigest": "sha256:83e74949312afbf3803632db9504aeb01af1ab343b565093b657f9180bb78b71",
       "role": "interpretation-conformance",
       "dependencies": [
         {
           "canonicalResourceKey": "architecture-interpretation/1.5/expanded-normalized-envelope",
-          "contentDigest": "sha256:01aa4f081daa8af85de763044a32fd851e01e6e3b98cf204d24dbe01e93e76de"
+          "contentDigest": "sha256:092af31376ee8ad98549337b37a2aec9a9b77b8e46d62fb9c859b8a9bf726841"
         },
         {
           "canonicalResourceKey": "authoring/1.8/schema/adr-common.schema",
@@ -722,12 +726,12 @@
     },
     {
       "canonicalResourceKey": "architecture-interpretation/1.5/expanded-source-coverage",
-      "contentDigest": "sha256:9cbe73c88e7ee913899e654e67a62b94acc93b4aff5ba4d24e5b6fccda56a827",
+      "contentDigest": "sha256:fa69f35b717c8d5b493696e8412194059d4dfa0769acc76c96f4815aa3b409f5",
       "role": "interpretation-rule",
       "dependencies": [
         {
           "canonicalResourceKey": "architecture-interpretation/1.5/expanded-source-conformance",
-          "contentDigest": "sha256:18d8e5b34d4f49c714d805c772af46d1077d849af600df6e06538d9e4c29b266"
+          "contentDigest": "sha256:83e74949312afbf3803632db9504aeb01af1ab343b565093b657f9180bb78b71"
         },
         {
           "canonicalResourceKey": "authoring/1.7/schema/adr-common.schema",
@@ -781,7 +785,7 @@
     },
     {
       "canonicalResourceKey": "architecture-interpretation/1.5/expanded-source-ownership",
-      "contentDigest": "sha256:c9075c5e2122825dc0ba608d180d8df1993c27c39f029e74e546f166e96bf74c",
+      "contentDigest": "sha256:53c655bded03e37b75d157d9c73088265b85645b09e590b831da09ec0dc3b378",
       "role": "interpretation-rule",
       "dependencies": [
         {
@@ -806,13 +810,13 @@
         },
         {
           "canonicalResourceKey": "normalized-model/2.5/schema/normalized-entity.schema",
-          "contentDigest": "sha256:6b9472d5a67a393e2943634c79fafe0389b84c966a0fd8996b05be5adc91d51b"
+          "contentDigest": "sha256:12bec643c63057d12a1071040d55efb07244496e843686396bea21726a3ba532"
         }
       ]
     },
     {
       "canonicalResourceKey": "architecture-interpretation/1.5/identity-representation-recipes",
-      "contentDigest": "sha256:d6d6141ca3233e1eeb04ffb89171ee0e9cbbfe48d9f630b6f63ec738d1a37c8e",
+      "contentDigest": "sha256:c48d82310b6a7b9644ac2253cdbfc27c2165b8a2a4c39236a21fbf9f5f71abe1",
       "role": "interpretation-rule",
       "dependencies": [
         {
@@ -825,7 +829,7 @@
         },
         {
           "canonicalResourceKey": "normalized-model/2.5/contract",
-          "contentDigest": "sha256:11efe5c6078e9bab77972261a0469ad3c6e3b53fdab663adcddfb0fd8f2f98be"
+          "contentDigest": "sha256:a953c2a32b4a9edd2285e3a5f7113224bcf614a6d93f74a5c04ee3fda4b64c7d"
         }
       ]
     },
@@ -842,7 +846,7 @@
     },
     {
       "canonicalResourceKey": "architecture-interpretation/1.5/required-output-derivations",
-      "contentDigest": "sha256:9c3bfb324fe8fe029416453e57dd2b0474f6ef866ad1739e411ab94f041caf66",
+      "contentDigest": "sha256:c75525859dac44b16a3672124077deb2eb50554a2b46e71a951e5deab08c6ab8",
       "role": "interpretation-rule",
       "dependencies": [
         {
@@ -867,7 +871,7 @@
         },
         {
           "canonicalResourceKey": "architecture-interpretation/1.5/identity-representation-recipes",
-          "contentDigest": "sha256:d6d6141ca3233e1eeb04ffb89171ee0e9cbbfe48d9f630b6f63ec738d1a37c8e"
+          "contentDigest": "sha256:c48d82310b6a7b9644ac2253cdbfc27c2165b8a2a4c39236a21fbf9f5f71abe1"
         },
         {
           "canonicalResourceKey": "architecture-interpretation/1.5/required-output-derivations.schema",
@@ -895,7 +899,7 @@
         },
         {
           "canonicalResourceKey": "normalized-model/2.5/schema/normalized-entity.schema",
-          "contentDigest": "sha256:6b9472d5a67a393e2943634c79fafe0389b84c966a0fd8996b05be5adc91d51b"
+          "contentDigest": "sha256:12bec643c63057d12a1071040d55efb07244496e843686396bea21726a3ba532"
         },
         {
           "canonicalResourceKey": "normalized-model/2.5/schema/relationship-record.schema",
@@ -911,7 +915,7 @@
     },
     {
       "canonicalResourceKey": "architecture-interpretation/1.5/rules",
-      "contentDigest": "sha256:d954696f48f770020a7e58d92415af36a43008a76d44b76c8e6052c91868501f",
+      "contentDigest": "sha256:ea4f257fa2b15abddfa8ef04603bc67ed978fb1a963fa48ec9d04b97050d70c2",
       "role": "interpretation-rule",
       "dependencies": [
         {
@@ -928,23 +932,23 @@
         },
         {
           "canonicalResourceKey": "architecture-interpretation/1.5/expanded-normalized-envelope",
-          "contentDigest": "sha256:01aa4f081daa8af85de763044a32fd851e01e6e3b98cf204d24dbe01e93e76de"
+          "contentDigest": "sha256:092af31376ee8ad98549337b37a2aec9a9b77b8e46d62fb9c859b8a9bf726841"
         },
         {
           "canonicalResourceKey": "architecture-interpretation/1.5/expanded-source-coverage",
-          "contentDigest": "sha256:9cbe73c88e7ee913899e654e67a62b94acc93b4aff5ba4d24e5b6fccda56a827"
+          "contentDigest": "sha256:fa69f35b717c8d5b493696e8412194059d4dfa0769acc76c96f4815aa3b409f5"
         },
         {
           "canonicalResourceKey": "architecture-interpretation/1.5/expanded-source-ownership",
-          "contentDigest": "sha256:c9075c5e2122825dc0ba608d180d8df1993c27c39f029e74e546f166e96bf74c"
+          "contentDigest": "sha256:53c655bded03e37b75d157d9c73088265b85645b09e590b831da09ec0dc3b378"
         },
         {
           "canonicalResourceKey": "architecture-interpretation/1.5/identity-representation-recipes",
-          "contentDigest": "sha256:d6d6141ca3233e1eeb04ffb89171ee0e9cbbfe48d9f630b6f63ec738d1a37c8e"
+          "contentDigest": "sha256:c48d82310b6a7b9644ac2253cdbfc27c2165b8a2a4c39236a21fbf9f5f71abe1"
         },
         {
           "canonicalResourceKey": "architecture-interpretation/1.5/required-output-derivations",
-          "contentDigest": "sha256:9c3bfb324fe8fe029416453e57dd2b0474f6ef866ad1739e411ab94f041caf66"
+          "contentDigest": "sha256:c75525859dac44b16a3672124077deb2eb50554a2b46e71a951e5deab08c6ab8"
         },
         {
           "canonicalResourceKey": "architecture-interpretation/1.5/required-output-derivations.schema",
@@ -956,11 +960,11 @@
         },
         {
           "canonicalResourceKey": "normalized-model/2.5/contract",
-          "contentDigest": "sha256:11efe5c6078e9bab77972261a0469ad3c6e3b53fdab663adcddfb0fd8f2f98be"
+          "contentDigest": "sha256:a953c2a32b4a9edd2285e3a5f7113224bcf614a6d93f74a5c04ee3fda4b64c7d"
         },
         {
           "canonicalResourceKey": "normalized-model/2.5/schema/normalized-entity.schema",
-          "contentDigest": "sha256:6b9472d5a67a393e2943634c79fafe0389b84c966a0fd8996b05be5adc91d51b"
+          "contentDigest": "sha256:12bec643c63057d12a1071040d55efb07244496e843686396bea21726a3ba532"
         }
       ]
     },
@@ -1171,7 +1175,7 @@
         },
         {
           "canonicalResourceKey": "normalized-model/2.5/schema/normalized-entity.schema",
-          "contentDigest": "sha256:6b9472d5a67a393e2943634c79fafe0389b84c966a0fd8996b05be5adc91d51b"
+          "contentDigest": "sha256:12bec643c63057d12a1071040d55efb07244496e843686396bea21726a3ba532"
         },
         {
           "canonicalResourceKey": "normalized-model/2.5/schema/relationship-record.schema",
@@ -1189,7 +1193,7 @@
     },
     {
       "canonicalResourceKey": "normalized-model/2.5/contract",
-      "contentDigest": "sha256:11efe5c6078e9bab77972261a0469ad3c6e3b53fdab663adcddfb0fd8f2f98be",
+      "contentDigest": "sha256:a953c2a32b4a9edd2285e3a5f7113224bcf614a6d93f74a5c04ee3fda4b64c7d",
       "role": "normative-definition",
       "dependencies": []
     },
@@ -1200,7 +1204,7 @@
       "dependencies": [
         {
           "canonicalResourceKey": "normalized-model/2.5/schema/normalized-entity.schema",
-          "contentDigest": "sha256:6b9472d5a67a393e2943634c79fafe0389b84c966a0fd8996b05be5adc91d51b"
+          "contentDigest": "sha256:12bec643c63057d12a1071040d55efb07244496e843686396bea21726a3ba532"
         },
         {
           "canonicalResourceKey": "normalized-model/2.5/schema/relationship-record.schema",
@@ -1219,13 +1223,13 @@
       "dependencies": [
         {
           "canonicalResourceKey": "normalized-model/2.5/schema/normalized-entity.schema",
-          "contentDigest": "sha256:6b9472d5a67a393e2943634c79fafe0389b84c966a0fd8996b05be5adc91d51b"
+          "contentDigest": "sha256:12bec643c63057d12a1071040d55efb07244496e843686396bea21726a3ba532"
         }
       ]
     },
     {
       "canonicalResourceKey": "normalized-model/2.5/schema/normalized-entity.schema",
-      "contentDigest": "sha256:6b9472d5a67a393e2943634c79fafe0389b84c966a0fd8996b05be5adc91d51b",
+      "contentDigest": "sha256:12bec643c63057d12a1071040d55efb07244496e843686396bea21726a3ba532",
       "role": "normalized-model-schema",
       "dependencies": []
     },
@@ -1256,5 +1260,5 @@
   "frozenNormativeConformanceResources": [
     "architecture-interpretation/1.5/conformance"
   ],
-  "semanticContractFingerprint": "scf:v1:sha256:6045013f3463cc283126e8036053399c189d27d595bc718648b1cfd330e7da7c"
+  "semanticContractFingerprint": "scf:v1:sha256:73af8d74d9cd4767a68fee56bc5c19911b48d865c11d63d5b48258dae9422a49"
 }

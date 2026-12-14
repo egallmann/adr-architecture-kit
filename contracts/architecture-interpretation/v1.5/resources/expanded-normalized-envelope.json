@@ -6,7 +6,8 @@
     "architecture-interpretation/1.5/required-output-derivations",
     "authoring/1.8/schema/adr-common.schema",
     "authoring/1.8/schema/adr-physical-system.schema",
-    "normalized-model/2.5/schema/normalized-entity.schema"
+    "normalized-model/2.5/schema/normalized-entity.schema",
+    "normalized-model/2.5/schema/unresolved-registry.schema"
   ],
   "basis": "exact_sealed_source_and_independently_verified_authored_fields",
   "rows": [
@@ -397,12 +398,12 @@
   },
   "catalog": {
     "canonical_resource_key": "architecture-interpretation/1.5/required-output-derivations",
-    "content_digest": "sha256:9c3bfb324fe8fe029416453e57dd2b0474f6ef866ad1739e411ab94f041caf66",
+    "content_digest": "sha256:c75525859dac44b16a3672124077deb2eb50554a2b46e71a951e5deab08c6ab8",
     "schema_pointer": ""
   },
   "normalized_entity": {
     "canonical_resource_key": "normalized-model/2.5/schema/normalized-entity.schema",
-    "content_digest": "sha256:6b9472d5a67a393e2943634c79fafe0389b84c966a0fd8996b05be5adc91d51b",
+    "content_digest": "sha256:12bec643c63057d12a1071040d55efb07244496e843686396bea21726a3ba532",
     "schema_pointer": ""
   },
   "local_system_definition": {
@@ -423,11 +424,39 @@
     },
     "ownership_rule": {
       "canonical_resource_key": "architecture-interpretation/1.5/expanded-source-ownership",
-      "content_digest": "sha256:c9075c5e2122825dc0ba608d180d8df1993c27c39f029e74e546f166e96bf74c",
+      "content_digest": "sha256:53c655bded03e37b75d157d9c73088265b85645b09e590b831da09ec0dc3b378",
       "schema_pointer": "/rows/15"
     },
     "source_role": "authoring_document",
     "source_pointer": "/system",
     "competent_scope": "exact_detached_source_basis"
+  },
+  "evidence_reference_presence": {
+    "source": {
+      "canonical_resource_key": "authoring/1.8/schema/adr-common.schema",
+      "content_digest": "sha256:e7306a240c76531fc2ff5f3c1e3819ca79428cc3fb933ab3a136914b17373be0",
+      "schema_pointer": "/definitions/evidence_expectation/properties/related_entities"
+    },
+    "destination": {
+      "canonical_resource_key": "normalized-model/2.5/schema/normalized-entity.schema",
+      "content_digest": "sha256:12bec643c63057d12a1071040d55efb07244496e843686396bea21726a3ba532",
+      "schema_pointer": "/oneOf/0/properties/related_entity_ids"
+    },
+    "omitted": "destination_absent",
+    "present": "preserve_qualified_uuid_array"
+  },
+  "repository_topology_unresolved": {
+    "source": {
+      "canonical_resource_key": "authoring/1.8/schema/adr-physical-system.schema",
+      "content_digest": "sha256:cc6f4a49ade86159172ee3342b267ef70ace926febcdb6d0c5dd29659a4c45d8",
+      "schema_pointer": "/properties/component_topology/properties/relationships/items"
+    },
+    "destination": {
+      "canonical_resource_key": "normalized-model/2.5/schema/unresolved-registry.schema",
+      "content_digest": "sha256:b07e6021ade7efd91371f48b989ef91d22acc073b812519a297c2f0ba8fe7fec",
+      "schema_pointer": "/definitions/unresolved_item"
+    },
+    "operation": "owner_local_topology_missing_key",
+    "construction": "unresolved_prevents_constructed"
   }
 }

@@ -287,10 +287,11 @@ fn evaluate(
         {
             let source = seal(input, field("sources")?)?;
             let selections = identity::select_all(input, &source)?;
-            let output = expanded_normalization::normalize(input, &source, &selections)?;
             if operation == "validate_authoring" {
+                expanded_normalization::normalize(input, &source, &selections)?;
                 return Ok(object([("source_basis".into(), source_basis(&source))]));
             }
+            let output = expanded_normalization::normalize_repository(input, &source, &selections)?;
             Ok(object([
                 ("source_basis".into(), source_basis(&source)),
                 (
@@ -580,13 +581,13 @@ mod tests {
             .as_object_mut()
             .unwrap()
             .remove("related_entities");
-        let unavailable = call(
+        let still_unresolved = call(
             &mut envelope,
             "compile_architecture",
             json!({"sources": missing}),
         );
-        assert_eq!(unavailable["outcome"], "Unavailable", "{unavailable}");
-        assert_eq!(unavailable["diagnostics"][1]["status"], "Unresolved");
+        assert_eq!(still_unresolved["outcome"], "Unresolved", "{still_unresolved}");
+        assert_eq!(still_unresolved["diagnostics"], unresolved["diagnostics"]);
         missing[0]["document"]["related_adrs"] = json!(["01a237d4-37a3-74b3-8e77-caf26a1b7684"]);
         let invalid = call(
             &mut envelope,
@@ -594,7 +595,7 @@ mod tests {
             json!({"sources": missing}),
         );
         assert_eq!(invalid["outcome"], "Rejected", "{invalid}");
-        assert_eq!(invalid["diagnostics"].as_array().unwrap().len(), 3);
+        assert_eq!(invalid["diagnostics"].as_array().unwrap().len(), 2);
 
         let mut succession = proposed;
         succession[1]["document"]["superseded_by"] = json!("019109a0-b1c2-7def-8a00-1122334455ff");
@@ -732,6 +733,19 @@ mod tests {
             "entity/data_flow#/path"
         );
         assert!(unresolved.get("result").is_none());
+
+        let mut pending_relationship = sources.clone();
+        pending_relationship[1]["document"]["component_topology"]["relationships"][0]["from_key"] =
+            json!("TOPO-MISSING");
+        let compiled = call(
+            "compile_architecture",
+            json!({"sources": pending_relationship}),
+        );
+        assert_eq!(compiled["success"], true, "{compiled}");
+        let model = &compiled["result"]["model"];
+        assert_eq!(model["relationships"], json!([]));
+        assert_eq!(model["unresolved"][0]["code"], "topology_key_unresolved");
+        assert_eq!(model["unresolved"][0]["subject"], root["id"]);
 
         let mut change_identity = request;
         change_identity["system"]["id"] = json!("019109a0-b1c2-7def-8a00-1122334455ff");

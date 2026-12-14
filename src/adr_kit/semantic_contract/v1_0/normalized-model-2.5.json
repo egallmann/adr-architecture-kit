@@ -18,7 +18,7 @@
         },
         {
           "canonicalResourceKey": "normalized-model/2.5/schema/normalized-entity.schema",
-          "contentDigest": "sha256:6b9472d5a67a393e2943634c79fafe0389b84c966a0fd8996b05be5adc91d51b"
+          "contentDigest": "sha256:12bec643c63057d12a1071040d55efb07244496e843686396bea21726a3ba532"
         },
         {
           "canonicalResourceKey": "normalized-model/2.5/schema/relationship-record.schema",
@@ -41,7 +41,7 @@
       "dependencies": [
         {
           "canonicalResourceKey": "normalized-model/2.5/schema/normalized-entity.schema",
-          "contentDigest": "sha256:6b9472d5a67a393e2943634c79fafe0389b84c966a0fd8996b05be5adc91d51b"
+          "contentDigest": "sha256:12bec643c63057d12a1071040d55efb07244496e843686396bea21726a3ba532"
         },
         {
           "canonicalResourceKey": "normalized-model/2.5/schema/relationship-record.schema",
@@ -60,13 +60,13 @@
       "dependencies": [
         {
           "canonicalResourceKey": "normalized-model/2.5/schema/normalized-entity.schema",
-          "contentDigest": "sha256:6b9472d5a67a393e2943634c79fafe0389b84c966a0fd8996b05be5adc91d51b"
+          "contentDigest": "sha256:12bec643c63057d12a1071040d55efb07244496e843686396bea21726a3ba532"
         }
       ]
     },
     {
       "canonicalResourceKey": "normalized-model/2.5/schema/normalized-entity.schema",
-      "contentDigest": "sha256:6b9472d5a67a393e2943634c79fafe0389b84c966a0fd8996b05be5adc91d51b",
+      "contentDigest": "sha256:12bec643c63057d12a1071040d55efb07244496e843686396bea21726a3ba532",
       "role": "normalized-model-schema",
       "dependencies": []
     },
@@ -97,5 +97,5 @@
   "frozenNormativeConformanceResources": [
     "normalized-model/2.5/conformance"
   ],
-  "semanticContractFingerprint": "scf:v1:sha256:8add85ef43f1fec70c93c79e177331b35eaedd6b34622dd68399291f6c26cb3a"
+  "semanticContractFingerprint": "scf:v1:sha256:4af408b7328392e9542d1209f11f8e193280f63abb6eb4ee8aa971ac1e8f23ef"
 }

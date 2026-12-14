@@ -9,7 +9,7 @@ import { getContractForQualification as getSemanticContract, getResourceForQuali
 
 test("NM 2.5 is exactly discoverable without runtime support or current selection", async () => {
   const definition = getSemanticContract("normalized-model", "2.5");
-  assert.equal(definition.semanticContractFingerprint, "scf:v1:sha256:8add85ef43f1fec70c93c79e177331b35eaedd6b34622dd68399291f6c26cb3a");
+  assert.equal(definition.semanticContractFingerprint, "scf:v1:sha256:4af408b7328392e9542d1209f11f8e193280f63abb6eb4ee8aa971ac1e8f23ef");
   assert.equal(definition.resourceManifest.length, 7);
   assert.deepEqual(
     definition.frozenNormativeConformanceResources,

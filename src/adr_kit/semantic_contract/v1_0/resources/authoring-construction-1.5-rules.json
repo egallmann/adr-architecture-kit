@@ -59,7 +59,7 @@
     "architecture_interpretation": {
       "family": "architecture-interpretation",
       "version": "1.5",
-      "fingerprint": "scf:v1:sha256:6045013f3463cc283126e8036053399c189d27d595bc718648b1cfd330e7da7c",
+      "fingerprint": "scf:v1:sha256:73af8d74d9cd4767a68fee56bc5c19911b48d865c11d63d5b48258dae9422a49",
       "closure_source": "architecture-interpretation/1.5/contract",
       "required_resource_set": "exact manifest closure of that definition"
     },
@@ -77,7 +77,7 @@
       "family": "normalized-model",
       "version": "2.5",
       "schema_family": "normalized-model/2.5/schema",
-      "fingerprint": "scf:v1:sha256:8add85ef43f1fec70c93c79e177331b35eaedd6b34622dd68399291f6c26cb3a"
+      "fingerprint": "scf:v1:sha256:4af408b7328392e9542d1209f11f8e193280f63abb6eb4ee8aa971ac1e8f23ef"
     },
     "custom_entity": {
       "contract_id": "adr-kit.custom-entity",
@@ -504,7 +504,7 @@
   "required_output": {
     "catalog": {
       "canonical_resource_key": "architecture-interpretation/1.5/required-output-derivations",
-      "content_digest": "sha256:9c3bfb324fe8fe029416453e57dd2b0474f6ef866ad1739e411ab94f041caf66",
+      "content_digest": "sha256:c75525859dac44b16a3672124077deb2eb50554a2b46e71a951e5deab08c6ab8",
       "schema_pointer": ""
     },
     "schema": {
@@ -553,7 +553,7 @@
     },
     "recipe_authority": {
       "canonical_resource_key": "architecture-interpretation/1.5/identity-representation-recipes",
-      "content_digest": "sha256:d6d6141ca3233e1eeb04ffb89171ee0e9cbbfe48d9f630b6f63ec738d1a37c8e",
+      "content_digest": "sha256:c48d82310b6a7b9644ac2253cdbfc27c2165b8a2a4c39236a21fbf9f5f71abe1",
       "schema_pointer": ""
     },
     "recipe_schema": {

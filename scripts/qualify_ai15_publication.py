@@ -198,6 +198,7 @@ def qualify_current_nm25(root: Path) -> dict[str, Any]:
     )
     supplied = []
     widened = set()
+    evidence_key = "normalized-model/2.5/schema/normalized-entity.schema"
     for member in expected["resourceManifest"]:
         require(
             member["role"] == roles.get(member["canonicalResourceKey"]),
@@ -223,9 +224,17 @@ def qualify_current_nm25(root: Path) -> dict[str, Any]:
         if "/schema/" not in key:
             require(content == historical_content, "unauthorized_current_NM_semantic_change")
         elif schema_constraints(content) != schema_constraints(historical_content):
+            successor = normalized_width_candidate(key, historical_content)
+            if key == evidence_key:
+                required = next(
+                    rule["then"]["required"]
+                    for rule in successor["oneOf"][0]["allOf"]
+                    if rule["if"]["properties"]["entity_type"] == {"const": "evidence_expectation"}
+                )
+                require("related_entity_ids" in required, "changed_historical_evidence_presence")
+                required.remove("related_entity_ids")
             require(
-                schema_constraints(content)
-                == schema_constraints(normalized_width_candidate(key, historical_content)),
+                schema_constraints(content) == schema_constraints(successor),
                 "unauthorized_current_NM_semantic_change",
             )
             widened.add(key.rsplit("/", 1)[-1])
@@ -804,6 +813,7 @@ def qualify_expanded_envelope(root: Path, raw: dict[str, Any]) -> int:
     )
     physical_system = EXPANDED_AUTHORING + "adr-physical-system.schema"
     common_schema = EXPANDED_AUTHORING + "adr-common.schema"
+    unresolved_schema = "normalized-model/2.5/schema/unresolved-registry.schema"
     require(
         set(envelope)
         == {
@@ -816,10 +826,13 @@ def qualify_expanded_envelope(root: Path, raw: dict[str, Any]) -> int:
             "catalog",
             "normalized_entity",
             "local_system_definition",
+            "evidence_reference_presence",
+            "repository_topology_unresolved",
         }
         and envelope["basis"] == "exact_sealed_source_and_independently_verified_authored_fields"
         and set(envelope["semanticDependencies"]) == {
-            normalized_key, PREFIX + CATALOG, owner, CONTEXT, physical_system, common_schema
+            normalized_key, PREFIX + CATALOG, owner, CONTEXT, physical_system, common_schema,
+            unresolved_schema,
         }
         and envelope["catalog"] == qualification(root, PREFIX + CATALOG)
         and envelope["normalized_entity"] == qualification(root, normalized_key),
@@ -836,6 +849,40 @@ def qualify_expanded_envelope(root: Path, raw: dict[str, Any]) -> int:
             "competent_scope": "exact_detached_source_basis",
         },
         "changed_local_system_defining_role",
+    )
+    evidence_source = "/definitions/evidence_expectation"
+    evidence_destination = "/oneOf/0/properties/related_entity_ids"
+    evidence_shape = pointer(read(root, common_schema), evidence_source)
+    evidence_required = next(
+        rule["then"]["required"]
+        for rule in normalized["oneOf"][0]["allOf"]
+        if rule["if"]["properties"]["entity_type"] == {"const": "evidence_expectation"}
+    )
+    require(
+        "related_entities" not in evidence_shape["required"]
+        and "related_entity_ids" not in evidence_required
+        and envelope["evidence_reference_presence"]
+        == {
+            "source": qualification(
+                root, common_schema, evidence_source + "/properties/related_entities"
+            ),
+            "destination": qualification(root, normalized_key, evidence_destination),
+            "omitted": "destination_absent",
+            "present": "preserve_qualified_uuid_array",
+        },
+        "changed_evidence_reference_presence",
+    )
+    require(
+        envelope["repository_topology_unresolved"]
+        == {
+            "source": qualification(
+                root, physical_system, "/properties/component_topology/properties/relationships/items"
+            ),
+            "destination": qualification(root, unresolved_schema, "/definitions/unresolved_item"),
+            "operation": "owner_local_topology_missing_key",
+            "construction": "unresolved_prevents_constructed",
+        },
+        "changed_repository_topology_unresolved_authority",
     )
     actual = {(r["semantic_type"], r["destination"]): r["operation"] for r in envelope["rows"]}
     require(

@@ -1,14 +1,16 @@
 //! Deterministic projection and reopening of the exact expanded candidate.
 use crate::{
+    Json,
     architecture_interpretation_v13::{lifecycle_carrier_for, qualified_schema_map},
     authoring_construction_v12::{array, at, text},
     candidate_authority::{Qualification, Status},
     expanded_candidate::PROFILE,
     expanded_normalization::{
-        normalize, normalized_type, reference_findings, topology_record, Output, RECIPE_KEY,
+        Output, RECIPE_KEY, TopologyProjection, normalize_repository, normalized_type,
+        project_topology, reference_findings,
     },
     identity_representation::{self as identity, Inputs, SealedSources},
-    materialization, object, schema_validation, string, Json,
+    materialization, object, schema_validation, string,
 };
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -88,7 +90,7 @@ pub(crate) fn reopen(
     // from any repository record, digest, or claimed source evidence.
     let selections = identity::select_all(input, source)
         .map_err(|findings| format!("repository source selection: {findings:?}"))?;
-    let expected = normalize(input, source, &selections)
+    let expected = normalize_repository(input, source, &selections)
         .map_err(|failure| format!("repository source replay: {}", failure.evidence().1))?;
     for (key, _, _) in REGISTRIES {
         if at(&expected.model, &[key]) != at(&observed, &[key]) {
@@ -171,7 +173,15 @@ fn read_bundle(
             at(&check, &["diagnostics"])
         ));
     }
-    if !array(&model, "unresolved").is_empty() {
+    if !array(&model, "unresolved").is_empty()
+        && text(
+            at(
+                &authority.resources()[RECIPE_KEY],
+                &["repository_topology_unresolved"],
+            ),
+            "operation",
+        ) != "owner_local_topology_missing_key"
+    {
         return Err("repository contains outputs outside the qualified profile".into());
     }
     let entities = array(&model, "entities");
@@ -334,6 +344,7 @@ fn read_bundle(
             .iter()
             .map(|(ty, id, entity)| (ty.as_str(), *id, *entity)),
         true,
+        false,
     )
     .finish()
     {
@@ -343,8 +354,23 @@ fn read_bundle(
         ));
     }
     let mut occurrences_by_owner = BTreeMap::<&str, BTreeSet<usize>>::new();
-    for record in array(&model, "relationships") {
-        let owner = text(record, "source_owner_id");
+    let outputs = array(&model, "relationships")
+        .iter()
+        .map(|record| (record, false))
+        .chain(
+            array(&model, "unresolved")
+                .iter()
+                .map(|record| (record, true)),
+        );
+    for (record, unresolved) in outputs {
+        let owner = text(
+            record,
+            if unresolved {
+                "subject"
+            } else {
+                "source_owner_id"
+            },
+        );
         let root = entities
             .iter()
             .find(|entity| {
@@ -359,18 +385,34 @@ fn read_bundle(
             .strip_prefix("/component_topology/relationships/")
             .and_then(|suffix| suffix.parse::<usize>().ok())
             .ok_or("invalid topology occurrence locator")?;
-        let evidence = array(record, "evidence");
-        if !occurrences_by_owner.entry(owner).or_default().insert(index) || evidence.len() != 1 {
+        let authored = if unresolved {
+            at(record, &["details", "authored"])
+        } else {
+            let evidence = array(record, "evidence");
+            if evidence.len() != 1 {
+                return Err("ambiguous topology occurrence or evidence".into());
+            }
+            &evidence[0]
+        };
+        if !occurrences_by_owner.entry(owner).or_default().insert(index) {
             return Err("ambiguous topology occurrence or evidence".into());
         }
         schema_validation::validate_fragment(
             &schemas,
             "authoring/1.8/schema/adr-physical-system.schema",
             "/properties/component_topology/properties/relationships/items",
-            &evidence[0],
+            authored,
         )
         .map_err(|error| format!("topology relationship: {}: {}", error.path, error.message))?;
-        if record != &topology_record(owner, source_ref, components, index, &evidence[0])? {
+        let expected = match (
+            project_topology(owner, source_ref, components, index, authored)?,
+            unresolved,
+        ) {
+            (TopologyProjection::Relationship(value), false)
+            | (TopologyProjection::Unresolved(value), true) => value,
+            _ => return Err("repository topology resolution disagrees with owner evidence".into()),
+        };
+        if record != &expected {
             return Err(
                 "topology relationship disagrees with owner, projection or provenance".into(),
             );

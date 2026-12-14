@@ -103,12 +103,7 @@ const REFERENCES: &[(&str, &str, &str, &str)] = &[
         "capability",
     ),
     ("entity/component", "realizes_entities", "", ""),
-    (
-        "entity/interface",
-        "contract_reference",
-        "",
-        "entity/contract",
-    ),
+    ("entity/interface", "contract_reference", "", ""),
     (
         "entity/implementation_decision",
         "implements_invariants",

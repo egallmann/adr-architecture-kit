@@ -798,9 +798,23 @@ def test_release_certification_requires_retained_packages_and_portability() -> N
         assert job["steps"].index(download) < job["steps"].index(
             _command_step(job, "scripts/test_installed_wheel.py")
         )
-    assert set(jobs["os-wheel-smoke"]["strategy"]["matrix"]["os"]) == PORTABILITY_OS
-    assert jobs["reproducibility"]["env"]["SOURCE_DATE_EPOCH"]
-    _command_step(jobs["reproducibility"], "hashlib.sha256")
+    assert {
+        (row["os"], row["platform"])
+        for row in jobs["os-wheel-smoke"]["strategy"]["matrix"]["include"]
+    } == {
+        ("windows-latest", "win32-x64"),
+        ("macos-latest", "darwin-arm64"),
+        ("macos-15-intel", "darwin-x64"),
+    }
+    _command_step(artifacts, "--archives python-dist/*.tar.gz")
+    reproducibility = jobs["reproducibility"]
+    assert reproducibility["env"]["SOURCE_DATE_EPOCH"]
+    assert "consumer-executors" in _needs(reproducibility)
+    (download,) = _actions(reproducibility, "actions/download-artifact")
+    assert download["with"] == download_executors["with"]
+    _command_step(reproducibility, "scripts/stage_consumer_executors.py")
+    _command_step(reproducibility, "npm pack --pack-destination")
+    _command_step(reproducibility, "hashlib.sha256")
     _command_step(jobs["benchmark-smoke"], "benchmarks/architecture-workflow.py")
 
 

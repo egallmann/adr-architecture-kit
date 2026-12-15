@@ -1,10 +1,9 @@
 //! Bounded candidate normalized output. No production transport registration.
 use crate::{
-    Json,
     architecture_interpretation_v13::qualified_schema_map,
     expanded_outcomes::{Failure, Status},
     identity_representation as identity, materialization as released, schema_validation as schema,
-    semantic_fields, string,
+    semantic_fields, string, Json,
 };
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -28,6 +27,9 @@ pub(crate) fn normalized_type(entity: &Json) -> Option<String> {
             _ => return None,
         }
         .into(),
+        kind if kind.contains(':') && entity.get("extension").is_some() => {
+            "entity/extension".into()
+        }
         kind if !kind.is_empty() => format!("entity/{kind}"),
         _ => return None,
     })
@@ -528,12 +530,26 @@ fn project(
             .find(|r| r.id == id)
             .ok_or("missing identity projection")?;
         let mut entity = BTreeMap::new();
+        #[cfg(any(test, feature = "expanded-alias-candidate"))]
+        let mut extension = BTreeMap::new();
         for (path, value) in &field.placements {
+            #[cfg(any(test, feature = "expanded-alias-candidate"))]
+            if let Some(key) = path
+                .strip_prefix("/extension/")
+                .filter(|key| !key.contains('/'))
+            {
+                extension.insert(key.into(), value.clone());
+                continue;
+            }
             let key = path
                 .strip_prefix('/')
                 .filter(|v| !v.contains('/'))
                 .ok_or("unsupported nested field placement")?;
             entity.insert(key.to_owned(), value.clone());
+        }
+        #[cfg(any(test, feature = "expanded-alias-candidate"))]
+        if !extension.is_empty() && ty != "entity/extension" {
+            return Err("inconsistent normalized custom extension placement".into());
         }
         entity.extend([
             ("alias_ref".into(), string(&repr.alias_ref)),
@@ -656,6 +672,37 @@ fn project(
             "canonical_source",
             ("sealed_source_envelope", Json::Object(canonical)),
         )]);
+        #[cfg(any(test, feature = "expanded-alias-candidate"))]
+        if ty == "entity/extension" {
+            let selected = get(recipe, "embedded_custom_entity");
+            if text(selected, "scope")
+                != "unique_embedded_occurrence_with_independently_selected_CEC"
+                || text(selected, "existence") != "preserve_authored_state_independently"
+            {
+                return Err("custom extension producer lacks exact CEC selection authority".into());
+            }
+            let registry = s
+                .custom_registry_source()
+                .ok_or("missing exact CEC registry source")?;
+            provenance.insert(
+                "cec_registry_source".into(),
+                object([
+                    ("source_ref", get(registry, "source_ref").clone()),
+                    ("content_digest", get(registry, "content_digest").clone()),
+                ]),
+            );
+            let lifecycle = entity
+                .remove("lifecycle_stage")
+                .ok_or("missing declaring lifecycle")?;
+            outputs.insert(
+                "lifecycle_stage",
+                ("qualified_declaring_lifecycle", lifecycle),
+            );
+            outputs.insert(
+                "extension",
+                ("exact_cec_extension", Json::Object(extension)),
+            );
+        }
         if proposition {
             let (owner_type, owner_id, membership) = unit
                 .owner
@@ -834,7 +881,7 @@ pub(crate) fn project_topology(
     let pointer = format!("/component_topology/relationships/{occurrence}");
     let (Some(from), Some(to)) = (endpoint("from_key"), endpoint("to_key")) else {
         use crate::architecture_interpretation::{
-            InterpretationSourceContext, unresolved_topology_projection,
+            unresolved_topology_projection, InterpretationSourceContext,
         };
         let context = InterpretationSourceContext {
             canonical_source_ref: source_ref.into(),

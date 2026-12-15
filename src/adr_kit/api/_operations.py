@@ -1004,31 +1004,12 @@ def open_provider_registry(
         core_bindings: list[dict[str, str]] = []
         for key in sorted(normalized):
             root = normalized[key]
-            payload = yaml.safe_load((root / "PROJECT.yaml").read_text(encoding="utf-8"))
-            namespace = (
-                payload.get("architecture_documentation", {}).get("architecture_namespace")
-                if isinstance(payload, dict)
-                else None
-            )
-            if not isinstance(namespace, str) or not namespace:
-                raise ArchitectureRegistryError(
-                    "PROJECT.yaml missing architecture_documentation.architecture_namespace: "
-                    f"{root / 'PROJECT.yaml'}"
-                )
-            repository = ArchitectureRepository(project_root=root)
-            repository.load()
-            bindings.append(
-                ProviderBinding(
-                    workspace_key=key,
-                    architecture_namespace=namespace,
-                    project_root=root,
-                    repository=repository,
-                )
-            )
+            binding = ProviderBinding._load(key, root)
+            bindings.append(binding)
             core_bindings.append(
                 {
                     "workspace_key": key,
-                    "architecture_namespace": namespace,
+                    "architecture_namespace": binding.architecture_namespace,
                     "project_root": root.as_posix(),
                 }
             )

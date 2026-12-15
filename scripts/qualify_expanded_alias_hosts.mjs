@@ -369,7 +369,72 @@ assert.match(alternateRejected.message, /unresolved differ from the exact source
 assert.equal(pendingConstruction.outcome, "Unresolved");
 assert.equal(pendingConstruction.result, undefined);
 
+const registryBytes = await readFile(new URL("custom-entity-v1.0/valid-observation-registry.json", paths));
+const definition = JSON.parse(registryBytes).definitions[0];
+const qualification = Object.fromEntries(["semantic_kind", "semantic_type", "consumer_namespace",
+  "contract_version", "contract_fingerprint"].map(key => [key, definition[key]]));
+const locator = "consumer/custom-registry.json";
+const custom_basis = {
+  registry_source: {
+    source_ref: locator,
+    content_digest: "sha256:" + createHash("sha256").update(registryBytes).digest("hex"),
+    source_bytes: registryBytes.toString("base64"),
+  },
+  selected_definitions: [{ ...qualification, definition_source: locator + "#/definitions/0",
+    definition_digest: digest(definition) }],
+};
+const projectVectors = await readJson(new URL("../contracts/semantic-core/v1.0/vectors/project-metadata-validation.json", import.meta.url));
+const project_metadata = projectVectors.cases[0].request.project_metadata;
+project_metadata.architecture_documentation.architecture_namespace = "example";
+const custom = {
+  id: "019109a0-b1c2-7def-8a00-11223344ab12", alias_id: "XENT-10000", alias_name: "observation",
+  entity_type: "example:observation", qualification, properties: { observation_code: "C01" },
+  rationale: "Record the evidence observation.", existence_state: "retired",
+};
+const cecSources = structuredClone(sources);
+cecSources[0].document.extension_entities = [custom];
+const cecProposed = structuredClone(proposed);
+cecProposed[0].document.extension_entities = [custom];
+const cecScope = { project_metadata, custom_basis };
+const [cecAccepted, cecIndependent, cecMissing] = await both([
+  { operation: "compile_architecture", authority, request: { sources: cecSources, ...cecScope } },
+  { operation: "compile_architecture", authority, request: { sources: cecProposed, ...cecScope } },
+  { operation: "compile_architecture", authority, request: { sources: cecSources } },
+]);
+assert.equal(cecAccepted.success, true, JSON.stringify(cecAccepted));
+assert.equal(cecIndependent.success, true, JSON.stringify(cecIndependent));
+assert.equal(cecMissing.outcome, "Unavailable");
+const cecRoot = cecProposed[0].document;
+const [cecBuilt] = await both([{ operation: "construct_authoring_set", authority, request: {
+  sources: cecSources, ...cecScope, accepted_digest: cecAccepted.result.source_basis.digest,
+  root_id: cecRoot.id, proposition, context: cecRoot.context,
+} }]);
+assert.equal(cecBuilt.result?.outcome, "Constructed", JSON.stringify(cecBuilt));
+assert.deepEqual(cecBuilt.result.artifacts, cecIndependent.result.artifacts);
+const observation = ({ result }) => result.model.entities.find(({ id }) => id === custom.id);
+assert.equal(observation(cecAccepted).lifecycle_stage, "accepted");
+assert.equal(observation(cecBuilt).lifecycle_stage, "proposed");
+assert.equal(observation(cecBuilt).extension.existence_state, "retired");
+assert.equal(observation(cecBuilt).provenance.cec_registry_source.content_digest, custom_basis.registry_source.content_digest);
+const cecDir = await writeBundle("constructed-cec", cecBuilt.result.artifacts);
+const persistedCecArtifacts = Object.fromEntries(await Promise.all(Object.keys(cecBuilt.result.artifacts).map(async name =>
+  [name, await readFile(join(cecDir, name), "utf8")])));
+const [cecOpened] = await both([{ operation: "open_repository", authority, request: {
+  sources: cecProposed, artifacts: persistedCecArtifacts, ...cecScope,
+} }]);
+assert.deepEqual(cecOpened.result?.model, cecBuilt.result.model);
+
 const evidence = {
+  custom_entity: {
+    independently_equal_ledger_entries: cecBuilt.result.equal_semantic_ledger_entries,
+    qualified_destinations: cecBuilt.result.qualified_destinations,
+    accepted_declaring_lifecycle: observation(cecAccepted).lifecycle_stage,
+    proposed_declaring_lifecycle: observation(cecBuilt).lifecycle_stage,
+    preserved_existence: observation(cecBuilt).extension.existence_state,
+    selected_registry_digest: custom_basis.registry_source.content_digest,
+    intact_bundle_reopened: cecOpened.success,
+    missing_scope: cecMissing.outcome,
+  },
   unresolved_topology: {
     exact_owner: pendingRecord.subject,
     nonempty_registry: pendingModel.unresolved.length,

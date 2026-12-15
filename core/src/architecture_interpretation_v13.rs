@@ -616,6 +616,14 @@ pub(crate) fn project_native_fields(authority: &Authority, ty: &str, source: &Js
     result.finish()
 }
 
+pub(crate) fn normalized_placement_schema(branch: &str, path: &str) -> String {
+    if let Some(property) = path.strip_prefix("/extension/") {
+        format!("/definitions/custom_extension/properties/{property}")
+    } else {
+        format!("{branch}/properties{path}")
+    }
+}
+
 fn project_fields_mode(
     authority: &Authority,
     ty: &str,
@@ -680,7 +688,15 @@ fn project_fields_mode(
         &authority.sealed[&format!("{AI}source-mapping-1.7-to-2.5")],
         &["mappings", ty],
     );
-    let entity_type = at(mapping, &["output"]).clone();
+    let expanded_custom = cfg!(any(test, feature = "expanded-alias-candidate"))
+        && native
+        && authority.source_version == "1.8"
+        && text(mapping, "output") == "custom_extension_entity";
+    let entity_type = if expanded_custom {
+        at(source, &["entity_type"]).clone()
+    } else {
+        at(mapping, &["output"]).clone()
+    };
     if let Err(e) = schema_validation::validate_fragment(
         &authority.evaluation,
         NM,
@@ -710,7 +726,11 @@ fn project_fields_mode(
             .get(text(f, "destination_ref"))
             .unwrap();
         let fk = text(f, "semantic_field_key");
-        match (text(f, "disposition"), text(dest, "kind")) {
+        let kind = match text(dest, "kind") {
+            "normalized_custom_extension" if expanded_custom => "normalized_entity",
+            kind => kind,
+        };
+        match (text(f, "disposition"), kind) {
             ("canonical_field_placement", "normalized_entity")
             | ("direct_semantic_value", "normalized_normative_proposition")
                 if native || text(f, "disposition") == "canonical_field_placement" =>
@@ -724,15 +744,18 @@ fn project_fields_mode(
                 if let Err(e) = schema_validation::validate_fragment(
                     &authority.evaluation,
                     NM,
-                    &format!("{branch}/properties{}", text(dest, "path")),
+                    &if expanded_custom {
+                        normalized_placement_schema(branch, text(dest, "path"))
+                    } else {
+                        format!("{branch}/properties{}", text(dest, "path"))
+                    },
                     value,
                 ) {
                     result.issue(Status::Rejected, fk, error(e));
                 }
-                if unit
-                    .placements
-                    .insert(text(dest, "path").into(), value.clone())
-                    .is_some()
+                let path = text(dest, "path");
+                if !(expanded_custom && path == "/entity_type")
+                    && unit.placements.insert(path.into(), value.clone()).is_some()
                 {
                     result.issue(
                         Status::Rejected,

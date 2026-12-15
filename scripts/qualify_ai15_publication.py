@@ -76,6 +76,7 @@ EXPANDED_SCOPE = (
     "entity/system_boundary",
     "entity/data_flow",
     "entity/implementation_decision",
+    "entity/extension",
 )
 EXPANDED_RESOURCES = (
     ENVELOPE,
@@ -802,13 +803,20 @@ def qualify_expanded_envelope(root: Path, raw: dict[str, Any]) -> int:
         proposition = ty == "entity/normative_proposition"
         fields = common | (np if proposition else {})
         required = {"/" + field for field in normalized["oneOf"][int(proposition)]["required"]}
+        if ty == "entity/extension":
+            fields |= {
+                "/extension": "exact_cec_extension",
+                "/lifecycle_stage": "qualified_declaring_lifecycle",
+            }
+            required.add("/extension")
         blocked = {out["destination"] for out in row["outputs"] if out["status"] == "BLOCKED"}
         require(required & blocked == fields.keys(), "incorrect_envelope_destination_scope")
         expected.update({(ty, dest): op for dest, op in fields.items()})
     envelope = raw[ENVELOPE]
     owner = PREFIX + EXPANDED_OWNERSHIP
     system_owner = next(
-        index for index, row in enumerate(raw[EXPANDED_OWNERSHIP]["rows"])
+        index
+        for index, row in enumerate(raw[EXPANDED_OWNERSHIP]["rows"])
         if row["rule_id"] == "declaring-lifecycle.adr-physical-system.system"
     )
     physical_system = EXPANDED_AUTHORING + "adr-physical-system.schema"
@@ -828,18 +836,35 @@ def qualify_expanded_envelope(root: Path, raw: dict[str, Any]) -> int:
             "local_system_definition",
             "evidence_reference_presence",
             "repository_topology_unresolved",
+            "embedded_custom_entity",
         }
         and envelope["basis"] == "exact_sealed_source_and_independently_verified_authored_fields"
-        and set(envelope["semanticDependencies"]) == {
-            normalized_key, PREFIX + CATALOG, owner, CONTEXT, physical_system, common_schema,
+        and set(envelope["semanticDependencies"])
+        == {
+            normalized_key,
+            PREFIX + CATALOG,
+            owner,
+            CONTEXT,
+            physical_system,
+            common_schema,
             unresolved_schema,
+            "custom-entity/1.0/schema",
+        }
+        and envelope["embedded_custom_entity"]
+        == {
+            "source": qualification(root, common_schema, "/definitions/custom_entity"),
+            "registry": qualification(root, "custom-entity/1.0/schema"),
+            "ownership": qualification(root, owner),
+            "scope": "unique_embedded_occurrence_with_independently_selected_CEC",
+            "existence": "preserve_authored_state_independently",
         }
         and envelope["catalog"] == qualification(root, PREFIX + CATALOG)
         and envelope["normalized_entity"] == qualification(root, normalized_key),
         "changed_envelope_authority",
     )
     require(
-        envelope["local_system_definition"] == {
+        envelope["local_system_definition"]
+        == {
             "context": qualification(root, CONTEXT),
             "declaring_source": qualification(root, physical_system),
             "defining_occurrence": qualification(root, common_schema, "/definitions/system"),
@@ -876,7 +901,9 @@ def qualify_expanded_envelope(root: Path, raw: dict[str, Any]) -> int:
         envelope["repository_topology_unresolved"]
         == {
             "source": qualification(
-                root, physical_system, "/properties/component_topology/properties/relationships/items"
+                root,
+                physical_system,
+                "/properties/component_topology/properties/relationships/items",
             ),
             "destination": qualification(root, unresolved_schema, "/definitions/unresolved_item"),
             "operation": "owner_local_topology_missing_key",
@@ -934,6 +961,43 @@ def qualify_expanded_lifecycle(root: Path, raw: dict[str, Any]) -> None:
     ownership["output_authority"]["semantic_contract_fingerprint"] = selected_nm_fingerprint(root)
     for row in ownership["rows"]:
         row["status_source_authority"]["version"] = "1.8"
+    rule_ids = []
+    for parent_type in ("logical", "physical-component", "physical-system"):
+        parent = f"adr/{parent_type}"
+        parent_schema = f"{EXPANDED_AUTHORING}adr-{parent_type}.schema"
+        rule_id = f"declaring-lifecycle.adr-{parent_type}.extension_entities"
+        rule_ids.append(rule_id)
+        ownership["rows"].append(
+            {
+                "rule_id": rule_id,
+                "declaring_adr_semantic_type": parent,
+                "parent_semantic_type": parent,
+                "child_semantic_type": "entity/extension",
+                "source_schema": qualification(root, parent_schema),
+                "parent_schema": qualification(root, parent_schema),
+                "child_schema": qualification(
+                    root, EXPANDED_AUTHORING + "adr-common.schema", "/definitions/custom_entity"
+                ),
+                "ownership_schema_path": [
+                    qualification(root, parent_schema, "/properties/extension_entities/items")
+                ],
+                "source_instance_pattern": "/extension_entities/*",
+                "declaring_adr_identity_selector": "/id",
+                "parent_identity_selector": "/id",
+                "child_identity_selector": "/id",
+                "status_semantic_field_key": f"{parent}#/status",
+                "status_source_authority": {
+                    "family": "authoring",
+                    "version": "1.8",
+                    **qualification(root, parent_schema, "/properties/status"),
+                },
+                "governing_rule": "literal_declaring_adr_status",
+                "value_destination": "/lifecycle_stage",
+                "canonical_identity": "preserve_established_uuidv7",
+                "shared_system_descriptor": "not_applicable",
+            }
+        )
+    ownership["rules"]["excluded"].remove("entity/extension")
     ownership["inherited_ownership"] = qualification(root, historical + "lifecycle-ownership")
     referenced_schemas = {
         item["canonical_resource_key"]
@@ -963,6 +1027,7 @@ def qualify_expanded_lifecycle(root: Path, raw: dict[str, Any]) -> None:
     carrier["properties"]["status_source_authority"]["properties"]["version"]["const"] = "1.8"
     owner = carrier["properties"]["ownership_rule"]["properties"]
     owner["version"]["const"] = "1.5"
+    owner["rule_id"]["enum"].extend(rule_ids)
     owner["canonical_resource_key"]["const"] = PREFIX + EXPANDED_OWNERSHIP
     for branch in carrier["allOf"]:
         authority = branch["then"]["properties"].get("status_source_authority")
@@ -986,7 +1051,11 @@ def qualify_expanded_lifecycle(root: Path, raw: dict[str, Any]) -> None:
 
 
 def qualify_expanded_source(root: Path, raw: dict[str, Any]) -> None:
-    from scripts.expanded_alias_width import ALIAS_CASES, AUTHORING_ALIASES, authoring_width_candidate
+    from scripts.expanded_alias_width import (
+        ALIAS_CASES,
+        AUTHORING_ALIASES,
+        authoring_width_candidate,
+    )
 
     historical = "authoring/1.7/schema/"
     pairs = []
@@ -1740,7 +1809,8 @@ def _qualify(root: Path, *, published: bool) -> dict[str, Any]:
         roles.update({BASE + "contract": "normative-definition", NM: "normative-definition"})
         roles.update(
             {
-                PREFIX + name: (
+                PREFIX
+                + name: (
                     "source-contract-schema"
                     if name.endswith(".schema")
                     else (
@@ -1755,10 +1825,12 @@ def _qualify(root: Path, *, published: bool) -> dict[str, Any]:
         if expanded:
             roles.update(
                 {
-                    PREFIX + EXPANDED_OWNERSHIP: roles[
+                    PREFIX
+                    + EXPANDED_OWNERSHIP: roles[
                         "architecture-interpretation/1.3/lifecycle-ownership"
                     ],
-                    PREFIX + EXPANDED_CARRIER: roles[
+                    PREFIX
+                    + EXPANDED_CARRIER: roles[
                         "architecture-interpretation/1.3/lifecycle-provenance.schema"
                     ],
                     PREFIX + EXPANDED_CONFORMANCE: "interpretation-conformance",

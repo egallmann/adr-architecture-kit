@@ -442,6 +442,17 @@ pub(crate) fn verify(
             ),
             "output",
         );
+        let expanded_custom = cfg!(any(test, feature = "expanded-alias-candidate"))
+            && ty == "entity/extension"
+            && text(
+                get(&original.row, "source_schema"),
+                "canonical_resource_key",
+            ) == "authoring/1.8/schema/adr-common.schema";
+        let expected_type = if expanded_custom {
+            get(&original.value, "entity_type")
+        } else {
+            expected_type
+        };
         if out.semantic_type != *ty
             || out.source_qualification
                 != object([
@@ -512,7 +523,14 @@ pub(crate) fn verify(
             {
                 findings.extend(rejected(key, "Missing, changed or duplicated field proof"));
             }
-            match (text(f, "disposition"), text(dest, "kind")) {
+            let kind = text(dest, "kind");
+            let disposition = text(f, "disposition");
+            let kind = if expanded_custom && kind == "normalized_custom_extension" {
+                "normalized_entity"
+            } else {
+                kind
+            };
+            match (disposition, kind) {
                 ("canonical_field_placement", "normalized_entity")
                 | ("direct_semantic_value", "normalized_normative_proposition") => {
                     let path = text(dest, "path");
@@ -532,7 +550,7 @@ pub(crate) fn verify(
                     if let Err(e) = crate::schema_validation::validate_fragment(
                         &map,
                         NM,
-                        &format!("/oneOf/{branch}/properties{path}"),
+                        &fields::normalized_placement_schema(&format!("/oneOf/{branch}"), path),
                         value,
                     ) {
                         findings.extend(schema_error(e));

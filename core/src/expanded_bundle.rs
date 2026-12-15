@@ -1,16 +1,15 @@
 //! Deterministic projection and reopening of the exact expanded candidate.
 use crate::{
-    Json,
     architecture_interpretation_v13::{lifecycle_carrier_for, qualified_schema_map},
     authoring_construction_v12::{array, at, text},
     candidate_authority::{Qualification, Status},
     expanded_candidate::PROFILE,
     expanded_normalization::{
-        Output, RECIPE_KEY, TopologyProjection, normalize_repository, normalized_type,
-        project_topology, reference_findings,
+        normalize_repository, normalized_type, project_topology, reference_findings, Output,
+        TopologyProjection, RECIPE_KEY,
     },
     identity_representation::{self as identity, Inputs, SealedSources},
-    materialization, object, schema_validation, string,
+    materialization, object, schema_validation, string, Json,
 };
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -218,7 +217,14 @@ fn read_bundle(
         } else {
             (
                 "adr-common".into(),
-                format!("/definitions/{kind}/properties/alias_id"),
+                format!(
+                    "/definitions/{}/properties/alias_id",
+                    if ty == "entity/extension" {
+                        "custom_entity"
+                    } else {
+                        kind
+                    }
+                ),
             )
         };
         let fields = entity.as_object().ok_or("invalid normalized entity")?;

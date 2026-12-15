@@ -773,6 +773,44 @@ mod tests {
             .contains("role coincidence"));
         assert!(unavailable.get("result").is_none());
 
+        let mut invalid_references = sources.clone();
+        let logical_id = invalid_references[0]["document"]["id"].clone();
+        let system_id = invalid_references[1]["document"]["system"]["id"].clone();
+        invalid_references[1]["document"]["references_components"] = json!([logical_id]);
+        let component = &mut invalid_references[2]["document"];
+        component["component_specifications"][0]["implements_capabilities"] = json!([system_id]);
+        component["component_specifications"][0]["interfaces"][0]["contract_reference"] =
+            json!("019109a0-b1c2-7def-8a00-11223344553f");
+        component["implementation_decisions"][0]["implements_invariants"] = json!([system_id]);
+        let rejected = call(
+            "compile_architecture",
+            json!({"sources": invalid_references}),
+        );
+        assert_eq!(rejected["outcome"], "Rejected", "{rejected}");
+        let diagnostics: Vec<_> = rejected["diagnostics"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|diagnostic| {
+                (
+                    diagnostic["semantic_key"].as_str().unwrap(),
+                    diagnostic["status"].as_str().unwrap(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            diagnostics,
+            [
+                ("adr/physical-system#/references_components", "Rejected"),
+                ("entity/component#/implements_capabilities", "Rejected"),
+                (
+                    "entity/implementation_decision#/implements_invariants",
+                    "Rejected",
+                ),
+                ("entity/interface#/contract_reference", "Unresolved"),
+            ]
+        );
+
         let mut wrong_endpoint = sources;
         wrong_endpoint[2]["document"]["implements_system"] =
             json!([wrong_endpoint[1]["document"]["id"]]);

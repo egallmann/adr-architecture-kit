@@ -4,21 +4,14 @@ from __future__ import annotations
 
 import argparse
 from collections.abc import Callable
+from contextlib import chdir
 import os
 from pathlib import Path
+from shutil import which
 import subprocess
 import sys
+import tarfile
 from tempfile import TemporaryDirectory
-
-from adr_kit.integrity.native_consumer_transaction import (
-    apply_consumer_transaction,
-    recover_consumer_transaction,
-)
-from adr_kit.integrity.transaction import (
-    PlannedWrite,
-    TransactionAborted,
-    recover_interrupted_commit,
-)
 
 REPO = Path(__file__).resolve().parents[1]
 RELATIVE = "adrs/logical/working.yaml"
@@ -26,24 +19,90 @@ PRIOR = b"python revision\n"
 NODE = b"node revision\n"
 
 
+def qualify_archives(wheel: Path, npm: Path) -> None:
+    with TemporaryDirectory(prefix="adr-kit-installed-") as temp:
+        root = Path(temp)
+        python_site = root / "python"
+        subprocess.run(
+            [sys.executable, "-m", "pip", "install", "--target", str(python_site), str(wheel)],
+            check=True,
+            timeout=180,
+        )
+        with tarfile.open(npm, "r:gz") as archive:
+            archive.extractall(root / "node", filter="data")
+        binding = root / "node/package/dist/node/consumer-transaction.js"
+        environment = {**os.environ, "PYTHONPATH": str(python_site)}
+        subprocess.run(
+            [sys.executable, __file__, "--node-binding", str(binding)],
+            cwd=root,
+            env=environment,
+            check=True,
+            timeout=90,
+        )
+        probes = (
+            [
+                sys.executable,
+                "-c",
+                "from adr_kit.integrity.native_consumer_transaction import "
+                "installed_consumer_executor; print(installed_consumer_executor())",
+            ],
+            [
+                "node",
+                "--input-type=module",
+                "-e",
+                "const binding = await import(process.argv[1]); "
+                "console.log(await binding.installedConsumerExecutor());",
+                binding.as_uri(),
+            ],
+        )
+        selected = [
+            Path(subprocess.check_output(probe, cwd=root, env=environment, text=True).strip())
+            for probe in probes
+        ]
+        assert selected[0].read_bytes() == selected[1].read_bytes()
+        for probe, executable in zip(probes, selected, strict=True):
+            executable.write_bytes(executable.read_bytes() + b"tampered")
+            rejected = subprocess.run(probe, cwd=root, env=environment, capture_output=True)
+            assert (
+                rejected.returncode and b"integrity check failed" in rejected.stderr
+            ), rejected.stderr
+        print("Installed Python and Node selected identical bytes and rejected tampered executors.")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("executor", type=Path)
+    parser.add_argument("executor", type=Path, nargs="?")
     parser.add_argument(
         "--node-binding",
         type=Path,
         default=REPO / "packages/node/dist/node/consumer-transaction.js",
     )
+    parser.add_argument("--archives", type=Path, nargs=2, metavar=("WHEEL", "NPM_TARBALL"))
     args = parser.parse_args()
-    executor = args.executor.resolve(strict=True)
+    if args.archives:
+        if args.executor:
+            parser.error("an explicit executor cannot be used with installed archives")
+        qualify_archives(*args.archives)
+        return
+    from adr_kit.integrity.native_consumer_transaction import (
+        apply_consumer_transaction,
+        recover_consumer_transaction,
+    )
+    from adr_kit.integrity.transaction import (
+        PlannedWrite,
+        TransactionAborted,
+        recover_interrupted_commit,
+    )
+
+    executor = args.executor.resolve(strict=True) if args.executor else None
     binding = args.node_binding.resolve(strict=True)
-    with TemporaryDirectory(dir=REPO, prefix=".tx-") as temp:
+    with TemporaryDirectory(prefix="adr-kit-consumer-") as temp:
         root = Path(temp).resolve()
         node = [
             "node",
             str(REPO / "scripts/qualify_consumer_transaction_peer.mjs"),
             str(binding),
-            str(executor),
+            str(executor) if executor else "-",
             str(root),
         ]
         journal = root / ".adr-kit/guarded-consumer-journal"
@@ -67,6 +126,35 @@ def main() -> None:
         change = PlannedWrite(RELATIVE, target, PRIOR, "create")
         apply_consumer_transaction(executor, root, [change], {RELATIVE: None}, validate)
         assert checked == ["staged", "applied"]
+
+        node_executable = which("node")
+        assert node_executable
+        # A zero exit from this test process supplies neither validation event.
+        (root / "apply").write_text(
+            "process.stdin.once('data', () => process.exit(0));\n", encoding="utf-8"
+        )
+        with chdir(root):
+            try:
+                apply_consumer_transaction(
+                    Path(node_executable),
+                    root,
+                    [PlannedWrite(RELATIVE, target, NODE, "update")],
+                    {RELATIVE: PRIOR},
+                    validate,
+                )
+            except TransactionAborted as error:
+                assert "skipped required validation" in str(error)
+            else:
+                raise AssertionError("Python accepted a nonempty transaction without validation")
+        bypass = subprocess.run(
+            [*node[:3], node_executable, str(root), "apply"],
+            cwd=root,
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        assert bypass.returncode and "skipped required validation" in bypass.stderr
+        assert target.read_bytes() == PRIOR
 
         subprocess.run([*node, "apply"], check=True, timeout=30)
         assert target.read_bytes() == NODE

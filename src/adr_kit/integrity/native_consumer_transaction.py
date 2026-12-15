@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
+import platform
+import sys
 import subprocess
 from contextlib import suppress
 from pathlib import Path
@@ -11,8 +14,32 @@ from typing import Callable, Mapping, Sequence
 from .transaction import PlannedWrite, TransactionAborted
 
 
+def installed_consumer_executor() -> Path:
+    """Select and verify the native executor shipped for this host."""
+    architecture = {"amd64": "x64", "x86_64": "x64", "arm64": "arm64", "aarch64": "arm64"}.get(
+        platform.machine().lower()
+    )
+    system = {"win32": "win32", "linux": "linux", "darwin": "darwin"}.get(sys.platform)
+    if architecture is None or system is None:
+        raise TransactionAborted("no packaged consumer executor for this platform")
+    target = f"{system}-{architecture}"
+    directory = Path(__file__).with_name("consumer-executors")
+    executable = directory / (
+        f"adr-kit-consumer-transaction-{target}" + (".exe" if system == "win32" else "")
+    )
+    try:
+        manifest = json.loads((directory / "manifest.json").read_bytes())
+        expected = manifest["sha256"][target]
+        actual = hashlib.sha256(executable.read_bytes()).hexdigest()
+        if type(manifest["protocol"]) is int and manifest["protocol"] == 1 and expected == actual:
+            return executable.resolve(strict=True)
+    except (OSError, ValueError, TypeError, KeyError) as error:
+        raise TransactionAborted(f"packaged consumer executor unavailable for {target}") from error
+    raise TransactionAborted(f"packaged consumer executor integrity check failed for {target}")
+
+
 def apply_consumer_transaction(
-    executor: Path,
+    executor: Path | None,
     root: Path,
     writes: Sequence[PlannedWrite],
     preimages: Mapping[str, bytes | None],
@@ -33,11 +60,12 @@ def apply_consumer_transaction(
             key: list(value) if value is not None else None for key, value in preimages.items()
         },
     }
-    _run(executor, root, "apply", plan, (validate_staged, validate_applied or validate_staged))
+    validators = (validate_staged, validate_applied or validate_staged) if writes else ()
+    _run(executor or installed_consumer_executor(), root, "apply", plan, validators)
 
 
-def recover_consumer_transaction(executor: Path, root: Path) -> None:
-    _run(executor, root, "recover", None, ())
+def recover_consumer_transaction(executor: Path | None, root: Path) -> None:
+    _run(executor or installed_consumer_executor(), root, "recover", None, ())
 
 
 def _run(
@@ -57,6 +85,7 @@ def _run(
     ) as worker:
         assert worker.stdin and worker.stdout and worker.stderr
         failure: BaseException | None = None
+        validated = 0
         try:
             if plan is not None:
                 worker.stdin.write(json.dumps(plan) + "\n")
@@ -70,6 +99,7 @@ def _run(
                 validators[index](Path(message["path"]))
                 worker.stdin.write(message["event"] + "-valid\n")
                 worker.stdin.flush()
+                validated += 1
         except BaseException as error:
             failure = error
         finally:
@@ -80,3 +110,5 @@ def _run(
             raise TransactionAborted(diagnostic or "guarded transaction failed") from failure
         if failure is not None:
             raise failure
+        if validated != len(validators):
+            raise TransactionAborted("guarded transaction skipped required validation")

@@ -134,7 +134,11 @@ jobs:
       - name: Qualify shared consumer journal across both hosts
         run: |
           cargo build --locked --manifest-path core/Cargo.toml --features consumer-transactions --bin adr-kit-consumer-transaction
-          python scripts/qualify_consumer_transactions.py core/target/debug/adr-kit-consumer-transaction
+          python scripts/stage_consumer_executors.py src/adr_kit/integrity/consumer-executors linux-x64=core/target/debug/adr-kit-consumer-transaction
+          cp -R src/adr_kit/integrity/consumer-executors packages/node/dist/generated/
+          python -m build --wheel --outdir "$RUNNER_TEMP/consumer-wheel"
+          (cd packages/node && npm pack --pack-destination "$RUNNER_TEMP")
+          python scripts/qualify_consumer_transactions.py --archives "$RUNNER_TEMP"/consumer-wheel/*.whl "$RUNNER_TEMP"/system-of-thought-adr-kit-*.tgz
 
   governance:
     name: Governance and generated artifacts

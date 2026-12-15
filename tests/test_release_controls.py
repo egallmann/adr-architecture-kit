@@ -468,13 +468,16 @@ GOVERNANCE_COMMANDS = (
 )
 
 
-def _artifact_consumer(job: dict[str, Any], source: str) -> None:
+def _artifact_consumer(job: dict[str, Any], source: str, *, additional_downloads: int = 0) -> None:
     (checkout,) = _actions(job, "actions/checkout")
     _required(checkout)
     assert checkout.get("with", {}).get("ref", EVENT_SHA) == source
-    (download,) = _actions(job, "actions/download-artifact")
+    downloads = _actions(job, "actions/download-artifact")
+    assert len(downloads) == 1 + additional_downloads
+    (download,) = (
+        step for step in downloads if step.get("with", {}).get("name") == f"semantic-core-{source}"
+    )
     _required(download)
-    assert download["with"]["name"] == f"semantic-core-{source}"
     assert (
         not {"run-id", "repository", "github-token", "pattern", "artifact-ids"}
         & download["with"].keys()
@@ -743,9 +746,31 @@ def test_release_certification_requires_retained_packages_and_portability() -> N
     assert jobs["integration"]["uses"] == INTEGRATION_WORKFLOW
     assert jobs["integration"]["with"]["full_os_portability"] is True
 
+    executors = jobs["consumer-executors"]
+    _required(executors)
+    (upload_executor,) = _actions(executors, "actions/upload-artifact")
+    _required(upload_executor)
+    assert (
+        upload_executor["with"]["name"]
+        == "consumer-executor-${{ github.sha }}-${{ matrix.platform }}"
+    )
+    assert upload_executor["with"]["if-no-files-found"] == "error"
+
     artifacts = jobs["release-artifacts"]
-    assert "integration" in _needs(artifacts)
-    _artifact_consumer(artifacts, EVENT_SHA)
+    assert {"integration", "consumer-executors"} <= _needs(artifacts)
+    _artifact_consumer(artifacts, EVENT_SHA, additional_downloads=1)
+    (download_executors,) = (
+        step
+        for step in _actions(artifacts, "actions/download-artifact")
+        if "pattern" in step["with"]
+    )
+    _required(download_executors)
+    assert download_executors["with"] == {
+        "pattern": "consumer-executor-${{ github.sha }}-*",
+        "path": "consumer-executors",
+    }
+    stage = _command_step(artifacts, "scripts/stage_consumer_executors.py")
+    assert artifacts["steps"].index(download_executors) < artifacts["steps"].index(stage)
     inventory = _command_step(artifacts, "release_manifest.py inventory")
     assert shlex.split(inventory["run"])[-2:] == ["--source-commit", "$GITHUB_SHA"]
     (upload,) = _actions(artifacts, "actions/upload-artifact")

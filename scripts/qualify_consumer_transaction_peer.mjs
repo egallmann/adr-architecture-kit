@@ -5,8 +5,9 @@ import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { pathToFileURL } from "node:url";
 
-const [binding, executor, root, mode] = process.argv.slice(2);
-const { applyConsumerTransaction, recoverConsumerTransaction } = await import(pathToFileURL(binding));
+const [binding, suppliedExecutor, root, mode] = process.argv.slice(2);
+const executor = suppliedExecutor === "-" ? undefined : suppliedExecutor;
+const { applyConsumerTransaction, installedConsumerExecutor, recoverConsumerTransaction } = await import(pathToFileURL(binding));
 const relativePath = "adrs/logical/working.yaml";
 const content = Buffer.from("node revision\n");
 const prior = Buffer.from("python revision\n");
@@ -23,7 +24,7 @@ if (mode === "recover") {
 } else if (mode === "interrupt") {
   // Kill the real executor after it emits its applied barrier, before admission
   // of the post-state. The surviving journal is reopened by the other host.
-  const child = spawn(executor, ["apply", root], { stdio: ["pipe", "pipe", "inherit"] });
+  const child = spawn(executor ?? await installedConsumerExecutor(), ["apply", root], { stdio: ["pipe", "pipe", "inherit"] });
   const exited = new Promise(resolve => child.on("exit", resolve));
   child.stdin.write(JSON.stringify({
     writes: [{ relative_path: relativePath, content: Array.from(content) }],

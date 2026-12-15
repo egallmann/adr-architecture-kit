@@ -15,9 +15,39 @@ jobs:
     with:
       full_os_portability: true
 
+  consumer-executors:
+    name: Build native consumer executor / ${{ matrix.platform }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      matrix:
+        include:
+          - { platform: linux-x64, runner: ubuntu-latest, target: x86_64-unknown-linux-musl, suffix: "" }
+          - { platform: win32-x64, runner: windows-latest, target: x86_64-pc-windows-msvc, suffix: ".exe" }
+          - { platform: darwin-arm64, runner: macos-latest, target: aarch64-apple-darwin, suffix: "" }
+          - { platform: darwin-x64, runner: macos-latest, target: x86_64-apple-darwin, suffix: "" }
+    steps:
+      - uses: actions/checkout@v4
+      - if: matrix.platform == 'linux-x64'
+        run: sudo apt-get update && sudo apt-get install -y musl-tools
+      - name: Build exact repository source
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+          SUFFIX: ${{ matrix.suffix }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          rustup target add "$TARGET"
+          cargo build --locked --manifest-path core/Cargo.toml --release --target "$TARGET" --features consumer-transactions --bin adr-kit-consumer-transaction
+          cp "core/target/$TARGET/release/adr-kit-consumer-transaction$SUFFIX" "consumer-executor$SUFFIX"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: consumer-executor-${{ github.sha }}-${{ matrix.platform }}
+          path: consumer-executor${{ matrix.suffix }}
+          if-no-files-found: error
+
   release-artifacts:
     name: Build and validate the retained release bundle once
-    needs: integration
+    needs: [integration, consumer-executors]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -51,6 +81,17 @@ jobs:
       - run: python -m pip install .[dev]
       - run: python scripts/check_version_consistency.py
       - run: python scripts/sync_node_package_version.py --check
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: consumer-executor-${{ github.sha }}-*
+          path: consumer-executors
+      - name: Stage Python native executors
+        run: |
+          python scripts/stage_consumer_executors.py src/adr_kit/integrity/consumer-executors \
+            "linux-x64=consumer-executors/consumer-executor-$GITHUB_SHA-linux-x64/consumer-executor" \
+            "win32-x64=consumer-executors/consumer-executor-$GITHUB_SHA-win32-x64/consumer-executor.exe" \
+            "darwin-arm64=consumer-executors/consumer-executor-$GITHUB_SHA-darwin-arm64/consumer-executor" \
+            "darwin-x64=consumer-executors/consumer-executor-$GITHUB_SHA-darwin-x64/consumer-executor"
       - name: Build retained bundle once
         run: |
           python - <<'PY'
@@ -102,6 +143,7 @@ jobs:
         run: |
           npm ci
           npm run build
+          cp -R ../../src/adr_kit/integrity/consumer-executors dist/generated/
           mkdir -p ../../node-dist
           npm pack --pack-destination ../../node-dist
       - name: Verify retained npm bundle
@@ -109,7 +151,7 @@ jobs:
           tarball="$(find node-dist -maxdepth 1 -type f -name '*.tgz' -print -quit)"
           test -n "$tarball"
           python scripts/verify_npm_tarball.py --tarball "$tarball"
-      - name: Verify packaged WASM identity across Python and Node
+      - name: Verify packaged executor and WASM identities across Python and Node
         run: |
           python - <<'PY'
           import tarfile
@@ -120,12 +162,23 @@ jobs:
           npm = next(Path("node-dist").glob("*.tgz"))
           with zipfile.ZipFile(wheel) as archive:
               python_wasm = archive.read("adr_kit/core/semantic-core.wasm")
+              prefix = "adr_kit/integrity/consumer-executors/"
+              executors = {name.removeprefix(prefix): archive.read(name)
+                           for name in archive.namelist() if name.startswith(prefix) and not name.endswith("/")}
           with tarfile.open(npm, "r:gz") as archive:
               node_wasm = archive.extractfile("package/dist/generated/semantic-core.wasm").read()
+              prefix = "package/dist/generated/consumer-executors/"
+              node_executors = {member.name.removeprefix(prefix): archive.extractfile(member).read()
+                                for member in archive.getmembers()
+                                if member.isfile() and member.name.startswith(prefix)}
+          if len(executors) != 5 or executors != node_executors:
+              raise SystemExit("packaged Python and Node native executor bundles differ")
           if python_wasm != node_wasm:
               raise SystemExit("packaged Python and Node semantic-core WASM differ")
           print(f"byte-identical packaged WASM: {len(python_wasm)} bytes")
           PY
+      - name: Qualify retained native transactions on Linux
+        run: python scripts/qualify_consumer_transactions.py --archives python-dist/*.whl node-dist/*.tgz
       - name: Discover and qualify the actual packaged authority cohort
         env:
           PYTHONPATH: ${{ github.workspace }}:${{ github.workspace }}/src
@@ -188,6 +241,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.14"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
       - name: Record interpreter
         run: python --version
       - uses: actions/download-artifact@v4
@@ -196,6 +252,9 @@ jobs:
           path: release-bundle
       - name: Exercise exact retained wheel
         run: python -c "import subprocess,sys; from pathlib import Path; wheels=sorted((Path('release-bundle')/'python-dist').glob('*.whl')); assert len(wheels)==1, wheels; subprocess.check_call([sys.executable,'scripts/test_installed_wheel.py','--wheel',str(wheels[0])])"
+      - name: Qualify retained native transactions
+        shell: bash
+        run: python scripts/qualify_consumer_transactions.py --archives release-bundle/python-dist/*.whl release-bundle/node-dist/*.tgz
 
   reproducibility:
     name: Fixed-epoch distribution reproducibility

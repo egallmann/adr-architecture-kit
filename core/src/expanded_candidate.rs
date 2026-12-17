@@ -505,8 +505,16 @@ mod tests {
             )
             .unwrap()),
         );
+        let relation_definition = &registry["definitions"][1];
+        let relation_qualification = Value::Object(
+            fields.into_iter().map(|key| (key.into(), relation_definition[key].clone())).collect()
+        );
+        let mut relation_selection = relation_qualification.as_object().unwrap().clone();
+        relation_selection.insert("definition_source".into(), json!(format!("{source_ref}#/definitions/1")));
+        relation_selection.insert("definition_digest".into(), json!(crate::materialization::digest_json(
+            &serde_json::from_value(relation_definition.clone()).unwrap()).unwrap()));
         let custom_basis = json!({
-            "selected_definitions": [selected],
+            "selected_definitions": [selected, relation_selection],
             "registry_source": {
                 "source_ref": source_ref,
                 "content_digest": format!("sha256:{:x}", Sha256::digest(registry_bytes)),
@@ -553,7 +561,26 @@ mod tests {
                 json!({"source_ref":source[0],"document":document})
             })
             .collect::<Vec<_>>();
+        let target = json!({
+            "id": "019109a0-b1c2-7def-8a00-11223344ab70",
+            "alias_id": "CAP-10000", "alias_name": "observe-test",
+            "name": "Observe", "description": "Observe the system."
+        });
+        let mut relationship = json!({
+            "id": "019109a0-b1c2-7def-8a00-11223344ab72",
+            "alias_id": "XREL-10002", "alias_name": "observes-capability",
+            "relationship_type": "example:observes", "qualification": relation_qualification,
+            "from_entity_id": custom["id"], "to_entity_id": target["id"],
+            "properties": {}, "rationale": "Record an explicit observation."
+        });
+        let first_id = relationship["id"].clone();
+        let mut alternate = relationship.clone();
+        alternate["id"] = json!("019109a0-b1c2-7def-8a00-11223344ab71");
+        alternate["alias_id"] = json!("XREL-10001");
+        relationship["rationale"] = json!("Record another explicit observation.");
+        sources[0]["document"]["capabilities"] = json!([target]);
         sources[0]["document"]["extension_entities"] = json!([custom]);
+        sources[0]["document"]["extension_relationships"] = json!([relationship, alternate]);
         let metadata: Value = serde_json::from_str(include_str!(
             "../../contracts/semantic-core/v1.0/vectors/project-metadata-validation.json"
         ))
@@ -590,6 +617,12 @@ mod tests {
             "{result:?}"
         );
         let materialized = at(&result, &["result", "model"]);
+        let relationships = array(materialized, "relationships");
+        assert_eq!(relationships.len(), 2);
+        assert!(relationships.iter().all(|record| text(record, "record_kind") == "canonical"));
+        assert_eq!(text(&relationships[0], "alias_id"), "XREL-10001");
+        assert_eq!(text(&relationships[0], "source_pointer"), "/extension_relationships/1");
+        assert_eq!(text(&relationships[1], "id"), first_id.as_str().unwrap());
         let record = array(materialized, "entities")
             .iter()
             .find(|item| text(item, "entity_type") == "example:observation")
@@ -713,6 +746,10 @@ mod tests {
             "custom_qualification",
             "Rejected"
         ));
+        let mut wrong_endpoint = request.clone();
+        let root = &mut wrong_endpoint["sources"][0]["document"];
+        root["extension_relationships"][0]["to_entity_id"] = root["id"].clone();
+        assert!(has(&run(wrong_endpoint), crate::expanded_relationships::TYPE, "Rejected"));
         request["custom_basis"]["registry_source"]["content_digest"] = json!("sha256:wrong");
         assert!(has(&run(request), "custom_qualification", "Rejected"));
     }

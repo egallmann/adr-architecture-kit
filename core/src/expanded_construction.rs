@@ -186,6 +186,30 @@ pub(crate) fn revise(
             document.insert(property.into(), membership);
         }
         let ty = &unit.selection.semantic_type;
+        if ty == crate::expanded_relationships::TYPE {
+            // The expected ledger uses the admitted source semantics, not the
+            // normalized projection or its field names.
+            let owner = &unit
+                .owner
+                .as_ref()
+                .ok_or("missing authored relationship owner")?
+                .1;
+            let registry = accepted
+                .custom_registry_source()
+                .ok_or("missing authored CEC scope")?;
+            for (key, value) in value.as_object().ok_or("missing authored relationship")? {
+                expected.insert((ty.clone(), unit_id.into(), key.clone()), value.clone());
+            }
+            for (field, value) in [
+                ("owner", string(owner)),
+                ("source_ref", string(&unit.selection.source_ref)),
+                ("registry_ref", at(registry, &["source_ref"]).clone()),
+                ("registry_digest", at(registry, &["content_digest"]).clone()),
+            ] {
+                expected.insert((ty.clone(), unit_id.into(), field.into()), value);
+            }
+            continue;
+        }
         expected_fields(catalog, &mut expected, ty, &value)?;
         if ty == "entity/extension" {
             let registry = accepted
@@ -471,6 +495,38 @@ fn observed_ledger(resources: &BTreeMap<String, Json>, model: &Json) -> Result<L
     let mut observed = BTreeMap::<&str, Vec<Json>>::new();
     for record in array(model, "relationships") {
         let evidence = array(record, "evidence");
+        if text(record, "record_kind") == "canonical" {
+            let ty = crate::expanded_relationships::TYPE;
+            let id = text(record, "id");
+            for rule in dispositions(catalog, ty)? {
+                let key = text(rule, "semantic_field_key")
+                    .strip_prefix("relationship/extension#/")
+                    .ok_or("missing exact canonical relationship source field")?;
+                let destination = at(
+                    catalog,
+                    &["destination_catalog", text(rule, "destination_ref")],
+                );
+                let field = text(destination, "path")
+                    .strip_prefix('/')
+                    .ok_or("missing exact canonical relationship normalized field")?;
+                let value = record
+                    .get(field)
+                    .ok_or("missing canonical relationship value")?;
+                ledger.insert((ty.into(), id.into(), key.into()), value.clone());
+            }
+            let [registry] = evidence else {
+                return Err("missing exact observed CEC relationship evidence".into());
+            };
+            for (field, value) in [
+                ("owner", at(record, &["source_owner_id"])),
+                ("source_ref", at(record, &["canonical_source_ref"])),
+                ("registry_ref", at(registry, &["source_ref"])),
+                ("registry_digest", at(registry, &["content_digest"])),
+            ] {
+                ledger.insert((ty.into(), id.into(), field.into()), value.clone());
+            }
+            continue;
+        }
         let [authored] = evidence else {
             return Err("missing exact topology semantic evidence".into());
         };

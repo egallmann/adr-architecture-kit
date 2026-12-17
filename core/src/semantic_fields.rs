@@ -111,6 +111,15 @@ fn prepare(
     s: Option<&SealedSources>,
     selected: &[Selection],
 ) -> Result<Prepared, Vec<Finding>> {
+    prepare_fields(i, s, selected, |_| false)
+}
+
+fn prepare_fields(
+    i: Inputs<'_>,
+    s: Option<&SealedSources>,
+    selected: &[Selection],
+    covered_relationship: impl Fn(&identity::Unit) -> bool,
+) -> Result<Prepared, Vec<Finding>> {
     let (q, all, units, basis) = identity::qualified_occurrences(i, s, selected)?;
     let source_versions: std::collections::BTreeSet<_> = all
         .iter()
@@ -138,6 +147,7 @@ fn prepare(
                     .pointer
                     .starts_with(&format!("{}/", parent.selection.pointer))
                 && !units.iter().any(|u| u.selection == child.selection)
+                && !covered_relationship(child)
             {
                 return Err(unavailable(
                     &child.selection.semantic_type,
@@ -287,7 +297,16 @@ pub(crate) fn execute(
     s: Option<&SealedSources>,
     selected: &[Selection],
 ) -> Projection {
-    let p = match prepare(i, s, selected) {
+    execute_fields(i, s, selected, |_| false)
+}
+
+pub(crate) fn execute_fields(
+    i: Inputs<'_>,
+    s: Option<&SealedSources>,
+    selected: &[Selection],
+    covered_relationship: impl Fn(&identity::Unit) -> bool,
+) -> Projection {
+    let p = match prepare_fields(i, s, selected, covered_relationship) {
         Ok(p) => p,
         Err(e) => return Projection::failure(e),
     };
@@ -373,7 +392,17 @@ pub(crate) fn verify(
     selected: &[Selection],
     supplied: &Projection,
 ) -> Projection {
-    let p = match prepare(i, s, selected) {
+    verify_fields(i, s, selected, supplied, |_| false)
+}
+
+pub(crate) fn verify_fields(
+    i: Inputs<'_>,
+    s: Option<&SealedSources>,
+    selected: &[Selection],
+    supplied: &Projection,
+    covered_relationship: impl Fn(&identity::Unit) -> bool,
+) -> Projection {
+    let p = match prepare_fields(i, s, selected, covered_relationship) {
         Ok(p) => p,
         Err(e) => return Projection::failure(e),
     };

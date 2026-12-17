@@ -63,7 +63,7 @@
   ],
   "envelope": {
     "canonical_resource_key": "architecture-interpretation/1.5/expanded-normalized-envelope",
-    "content_digest": "sha256:2bc2b0ae74fe9b026a8d5ed0611c844ce30545509cf221697caaaa56cc4c5922",
+    "content_digest": "sha256:4e853552022c909f1009ee101c6a8f05167027e5b707f5ae905fd7c077bd4c53",
     "schema_pointer": ""
   },
   "root_schema": {
@@ -87,5 +87,10 @@
       "content_digest": "sha256:1ab12556b2ec81578d0d3b18c6ef0aa67be9930005ecde6199357db50a481e5a",
       "schema_pointer": ""
     }
-  ]
+  ],
+  "canonical_relationship_schema": {
+    "canonical_resource_key": "authoring/1.8/schema/adr-common.schema",
+    "content_digest": "sha256:e7306a240c76531fc2ff5f3c1e3819ca79428cc3fb933ab3a136914b17373be0",
+    "schema_pointer": "/definitions/custom_relationship"
+  }
 }

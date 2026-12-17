@@ -2222,6 +2222,9 @@ mod expanded_construction;
 mod expanded_bundle;
 
 #[cfg(any(test, feature = "expanded-alias-candidate"))]
+mod expanded_relationships;
+
+#[cfg(any(test, feature = "expanded-alias-candidate"))]
 mod expanded_candidate;
 
 #[cfg(any(test, feature = "expanded-alias-candidate"))]

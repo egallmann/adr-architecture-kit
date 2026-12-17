@@ -2058,32 +2058,26 @@ fn is_uuid_v7(value: &str) -> bool {
             .all(|(index, byte)| [8, 13, 18, 23].contains(&index) || byte.is_ascii_hexdigit())
 }
 
-/// Check a native authored entity against the independently supplied exact successor
-/// registry. The authored qualification only matches a definition in that selection.
+/// Select the one definition qualified by the source occurrence and independent CEC registry.
 #[cfg(any(test, feature = "expanded-alias-candidate"))]
-pub(crate) fn qualify_embedded_custom_fields(
+pub(crate) fn select_embedded_custom_definition(
     schema: &Json,
     custom_basis: &Json,
     namespace: &str,
-    declaring_type: &str,
-    source: &Json,
-    occurrences: u64,
-) -> Result<(), &'static str> {
-    let ty = source
-        .get("entity_type")
-        .and_then(Json::as_str)
-        .ok_or("Missing custom type")?;
-    let qualification = source
-        .get("qualification")
-        .ok_or("Missing custom qualification")?;
+    kind: &str,
+    ty: &str,
+    qualification: &Json,
+) -> Result<Json, &'static str> {
     if ty.split_once(':').map(|(owner, _)| owner) != Some(namespace)
         || qualification
             .get("consumer_namespace")
             .and_then(Json::as_str)
             != Some(namespace)
-        || qualification.get("semantic_kind").and_then(Json::as_str) != Some("entity")
+        || qualification.get("semantic_kind").and_then(Json::as_str) != Some(kind)
     {
-        return Err("Custom entity belongs to a different qualified namespace or semantic kind");
+        return Err(
+            "Custom occurrence belongs to a different qualified namespace or semantic kind",
+        );
     }
     if serde_json::from_str::<Json>(CUSTOM_ENTITY_SCHEMA)
         .ok()
@@ -2131,8 +2125,34 @@ pub(crate) fn qualify_embedded_custom_fields(
         "basis".into(),
         object([("custom_entity".into(), custom_basis.clone())]),
     )]);
-    let definition = custom_definition_for(&request_basis, ty, Some(qualification))
-        .ok_or("No unique exact registry definition matches the authored qualification")?;
+    custom_definition_for(&request_basis, ty, Some(qualification))
+        .ok_or("No unique exact registry definition matches the authored qualification")
+}
+
+#[cfg(any(test, feature = "expanded-alias-candidate"))]
+pub(crate) fn qualify_embedded_custom_fields(
+    schema: &Json,
+    custom_basis: &Json,
+    namespace: &str,
+    declaring_type: &str,
+    source: &Json,
+    occurrences: u64,
+) -> Result<(), &'static str> {
+    let ty = source
+        .get("entity_type")
+        .and_then(Json::as_str)
+        .ok_or("Missing custom type")?;
+    let qualification = source
+        .get("qualification")
+        .ok_or("Missing custom qualification")?;
+    let definition = select_embedded_custom_definition(
+        schema,
+        custom_basis,
+        namespace,
+        "entity",
+        ty,
+        qualification,
+    )?;
     let policy = definition
         .get("composition_policy")
         .ok_or("Missing CEC parent policy")?;
@@ -2175,16 +2195,17 @@ pub(crate) fn qualify_embedded_custom_fields(
             }
         }
     }
+    check_embedded_custom_fields(ty, &fields, &definition)
+}
+
+#[cfg(any(test, feature = "expanded-alias-candidate"))]
+pub(crate) fn check_embedded_custom_fields(
+    ty: &str,
+    fields: &BTreeMap<String, Json>,
+    definition: &Json,
+) -> Result<(), &'static str> {
     let mut diagnostics = Vec::new();
-    validate_custom_fields(
-        ty,
-        &fields,
-        &definition,
-        "update",
-        None,
-        0,
-        &mut diagnostics,
-    );
+    validate_custom_fields(ty, fields, definition, "update", None, 0, &mut diagnostics);
     if !diagnostics.is_empty() {
         return Err("Authored custom fields violate the exact CEC definition");
     }

@@ -59,7 +59,7 @@
     "architecture_interpretation": {
       "family": "architecture-interpretation",
       "version": "1.5",
-      "fingerprint": "scf:v1:sha256:b5c558883ac63a8c522b8d02c8d891100bf451f1cb07e1f65c9c5b8edb4ef25e",
+      "fingerprint": "scf:v1:sha256:bd28a295703f92a9dda53b341f8f98bf7e385df93e0b3eaf573d05f798d7c1a6",
       "closure_source": "architecture-interpretation/1.5/contract",
       "required_resource_set": "exact manifest closure of that definition"
     },

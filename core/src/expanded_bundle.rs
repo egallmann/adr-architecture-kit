@@ -360,6 +360,9 @@ fn read_bundle(
         ));
     }
     let mut occurrences_by_owner = BTreeMap::<&str, BTreeSet<usize>>::new();
+    let mut canonical_by_owner = BTreeMap::<&str, BTreeMap<usize, &str>>::new();
+    let mut canonical_ids = BTreeSet::new();
+    let mut canonical_aliases = BTreeSet::new();
     let outputs = array(&model, "relationships")
         .iter()
         .map(|record| (record, false))
@@ -377,6 +380,49 @@ fn read_bundle(
                 "source_owner_id"
             },
         );
+        if !unresolved && text(record, "record_kind") == "canonical" {
+            let id = text(record, "id");
+            let root = entities
+                .iter()
+                .find(|entity| text(entity, "id") == owner && text(entity, "entity_type") == "adr")
+                .ok_or("canonical relationship has no declaring ADR")?;
+            let index = text(record, "source_pointer")
+                .strip_prefix("/extension_relationships/")
+                .and_then(|suffix| suffix.parse::<usize>().ok())
+                .ok_or("invalid canonical relationship source locator")?;
+            let registry = source
+                .custom_registry_source()
+                .ok_or("exact CEC registry evidence missing")?;
+            let expected_evidence = object([
+                ("kind".into(), string("cec_registry_source")),
+                ("source_ref".into(), at(registry, &["source_ref"]).clone()),
+                (
+                    "content_digest".into(),
+                    at(registry, &["content_digest"]).clone(),
+                ),
+            ]);
+            if text(record, "canonical_source_ref")
+                != text(at(root, &["canonical_source"]), "source_ref")
+                || text(record, "provenance_classification") != "explicit"
+                || array(record, "evidence") != [expected_evidence]
+                || !["from_entity_id", "to_entity_id"].into_iter().all(|role| {
+                    entities
+                        .iter()
+                        .any(|entity| text(entity, "id") == text(record, role))
+                })
+                || entities.iter().any(|entity| text(entity, "id") == id)
+                || !canonical_ids.insert(id)
+                || !canonical_aliases.insert(text(record, "alias_id"))
+                || canonical_by_owner
+                    .entry(owner)
+                    .or_default()
+                    .insert(index, id)
+                    .is_some()
+            {
+                return Err("canonical relationship contradicts exact identity, endpoint, owner or provenance evidence".into());
+            }
+            continue;
+        }
         let root = entities
             .iter()
             .find(|entity| {
@@ -429,6 +475,28 @@ fn read_bundle(
         .any(|indices| !indices.iter().copied().eq(0..indices.len()))
     {
         return Err("noncontiguous topology occurrences".into());
+    }
+    for owner in entities
+        .iter()
+        .filter(|entity| text(entity, "entity_type") == "adr")
+    {
+        let ty = normalized_type(owner).ok_or("invalid normalized relationship owner type")?;
+        let member_key = format!("{ty}#/{}", crate::expanded_relationships::MEMBERS);
+        let authored = array(at(owner, &["metadata", "semantic_extensions"]), &member_key);
+        let id = text(owner, "id");
+        let actual = canonical_by_owner.remove(id).unwrap_or_default();
+        if actual.len() != authored.len()
+            || !actual.iter().enumerate().all(|(position, (index, id))| {
+                position == *index && authored[position].as_str() == Some(id)
+            })
+        {
+            return Err(
+                "canonical relationship collection differs from declaring ADR members".into(),
+            );
+        }
+    }
+    if !canonical_by_owner.is_empty() {
+        return Err("unaccounted canonical relationship owner".into());
     }
     Ok(model)
 }

@@ -124,6 +124,7 @@ const REFERENCES: &[(&str, &str, &str, &str)] = &[
 
 const DEFERRED_REFERENCES: &[&str] = &[
     "related_implementations",
+    #[cfg(not(any(test, feature = "expanded-alias-candidate")))]
     "extension_relationships",
     "supersedes",
     "superseded_by",
@@ -419,8 +420,44 @@ fn normalize_scope(
         false,
         repository_projection,
     );
+    #[cfg(any(test, feature = "expanded-alias-candidate"))]
+    let (canonical_relationships, selections) = {
+        use crate::expanded_relationships;
+        let relationships = match expanded_relationships::project(&authority, s, &source_units) {
+            Ok(records) => records,
+            Err(failure) => {
+                failures.extend(failure);
+                expanded_relationships::Projection::default()
+            }
+        };
+        let selected: BTreeSet<_> = selections.iter().collect();
+        if selected.len() != source_units.len()
+            || source_units
+                .iter()
+                .any(|unit| !selected.contains(&unit.selection))
+        {
+            failures.extend(Failure::unavailable(
+                "Complete interpretation requires every sealed occurrence",
+            ));
+        }
+        let selections: Vec<_> = selections
+            .iter()
+            .filter(|selection| selection.semantic_type != expanded_relationships::TYPE)
+            .cloned()
+            .collect();
+        (relationships, selections)
+    };
+    #[cfg(any(test, feature = "expanded-alias-candidate"))]
+    let selections = selections.as_slice();
+    #[cfg(not(any(test, feature = "expanded-alias-candidate")))]
+    let canonical_relationships = ();
+
     let scope = array(&authority.resources()[RECIPES], "rows");
     for unit in &source_units {
+        #[cfg(any(test, feature = "expanded-alias-candidate"))]
+        if unit.selection.semantic_type == crate::expanded_relationships::TYPE {
+            continue;
+        }
         let ty = &unit.selection.semantic_type;
         if !scope.iter().any(|row| text(row, "semantic_type") == ty) {
             failures.extend(Failure::one(
@@ -436,12 +473,24 @@ fn normalize_scope(
     }
     failures.finish()?;
     let (q, all, units, _) = prepared?;
-    if all.len() != units.len() {
+    #[cfg(any(test, feature = "expanded-alias-candidate"))]
+    let covered = units.len() + canonical_relationships.len();
+    #[cfg(not(any(test, feature = "expanded-alias-candidate")))]
+    let covered = units.len();
+    if all.len() != covered {
         return Err(Failure::unavailable(
             "A complete model must cover every sealed source occurrence",
         ));
     }
-    normalize_verified(i, s, selections, &q, &units, repository_projection)
+    normalize_verified(
+        i,
+        s,
+        selections,
+        &q,
+        &units,
+        canonical_relationships,
+        repository_projection,
+    )
 }
 
 fn normalize_verified(
@@ -450,12 +499,29 @@ fn normalize_verified(
     selections: &[identity::Selection],
     q: &crate::candidate_authority::Qualification,
     units: &[identity::Unit],
+    #[cfg(any(test, feature = "expanded-alias-candidate"))]
+    canonical_relationships: crate::expanded_relationships::Projection,
+    #[cfg(not(any(test, feature = "expanded-alias-candidate")))] _canonical_relationships: (),
     repository_projection: bool,
 ) -> Result<Output, Failure> {
     let attrs = identity::execute(i, Some(s), selections);
     let ids = identity::verify(i, Some(s), selections, &attrs);
-    let fields = semantic_fields::execute(i, Some(s), selections);
-    let verified = semantic_fields::verify(i, Some(s), selections, &fields);
+    #[cfg(any(test, feature = "expanded-alias-candidate"))]
+    let (fields, verified, records) = {
+        let fields = semantic_fields::execute_fields(i, Some(s), selections, |child| {
+            canonical_relationships.covers(child)
+        });
+        let verified = semantic_fields::verify_fields(i, Some(s), selections, &fields, |child| {
+            canonical_relationships.covers(child)
+        });
+        (fields, verified, canonical_relationships.into_records())
+    };
+    #[cfg(not(any(test, feature = "expanded-alias-candidate")))]
+    let (fields, verified, records) = {
+        let fields = semantic_fields::execute(i, Some(s), selections);
+        let verified = semantic_fields::verify(i, Some(s), selections, &fields);
+        (fields, verified, Vec::new())
+    };
     let mut failures = Failure::default();
     if ids.status() != identity::Status::Verified {
         failures.extend(ids.findings().to_vec().into());
@@ -464,7 +530,8 @@ fn normalize_verified(
         failures.extend(verified.findings().to_vec().into());
     }
     failures.finish()?;
-    project(s, q, units, &attrs, &fields, repository_projection).map_err(Failure::unavailable)
+    project(s, q, units, &attrs, &fields, records, repository_projection)
+        .map_err(Failure::unavailable)
 }
 
 fn project(
@@ -473,6 +540,7 @@ fn project(
     units: &[identity::Unit],
     attrs: &identity::Projection,
     fields: &semantic_fields::Projection,
+    mut relationships: Vec<Json>,
     repository_projection: bool,
 ) -> Result<Output, String> {
     if s.basis().artifacts.is_empty()
@@ -512,7 +580,7 @@ fn project(
     let catalog = &resources["architecture-interpretation/1.5/required-output-derivations"];
     let mut entities = vec![];
     let mut qualified = BTreeSet::new();
-    let mut relationships = vec![];
+
     let mut unresolved = vec![];
     for unit in units {
         let ty = unit.selection.semantic_type.as_str();
@@ -837,8 +905,7 @@ fn project(
         schema::validate(&map, ENTITY_SCHEMA, &entity).map_err(schema_error)?;
         entities.push(entity);
     }
-    // The selected authored relationship dispositions are reference-valued
-    // semantic extensions. No topology or canonical relationship input is in this scope.
+
     let mut model = BTreeMap::from([
         ("schema_version".into(), string("2.5")),
         ("type".into(), string("normalized_architecture_model")),

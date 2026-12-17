@@ -822,6 +822,8 @@ def qualify_expanded_envelope(root: Path, raw: dict[str, Any]) -> int:
     physical_system = EXPANDED_AUTHORING + "adr-physical-system.schema"
     common_schema = EXPANDED_AUTHORING + "adr-common.schema"
     unresolved_schema = "normalized-model/2.5/schema/unresolved-registry.schema"
+    relationship_schema = "normalized-model/2.5/schema/relationship-record.schema"
+    relationship_fields = "architecture-interpretation/1.3/field-dispositions-1.7-to-2.5"
     require(
         set(envelope)
         == {
@@ -837,6 +839,7 @@ def qualify_expanded_envelope(root: Path, raw: dict[str, Any]) -> int:
             "evidence_reference_presence",
             "repository_topology_unresolved",
             "embedded_custom_entity",
+            "embedded_custom_relationship",
         }
         and envelope["basis"] == "exact_sealed_source_and_independently_verified_authored_fields"
         and set(envelope["semanticDependencies"])
@@ -848,7 +851,19 @@ def qualify_expanded_envelope(root: Path, raw: dict[str, Any]) -> int:
             physical_system,
             common_schema,
             unresolved_schema,
+            relationship_schema,
+            relationship_fields,
             "custom-entity/1.0/schema",
+        }
+        and envelope["embedded_custom_relationship"]
+        == {
+            "source": qualification(root, common_schema, "/definitions/custom_relationship"),
+            "destination": qualification(root, relationship_schema, "/oneOf/0"),
+            "registry": qualification(root, "custom-entity/1.0/schema"),
+            "field_dispositions": qualification(root, relationship_fields),
+            "membership_order": "preserve_ordered_authored_child_membership",
+            "record_order": "canonical_uuid",
+            "endpoint_basis": "exact_sealed_unique_typed_occurrences",
         }
         and envelope["embedded_custom_entity"]
         == {
@@ -1100,6 +1115,9 @@ def qualify_expanded_source(root: Path, raw: dict[str, Any]) -> None:
             "alias_cases": ALIAS_CASES,
             "literal_lifecycle": ["accepted", "proposed"],
             "envelope": qualification(root, PREFIX + ENVELOPE),
+            "canonical_relationship_schema": qualification(
+                root, EXPANDED_AUTHORING + "adr-common.schema", "/definitions/custom_relationship"
+            ),
             "root_schema": qualification(root, EXPANDED_AUTHORING + "adr-logical.schema"),
             "physical_root_schemas": [
                 qualification(root, EXPANDED_AUTHORING + "adr-physical-system.schema"),

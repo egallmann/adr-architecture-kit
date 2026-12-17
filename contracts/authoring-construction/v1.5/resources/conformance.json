@@ -31542,7 +31542,7 @@
         "input": {
           "qualification": {
             "canonical_resource_key": "architecture-interpretation/1.5/contract",
-            "content_digest": "sha256:3d5664a4531785fea9e077ff9d3ba48bf2d989f57b03d8debf562078f569995f",
+            "content_digest": "sha256:eb53471c67290a1fd9639633ae0e5cc894a2449cf2df61f387b6b3a09c4e6c9e",
             "schema_pointer": ""
           }
         }
@@ -31561,7 +31561,7 @@
         {
           "path": "SCF",
           "operator": "equals",
-          "expected": "scf:v1:sha256:b5c558883ac63a8c522b8d02c8d891100bf451f1cb07e1f65c9c5b8edb4ef25e"
+          "expected": "scf:v1:sha256:bd28a295703f92a9dda53b341f8f98bf7e385df93e0b3eaf573d05f798d7c1a6"
         },
         {
           "path": "resource_count",

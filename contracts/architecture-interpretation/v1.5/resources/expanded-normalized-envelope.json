@@ -8,7 +8,9 @@
     "authoring/1.8/schema/adr-physical-system.schema",
     "custom-entity/1.0/schema",
     "normalized-model/2.5/schema/normalized-entity.schema",
-    "normalized-model/2.5/schema/unresolved-registry.schema"
+    "normalized-model/2.5/schema/unresolved-registry.schema",
+    "normalized-model/2.5/schema/relationship-record.schema",
+    "architecture-interpretation/1.3/field-dispositions-1.7-to-2.5"
   ],
   "basis": "exact_sealed_source_and_independently_verified_authored_fields",
   "rows": [
@@ -508,5 +510,30 @@
     },
     "scope": "unique_embedded_occurrence_with_independently_selected_CEC",
     "existence": "preserve_authored_state_independently"
+  },
+  "embedded_custom_relationship": {
+    "source": {
+      "canonical_resource_key": "authoring/1.8/schema/adr-common.schema",
+      "content_digest": "sha256:e7306a240c76531fc2ff5f3c1e3819ca79428cc3fb933ab3a136914b17373be0",
+      "schema_pointer": "/definitions/custom_relationship"
+    },
+    "destination": {
+      "canonical_resource_key": "normalized-model/2.5/schema/relationship-record.schema",
+      "content_digest": "sha256:cb40edea737b31642a92fff712e9a9090d4d53f6c46c47e13bb6a09176e86551",
+      "schema_pointer": "/oneOf/0"
+    },
+    "registry": {
+      "canonical_resource_key": "custom-entity/1.0/schema",
+      "content_digest": "sha256:028d43d181a61a51974714213a7ec107ba05c2b7efe4a61c1854022a19c4189c",
+      "schema_pointer": ""
+    },
+    "field_dispositions": {
+      "canonical_resource_key": "architecture-interpretation/1.3/field-dispositions-1.7-to-2.5",
+      "content_digest": "sha256:bf6b25720eceaf7fa5b1754a9bedccbde68835c236cd4230e3ebdd2d78f207a8",
+      "schema_pointer": ""
+    },
+    "membership_order": "preserve_ordered_authored_child_membership",
+    "record_order": "canonical_uuid",
+    "endpoint_basis": "exact_sealed_unique_typed_occurrences"
   }
 }

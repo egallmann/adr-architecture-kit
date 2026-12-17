@@ -163,6 +163,12 @@ impl SealedSources {
     }
 
     #[cfg(any(test, feature = "expanded-alias-candidate"))]
+    pub(crate) fn custom_selection(&self) -> Option<(&str, &Json)> {
+        let scope = self.custom_scope.as_ref()?;
+        Some((&scope.namespace, &scope.basis))
+    }
+
+    #[cfg(any(test, feature = "expanded-alias-candidate"))]
     pub(crate) fn custom_registry_source(&self) -> Option<&Json> {
         self.custom_scope.as_ref()?.basis.get("registry_source")
     }

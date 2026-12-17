@@ -36,8 +36,14 @@ def test_executor_manifest_is_verified_as_exact_packaged_control() -> None:
         for name, data in members.items()
     }
     sdist = {"adr_kit-test/src/" + name: data for name, data in wheel.items()}
-    assert packaged_executor_control("wheel", wheel)[1] == manifest
-    assert packaged_executor_control("sdist", sdist)[1] == manifest
+    assert packaged_executor_control("wheel", wheel) == (
+        "adr_kit/integrity/consumer-executors/manifest.json",
+        manifest,
+    )
+    assert packaged_executor_control("sdist", sdist) == (
+        "adr_kit-test/src/adr_kit/integrity/consumer-executors/manifest.json",
+        manifest,
+    )
     assert packaged_executor_control("npm", {"package/elsewhere/manifest.json": manifest}) is None
     members[prefix + executor_filename("linux-x64")] = b"changed"
     with pytest.raises(ValueError, match="manifest differs from payload bytes"):

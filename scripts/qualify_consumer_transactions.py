@@ -19,12 +19,20 @@ PRIOR = b"python revision\n"
 NODE = b"node revision\n"
 
 
-def qualify_archives(wheel: Path, npm: Path) -> None:
+def qualify_archives(python_dist: Path, npm: Path, expected_platform: str | None) -> None:
     with TemporaryDirectory(prefix="adr-kit-installed-") as temp:
         root = Path(temp)
         python_site = root / "python"
         subprocess.run(
-            [sys.executable, "-m", "pip", "install", "--target", str(python_site), str(wheel)],
+            [
+                sys.executable,
+                "-m",
+                "pip",
+                "install",
+                "--target",
+                str(python_site),
+                str(python_dist),
+            ],
             check=True,
             timeout=180,
         )
@@ -60,6 +68,10 @@ def qualify_archives(wheel: Path, npm: Path) -> None:
             for probe in probes
         ]
         assert selected[0].read_bytes() == selected[1].read_bytes()
+        if expected_platform:
+            suffix = ".exe" if expected_platform.startswith("win32-") else ""
+            executable_name = f"adr-kit-consumer-transaction-{expected_platform}{suffix}"
+            assert all(path.name == executable_name for path in selected), selected
         for probe, executable in zip(probes, selected, strict=True):
             executable.write_bytes(executable.read_bytes() + b"tampered")
             rejected = subprocess.run(probe, cwd=root, env=environment, capture_output=True)
@@ -77,13 +89,19 @@ def main() -> None:
         type=Path,
         default=REPO / "packages/node/dist/node/consumer-transaction.js",
     )
-    parser.add_argument("--archives", type=Path, nargs=2, metavar=("WHEEL", "NPM_TARBALL"))
+    parser.add_argument(
+        "--archives", type=Path, nargs=2, metavar=("PYTHON_WHEEL_OR_SDIST", "NPM_TARBALL")
+    )
+    parser.add_argument("--expect-platform")
     args = parser.parse_args()
     if args.archives:
         if args.executor:
             parser.error("an explicit executor cannot be used with installed archives")
-        qualify_archives(*args.archives)
+        python_dist, npm = args.archives
+        qualify_archives(python_dist, npm, args.expect_platform)
         return
+    if args.expect_platform:
+        parser.error("--expect-platform requires --archives")
     from adr_kit.integrity.native_consumer_transaction import (
         apply_consumer_transaction,
         recover_consumer_transaction,

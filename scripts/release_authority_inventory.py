@@ -25,6 +25,8 @@ from scripts.check_semantic_contract_lifecycle_design import (
     require,
 )
 
+from scripts.stage_consumer_executors import TARGETS, executor_filename, executor_manifest
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -606,6 +608,41 @@ class AuthorityIndex:
             values.append(entry)
 
 
+def packaged_executor_control(kind: str, members: dict[str, bytes]) -> tuple[str, bytes] | None:
+    """Verify an executor manifest against only the native files at its exact package location."""
+    wheel = "adr_kit/integrity/consumer-executors/"
+    if kind == "sdist":
+        locations = {
+            name.split("/", 1)[0] + "/src/" + wheel
+            for name in members
+            if "/" in name and name.split("/", 1)[1].startswith("src/" + wheel)
+        }
+        if not locations:
+            return None
+        require(len(locations) == 1, "ambiguous sdist native executor directory")
+        prefix = next(iter(locations))
+    else:
+        prefix = wheel if kind == "wheel" else "package/dist/generated/consumer-executors/"
+    present = {
+        name.removeprefix(prefix): content
+        for name, content in members.items()
+        if name.startswith(prefix)
+    }
+    if not present:
+        return None
+    bins = {target: present.get(executor_filename(target), b"") for target in TARGETS}
+    require(
+        all(bins.values()) and len(present) == len(TARGETS) + 1,
+        "native executor package has missing, empty or unexpected members",
+    )
+    manifest = executor_manifest(bins)
+    require(
+        present.get("manifest.json") == manifest,
+        "native executor manifest differs from payload bytes",
+    )
+    return prefix + "manifest.json", manifest
+
+
 def discover_inventory(bundle: Path, source: str, root: Path = ROOT) -> dict[str, Any]:
     require(re.fullmatch(r"[0-9a-f]{40}", source) is not None, "invalid source commit")
     payloads = package_payloads(bundle)
@@ -624,6 +661,7 @@ def discover_inventory(bundle: Path, source: str, root: Path = ROOT) -> dict[str
     package_kinds: set[str] = set()
     definitions_seen: set[tuple[str, tuple[str, str]]] = set()
     contents_seen: dict[str, set[str]] = {}
+    executor_controls: set[bytes | None] = set()
 
     def record_key(value_key: str, artifact: str, locator: str, encoding: str) -> None:
         contents_seen.setdefault(artifact, set()).add(value_key)
@@ -635,8 +673,7 @@ def discover_inventory(bundle: Path, source: str, root: Path = ROOT) -> dict[str
             for entry in owners
             if (entry[0], entry[1]) in distributable_identities
             or (
-                (entry[0], entry[1]) not in index.definitions
-                and entry[3] in index.released_digests
+                (entry[0], entry[1]) not in index.definitions and entry[3] in index.released_digests
             )
         ]
         require(
@@ -739,7 +776,12 @@ def discover_inventory(bundle: Path, source: str, root: Path = ROOT) -> dict[str
         package_kinds.add(kind)
         found = 0
         wasm_count = 0
-        for name, data in archive_members(payload, kind == "wheel").items():
+        members = archive_members(payload, kind == "wheel")
+        control = packaged_executor_control(kind, members)
+        executor_controls.add(control[1] if control else None)
+        for name, data in members.items():
+            if control is not None and name == control[0]:
+                continue
             if name.endswith(".wasm"):
                 require(
                     data == (root / "src/adr_kit/core/semantic-core.wasm").read_bytes(),
@@ -785,6 +827,7 @@ def discover_inventory(bundle: Path, source: str, root: Path = ROOT) -> dict[str
         require(wasm_count > 0, f"package missing embedded WASM: {artifact}")
     require(package_kinds == {"wheel", "sdist", "npm"}, "incomplete distribution cohort")
     require(len(wasm_hashes) == 1, "missing or inconsistent packaged WASM")
+    require(len(executor_controls) == 1, "missing or inconsistent packaged native executor cohort")
     for artifact, values in contents_seen.items():
         released_kind = "npm" if artifact.endswith(".tgz") else "wheel"
         require(

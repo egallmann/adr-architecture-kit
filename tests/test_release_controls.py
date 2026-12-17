@@ -21,6 +21,35 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def test_executor_manifest_is_verified_as_exact_packaged_control() -> None:
+    from scripts.release_authority_inventory import packaged_executor_control
+    from scripts.stage_consumer_executors import TARGETS, executor_filename, executor_manifest
+
+    prefix = "package/dist/generated/consumer-executors/"
+    bins = {target: target.encode() for target in TARGETS}
+    members = {prefix + executor_filename(target): payload for target, payload in bins.items()}
+    manifest = executor_manifest(bins)
+    members[prefix + "manifest.json"] = manifest
+    assert packaged_executor_control("npm", members) == (prefix + "manifest.json", manifest)
+    wheel = {
+        name.replace(prefix, "adr_kit/integrity/consumer-executors/"): data
+        for name, data in members.items()
+    }
+    sdist = {"adr_kit-test/src/" + name: data for name, data in wheel.items()}
+    assert packaged_executor_control("wheel", wheel) == (
+        "adr_kit/integrity/consumer-executors/manifest.json",
+        manifest,
+    )
+    assert packaged_executor_control("sdist", sdist) == (
+        "adr_kit-test/src/adr_kit/integrity/consumer-executors/manifest.json",
+        manifest,
+    )
+    assert packaged_executor_control("npm", {"package/elsewhere/manifest.json": manifest}) is None
+    members[prefix + executor_filename("linux-x64")] = b"changed"
+    with pytest.raises(ValueError, match="manifest differs from payload bytes"):
+        packaged_executor_control("npm", members)
+
+
 def test_python_package_data_excludes_every_unreleased_contract_identity() -> None:
     project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     excluded = project["tool"]["setuptools"]["exclude-package-data"]
@@ -798,9 +827,23 @@ def test_release_certification_requires_retained_packages_and_portability() -> N
         assert job["steps"].index(download) < job["steps"].index(
             _command_step(job, "scripts/test_installed_wheel.py")
         )
-    assert set(jobs["os-wheel-smoke"]["strategy"]["matrix"]["os"]) == PORTABILITY_OS
-    assert jobs["reproducibility"]["env"]["SOURCE_DATE_EPOCH"]
-    _command_step(jobs["reproducibility"], "hashlib.sha256")
+    assert {
+        (row["os"], row["platform"])
+        for row in jobs["os-wheel-smoke"]["strategy"]["matrix"]["include"]
+    } == {
+        ("windows-latest", "win32-x64"),
+        ("macos-latest", "darwin-arm64"),
+        ("macos-15-intel", "darwin-x64"),
+    }
+    _command_step(artifacts, "--archives python-dist/*.tar.gz")
+    reproducibility = jobs["reproducibility"]
+    assert reproducibility["env"]["SOURCE_DATE_EPOCH"]
+    assert "consumer-executors" in _needs(reproducibility)
+    (download,) = _actions(reproducibility, "actions/download-artifact")
+    assert download["with"] == download_executors["with"]
+    _command_step(reproducibility, "scripts/stage_consumer_executors.py")
+    _command_step(reproducibility, "npm pack --pack-destination")
+    _command_step(reproducibility, "hashlib.sha256")
     _command_step(jobs["benchmark-smoke"], "benchmarks/architecture-workflow.py")
 
 

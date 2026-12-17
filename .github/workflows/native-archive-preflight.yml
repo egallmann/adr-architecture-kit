@@ -21,7 +21,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           artifact-ids: 17125194787
-          name: native-archive-preflight-bundle
+          merge-multiple: true
           path: release-bundle
           run-id: 50073471031
           github-token: ${{ github.token }}

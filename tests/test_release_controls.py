@@ -21,6 +21,29 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def test_executor_manifest_is_verified_as_exact_packaged_control() -> None:
+    from scripts.release_authority_inventory import packaged_executor_control
+    from scripts.stage_consumer_executors import TARGETS, executor_filename, executor_manifest
+
+    prefix = "package/dist/generated/consumer-executors/"
+    bins = {target: target.encode() for target in TARGETS}
+    members = {prefix + executor_filename(target): payload for target, payload in bins.items()}
+    manifest = executor_manifest(bins)
+    members[prefix + "manifest.json"] = manifest
+    assert packaged_executor_control("npm", members) == (prefix + "manifest.json", manifest)
+    wheel = {
+        name.replace(prefix, "adr_kit/integrity/consumer-executors/"): data
+        for name, data in members.items()
+    }
+    sdist = {"adr_kit-test/src/" + name: data for name, data in wheel.items()}
+    assert packaged_executor_control("wheel", wheel)[1] == manifest
+    assert packaged_executor_control("sdist", sdist)[1] == manifest
+    assert packaged_executor_control("npm", {"package/elsewhere/manifest.json": manifest}) is None
+    members[prefix + executor_filename("linux-x64")] = b"changed"
+    with pytest.raises(ValueError, match="manifest differs from payload bytes"):
+        packaged_executor_control("npm", members)
+
+
 def test_python_package_data_excludes_every_unreleased_contract_identity() -> None:
     project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     excluded = project["tool"]["setuptools"]["exclude-package-data"]

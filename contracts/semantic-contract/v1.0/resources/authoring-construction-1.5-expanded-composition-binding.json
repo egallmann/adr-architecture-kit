@@ -3,7 +3,7 @@
   "profile": "expanded-alias-candidate",
   "source_coverage": {
     "canonical_resource_key": "architecture-interpretation/1.5/expanded-source-coverage",
-    "content_digest": "sha256:fa69f35b717c8d5b493696e8412194059d4dfa0769acc76c96f4815aa3b409f5",
+    "content_digest": "sha256:841e03336f98c8a41fdd34e0f0bd83973b59e302e1da97bf0c7cba014ae9d9e3",
     "schema_pointer": ""
   },
   "inherited_binding": {
@@ -172,7 +172,7 @@
   "local_system_revision": {
     "defining_role": {
       "canonical_resource_key": "architecture-interpretation/1.5/expanded-normalized-envelope",
-      "content_digest": "sha256:092af31376ee8ad98549337b37a2aec9a9b77b8e46d62fb9c859b8a9bf726841",
+      "content_digest": "sha256:4e853552022c909f1009ee101c6a8f05167027e5b707f5ae905fd7c077bd4c53",
       "schema_pointer": "/local_system_definition"
     },
     "parent_schema": {

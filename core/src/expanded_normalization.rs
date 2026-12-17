@@ -1,10 +1,9 @@
 //! Bounded candidate normalized output. No production transport registration.
 use crate::{
-    Json,
     architecture_interpretation_v13::qualified_schema_map,
     expanded_outcomes::{Failure, Status},
     identity_representation as identity, materialization as released, schema_validation as schema,
-    semantic_fields, string,
+    semantic_fields, string, Json,
 };
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -28,6 +27,9 @@ pub(crate) fn normalized_type(entity: &Json) -> Option<String> {
             _ => return None,
         }
         .into(),
+        kind if kind.contains(':') && entity.get("extension").is_some() => {
+            "entity/extension".into()
+        }
         kind if !kind.is_empty() => format!("entity/{kind}"),
         _ => return None,
     })
@@ -122,6 +124,7 @@ const REFERENCES: &[(&str, &str, &str, &str)] = &[
 
 const DEFERRED_REFERENCES: &[&str] = &[
     "related_implementations",
+    #[cfg(not(any(test, feature = "expanded-alias-candidate")))]
     "extension_relationships",
     "supersedes",
     "superseded_by",
@@ -417,8 +420,44 @@ fn normalize_scope(
         false,
         repository_projection,
     );
+    #[cfg(any(test, feature = "expanded-alias-candidate"))]
+    let (canonical_relationships, selections) = {
+        use crate::expanded_relationships;
+        let relationships = match expanded_relationships::project(&authority, s, &source_units) {
+            Ok(records) => records,
+            Err(failure) => {
+                failures.extend(failure);
+                expanded_relationships::Projection::default()
+            }
+        };
+        let selected: BTreeSet<_> = selections.iter().collect();
+        if selected.len() != source_units.len()
+            || source_units
+                .iter()
+                .any(|unit| !selected.contains(&unit.selection))
+        {
+            failures.extend(Failure::unavailable(
+                "Complete interpretation requires every sealed occurrence",
+            ));
+        }
+        let selections: Vec<_> = selections
+            .iter()
+            .filter(|selection| selection.semantic_type != expanded_relationships::TYPE)
+            .cloned()
+            .collect();
+        (relationships, selections)
+    };
+    #[cfg(any(test, feature = "expanded-alias-candidate"))]
+    let selections = selections.as_slice();
+    #[cfg(not(any(test, feature = "expanded-alias-candidate")))]
+    let canonical_relationships = ();
+
     let scope = array(&authority.resources()[RECIPES], "rows");
     for unit in &source_units {
+        #[cfg(any(test, feature = "expanded-alias-candidate"))]
+        if unit.selection.semantic_type == crate::expanded_relationships::TYPE {
+            continue;
+        }
         let ty = &unit.selection.semantic_type;
         if !scope.iter().any(|row| text(row, "semantic_type") == ty) {
             failures.extend(Failure::one(
@@ -434,12 +473,24 @@ fn normalize_scope(
     }
     failures.finish()?;
     let (q, all, units, _) = prepared?;
-    if all.len() != units.len() {
+    #[cfg(any(test, feature = "expanded-alias-candidate"))]
+    let covered = units.len() + canonical_relationships.len();
+    #[cfg(not(any(test, feature = "expanded-alias-candidate")))]
+    let covered = units.len();
+    if all.len() != covered {
         return Err(Failure::unavailable(
             "A complete model must cover every sealed source occurrence",
         ));
     }
-    normalize_verified(i, s, selections, &q, &units, repository_projection)
+    normalize_verified(
+        i,
+        s,
+        selections,
+        &q,
+        &units,
+        canonical_relationships,
+        repository_projection,
+    )
 }
 
 fn normalize_verified(
@@ -448,12 +499,29 @@ fn normalize_verified(
     selections: &[identity::Selection],
     q: &crate::candidate_authority::Qualification,
     units: &[identity::Unit],
+    #[cfg(any(test, feature = "expanded-alias-candidate"))]
+    canonical_relationships: crate::expanded_relationships::Projection,
+    #[cfg(not(any(test, feature = "expanded-alias-candidate")))] _canonical_relationships: (),
     repository_projection: bool,
 ) -> Result<Output, Failure> {
     let attrs = identity::execute(i, Some(s), selections);
     let ids = identity::verify(i, Some(s), selections, &attrs);
-    let fields = semantic_fields::execute(i, Some(s), selections);
-    let verified = semantic_fields::verify(i, Some(s), selections, &fields);
+    #[cfg(any(test, feature = "expanded-alias-candidate"))]
+    let (fields, verified, records) = {
+        let fields = semantic_fields::execute_fields(i, Some(s), selections, |child| {
+            canonical_relationships.covers(child)
+        });
+        let verified = semantic_fields::verify_fields(i, Some(s), selections, &fields, |child| {
+            canonical_relationships.covers(child)
+        });
+        (fields, verified, canonical_relationships.into_records())
+    };
+    #[cfg(not(any(test, feature = "expanded-alias-candidate")))]
+    let (fields, verified, records) = {
+        let fields = semantic_fields::execute(i, Some(s), selections);
+        let verified = semantic_fields::verify(i, Some(s), selections, &fields);
+        (fields, verified, Vec::new())
+    };
     let mut failures = Failure::default();
     if ids.status() != identity::Status::Verified {
         failures.extend(ids.findings().to_vec().into());
@@ -462,7 +530,8 @@ fn normalize_verified(
         failures.extend(verified.findings().to_vec().into());
     }
     failures.finish()?;
-    project(s, q, units, &attrs, &fields, repository_projection).map_err(Failure::unavailable)
+    project(s, q, units, &attrs, &fields, records, repository_projection)
+        .map_err(Failure::unavailable)
 }
 
 fn project(
@@ -471,6 +540,7 @@ fn project(
     units: &[identity::Unit],
     attrs: &identity::Projection,
     fields: &semantic_fields::Projection,
+    mut relationships: Vec<Json>,
     repository_projection: bool,
 ) -> Result<Output, String> {
     if s.basis().artifacts.is_empty()
@@ -510,7 +580,7 @@ fn project(
     let catalog = &resources["architecture-interpretation/1.5/required-output-derivations"];
     let mut entities = vec![];
     let mut qualified = BTreeSet::new();
-    let mut relationships = vec![];
+
     let mut unresolved = vec![];
     for unit in units {
         let ty = unit.selection.semantic_type.as_str();
@@ -528,12 +598,26 @@ fn project(
             .find(|r| r.id == id)
             .ok_or("missing identity projection")?;
         let mut entity = BTreeMap::new();
+        #[cfg(any(test, feature = "expanded-alias-candidate"))]
+        let mut extension = BTreeMap::new();
         for (path, value) in &field.placements {
+            #[cfg(any(test, feature = "expanded-alias-candidate"))]
+            if let Some(key) = path
+                .strip_prefix("/extension/")
+                .filter(|key| !key.contains('/'))
+            {
+                extension.insert(key.into(), value.clone());
+                continue;
+            }
             let key = path
                 .strip_prefix('/')
                 .filter(|v| !v.contains('/'))
                 .ok_or("unsupported nested field placement")?;
             entity.insert(key.to_owned(), value.clone());
+        }
+        #[cfg(any(test, feature = "expanded-alias-candidate"))]
+        if !extension.is_empty() && ty != "entity/extension" {
+            return Err("inconsistent normalized custom extension placement".into());
         }
         entity.extend([
             ("alias_ref".into(), string(&repr.alias_ref)),
@@ -656,6 +740,37 @@ fn project(
             "canonical_source",
             ("sealed_source_envelope", Json::Object(canonical)),
         )]);
+        #[cfg(any(test, feature = "expanded-alias-candidate"))]
+        if ty == "entity/extension" {
+            let selected = get(recipe, "embedded_custom_entity");
+            if text(selected, "scope")
+                != "unique_embedded_occurrence_with_independently_selected_CEC"
+                || text(selected, "existence") != "preserve_authored_state_independently"
+            {
+                return Err("custom extension producer lacks exact CEC selection authority".into());
+            }
+            let registry = s
+                .custom_registry_source()
+                .ok_or("missing exact CEC registry source")?;
+            provenance.insert(
+                "cec_registry_source".into(),
+                object([
+                    ("source_ref", get(registry, "source_ref").clone()),
+                    ("content_digest", get(registry, "content_digest").clone()),
+                ]),
+            );
+            let lifecycle = entity
+                .remove("lifecycle_stage")
+                .ok_or("missing declaring lifecycle")?;
+            outputs.insert(
+                "lifecycle_stage",
+                ("qualified_declaring_lifecycle", lifecycle),
+            );
+            outputs.insert(
+                "extension",
+                ("exact_cec_extension", Json::Object(extension)),
+            );
+        }
         if proposition {
             let (owner_type, owner_id, membership) = unit
                 .owner
@@ -790,8 +905,7 @@ fn project(
         schema::validate(&map, ENTITY_SCHEMA, &entity).map_err(schema_error)?;
         entities.push(entity);
     }
-    // The selected authored relationship dispositions are reference-valued
-    // semantic extensions. No topology or canonical relationship input is in this scope.
+
     let mut model = BTreeMap::from([
         ("schema_version".into(), string("2.5")),
         ("type".into(), string("normalized_architecture_model")),
@@ -834,7 +948,7 @@ pub(crate) fn project_topology(
     let pointer = format!("/component_topology/relationships/{occurrence}");
     let (Some(from), Some(to)) = (endpoint("from_key"), endpoint("to_key")) else {
         use crate::architecture_interpretation::{
-            InterpretationSourceContext, unresolved_topology_projection,
+            unresolved_topology_projection, InterpretationSourceContext,
         };
         let context = InterpretationSourceContext {
             canonical_source_ref: source_ref.into(),

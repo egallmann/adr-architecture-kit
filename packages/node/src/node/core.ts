@@ -223,7 +223,21 @@ export async function openProviderRegistry(workspaceRoots: Readonly<Record<strin
     const root = workspaceRoots[workspace_key];
     if (root === undefined) throw new RepositoryError("provider_registry.invalid", `Missing workspace root: ${workspace_key}`);
     const repository = await openRepository(root);
-    bindings.push({ workspace_key, architecture_namespace: repository.architectureNamespace, project_root: repository.projectRoot, repository });
+    let namespace: unknown;
+    try {
+      const project = parse(await readFile(resolve(repository.projectRoot, "PROJECT.yaml"), "utf8"));
+      namespace = project?.architecture_documentation?.architecture_namespace;
+    } catch {
+      throw new RepositoryError("provider_registry.invalid", "Could not read provider PROJECT.yaml");
+    }
+    if (typeof namespace !== "string" || !namespace) {
+      throw new RepositoryError("provider_registry.invalid", "PROJECT.yaml missing architecture_documentation.architecture_namespace");
+    }
+    if (namespace !== repository.architectureNamespace) {
+      throw new RepositoryError("provider_registry.invalid",
+        "PROJECT.yaml and compiled architecture index disagree on architecture_namespace");
+    }
+    bindings.push({ workspace_key, architecture_namespace: namespace, project_root: repository.projectRoot, repository });
   }
   const core = await executeValidatedSemanticCoreRequest({
     core_contract_version: "1.0",

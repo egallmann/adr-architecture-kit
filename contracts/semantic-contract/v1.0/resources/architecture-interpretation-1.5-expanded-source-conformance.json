@@ -24,7 +24,8 @@
     "entity/interface",
     "entity/system_boundary",
     "entity/data_flow",
-    "entity/implementation_decision"
+    "entity/implementation_decision",
+    "entity/extension"
   ],
   "alias_cases": {
     "accepted": [
@@ -62,7 +63,7 @@
   ],
   "envelope": {
     "canonical_resource_key": "architecture-interpretation/1.5/expanded-normalized-envelope",
-    "content_digest": "sha256:092af31376ee8ad98549337b37a2aec9a9b77b8e46d62fb9c859b8a9bf726841",
+    "content_digest": "sha256:4e853552022c909f1009ee101c6a8f05167027e5b707f5ae905fd7c077bd4c53",
     "schema_pointer": ""
   },
   "root_schema": {
@@ -86,5 +87,10 @@
       "content_digest": "sha256:1ab12556b2ec81578d0d3b18c6ef0aa67be9930005ecde6199357db50a481e5a",
       "schema_pointer": ""
     }
-  ]
+  ],
+  "canonical_relationship_schema": {
+    "canonical_resource_key": "authoring/1.8/schema/adr-common.schema",
+    "content_digest": "sha256:e7306a240c76531fc2ff5f3c1e3819ca79428cc3fb933ab3a136914b17373be0",
+    "schema_pointer": "/definitions/custom_relationship"
+  }
 }

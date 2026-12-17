@@ -298,11 +298,16 @@ test("Node host project metadata validation delegates to the shared semantic cor
   assert.equal(invalid.diagnostics[0].path, "PROJECT.yaml");
 });
 
-test("Node provider registry delegates routing validation to the shared semantic core", async () => {
+test("Node provider registry requires consistent authored and compiled namespaces", async () => {
   const root = await fixtureRepository();
+  const project = resolve(root, "PROJECT.yaml");
+  await writeFile(project, "architecture_documentation:\n  architecture_namespace: fixture\n", "utf8");
   const registry = await openProviderRegistry({ fixture: root });
   assert.equal(registry.bindings.length, 1);
   assert.equal(registry.bindings[0].architecture_namespace, "fixture");
   assert.equal(registry.getRepository("fixture").architectureNamespace, "fixture");
   assert.equal(registry.getRepositoryByNamespace("fixture").project_root, root);
+
+  await writeFile(project, "architecture_documentation:\n  architecture_namespace: mismatch\n", "utf8");
+  await assert.rejects(openProviderRegistry({ fixture: root }), /compiled architecture index disagree/);
 });

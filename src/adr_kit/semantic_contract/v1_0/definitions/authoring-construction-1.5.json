@@ -564,7 +564,7 @@
         },
         {
           "canonicalResourceKey": "architecture-interpretation/1.5/rules",
-          "contentDigest": "sha256:ea4f257fa2b15abddfa8ef04603bc67ed978fb1a963fa48ec9d04b97050d70c2"
+          "contentDigest": "sha256:19ecde9f5348720c7de63fdcdd851bf7b563a181de42b20f8a19c33ee98aeec5"
         },
         {
           "canonicalResourceKey": "authoring/1.7/schema/adr-common.schema",
@@ -605,18 +605,18 @@
     },
     {
       "canonicalResourceKey": "architecture-interpretation/1.5/contract",
-      "contentDigest": "sha256:15122fa371819c79a94bf3c55f7836ed2b7945ddc19ec882292c12827257bba6",
+      "contentDigest": "sha256:eb53471c67290a1fd9639633ae0e5cc894a2449cf2df61f387b6b3a09c4e6c9e",
       "role": "normative-definition",
       "dependencies": []
     },
     {
       "canonicalResourceKey": "architecture-interpretation/1.5/expanded-lifecycle-provenance.schema",
-      "contentDigest": "sha256:c0e5eca17674012bc5329386125fc3e0eb64c43f9164d4243beac0449e4c67cc",
+      "contentDigest": "sha256:a6986f7d339b3e3126179635f86c3a0d897bb4bc898d672e2f890402666716ec",
       "role": "source-contract-schema",
       "dependencies": [
         {
           "canonicalResourceKey": "architecture-interpretation/1.5/expanded-source-ownership",
-          "contentDigest": "sha256:53c655bded03e37b75d157d9c73088265b85645b09e590b831da09ec0dc3b378"
+          "contentDigest": "sha256:8a8d3b1dbc3bf48bb811225626e09b3dfadfe3b93336fa133e0a1a34160c1ee9"
         },
         {
           "canonicalResourceKey": "authoring/1.8/schema/adr-common.schema",
@@ -670,7 +670,7 @@
     },
     {
       "canonicalResourceKey": "architecture-interpretation/1.5/expanded-normalized-envelope",
-      "contentDigest": "sha256:092af31376ee8ad98549337b37a2aec9a9b77b8e46d62fb9c859b8a9bf726841",
+      "contentDigest": "sha256:4e853552022c909f1009ee101c6a8f05167027e5b707f5ae905fd7c077bd4c53",
       "role": "interpretation-rule",
       "dependencies": [
         {
@@ -678,8 +678,12 @@
           "contentDigest": "sha256:64d17109dc8c1c9805eb64acfab117c8235b836ca6588713379a9bbb41c7e527"
         },
         {
+          "canonicalResourceKey": "architecture-interpretation/1.3/field-dispositions-1.7-to-2.5",
+          "contentDigest": "sha256:bf6b25720eceaf7fa5b1754a9bedccbde68835c236cd4230e3ebdd2d78f207a8"
+        },
+        {
           "canonicalResourceKey": "architecture-interpretation/1.5/expanded-source-ownership",
-          "contentDigest": "sha256:53c655bded03e37b75d157d9c73088265b85645b09e590b831da09ec0dc3b378"
+          "contentDigest": "sha256:8a8d3b1dbc3bf48bb811225626e09b3dfadfe3b93336fa133e0a1a34160c1ee9"
         },
         {
           "canonicalResourceKey": "architecture-interpretation/1.5/required-output-derivations",
@@ -694,8 +698,16 @@
           "contentDigest": "sha256:cc6f4a49ade86159172ee3342b267ef70ace926febcdb6d0c5dd29659a4c45d8"
         },
         {
+          "canonicalResourceKey": "custom-entity/1.0/schema",
+          "contentDigest": "sha256:028d43d181a61a51974714213a7ec107ba05c2b7efe4a61c1854022a19c4189c"
+        },
+        {
           "canonicalResourceKey": "normalized-model/2.5/schema/normalized-entity.schema",
           "contentDigest": "sha256:12bec643c63057d12a1071040d55efb07244496e843686396bea21726a3ba532"
+        },
+        {
+          "canonicalResourceKey": "normalized-model/2.5/schema/relationship-record.schema",
+          "contentDigest": "sha256:cb40edea737b31642a92fff712e9a9090d4d53f6c46c47e13bb6a09176e86551"
         },
         {
           "canonicalResourceKey": "normalized-model/2.5/schema/unresolved-registry.schema",
@@ -705,12 +717,12 @@
     },
     {
       "canonicalResourceKey": "architecture-interpretation/1.5/expanded-source-conformance",
-      "contentDigest": "sha256:83e74949312afbf3803632db9504aeb01af1ab343b565093b657f9180bb78b71",
+      "contentDigest": "sha256:eee5e82b330ae0e74828f825b23851a7bf0a347b1b7af881938fc53adbcf690f",
       "role": "interpretation-conformance",
       "dependencies": [
         {
           "canonicalResourceKey": "architecture-interpretation/1.5/expanded-normalized-envelope",
-          "contentDigest": "sha256:092af31376ee8ad98549337b37a2aec9a9b77b8e46d62fb9c859b8a9bf726841"
+          "contentDigest": "sha256:4e853552022c909f1009ee101c6a8f05167027e5b707f5ae905fd7c077bd4c53"
         },
         {
           "canonicalResourceKey": "authoring/1.8/schema/adr-common.schema",
@@ -732,12 +744,12 @@
     },
     {
       "canonicalResourceKey": "architecture-interpretation/1.5/expanded-source-coverage",
-      "contentDigest": "sha256:fa69f35b717c8d5b493696e8412194059d4dfa0769acc76c96f4815aa3b409f5",
+      "contentDigest": "sha256:841e03336f98c8a41fdd34e0f0bd83973b59e302e1da97bf0c7cba014ae9d9e3",
       "role": "interpretation-rule",
       "dependencies": [
         {
           "canonicalResourceKey": "architecture-interpretation/1.5/expanded-source-conformance",
-          "contentDigest": "sha256:83e74949312afbf3803632db9504aeb01af1ab343b565093b657f9180bb78b71"
+          "contentDigest": "sha256:eee5e82b330ae0e74828f825b23851a7bf0a347b1b7af881938fc53adbcf690f"
         },
         {
           "canonicalResourceKey": "authoring/1.7/schema/adr-common.schema",
@@ -791,7 +803,7 @@
     },
     {
       "canonicalResourceKey": "architecture-interpretation/1.5/expanded-source-ownership",
-      "contentDigest": "sha256:53c655bded03e37b75d157d9c73088265b85645b09e590b831da09ec0dc3b378",
+      "contentDigest": "sha256:8a8d3b1dbc3bf48bb811225626e09b3dfadfe3b93336fa133e0a1a34160c1ee9",
       "role": "interpretation-rule",
       "dependencies": [
         {
@@ -921,7 +933,7 @@
     },
     {
       "canonicalResourceKey": "architecture-interpretation/1.5/rules",
-      "contentDigest": "sha256:ea4f257fa2b15abddfa8ef04603bc67ed978fb1a963fa48ec9d04b97050d70c2",
+      "contentDigest": "sha256:19ecde9f5348720c7de63fdcdd851bf7b563a181de42b20f8a19c33ee98aeec5",
       "role": "interpretation-rule",
       "dependencies": [
         {
@@ -934,19 +946,19 @@
         },
         {
           "canonicalResourceKey": "architecture-interpretation/1.5/expanded-lifecycle-provenance.schema",
-          "contentDigest": "sha256:c0e5eca17674012bc5329386125fc3e0eb64c43f9164d4243beac0449e4c67cc"
+          "contentDigest": "sha256:a6986f7d339b3e3126179635f86c3a0d897bb4bc898d672e2f890402666716ec"
         },
         {
           "canonicalResourceKey": "architecture-interpretation/1.5/expanded-normalized-envelope",
-          "contentDigest": "sha256:092af31376ee8ad98549337b37a2aec9a9b77b8e46d62fb9c859b8a9bf726841"
+          "contentDigest": "sha256:4e853552022c909f1009ee101c6a8f05167027e5b707f5ae905fd7c077bd4c53"
         },
         {
           "canonicalResourceKey": "architecture-interpretation/1.5/expanded-source-coverage",
-          "contentDigest": "sha256:fa69f35b717c8d5b493696e8412194059d4dfa0769acc76c96f4815aa3b409f5"
+          "contentDigest": "sha256:841e03336f98c8a41fdd34e0f0bd83973b59e302e1da97bf0c7cba014ae9d9e3"
         },
         {
           "canonicalResourceKey": "architecture-interpretation/1.5/expanded-source-ownership",
-          "contentDigest": "sha256:53c655bded03e37b75d157d9c73088265b85645b09e590b831da09ec0dc3b378"
+          "contentDigest": "sha256:8a8d3b1dbc3bf48bb811225626e09b3dfadfe3b93336fa133e0a1a34160c1ee9"
         },
         {
           "canonicalResourceKey": "architecture-interpretation/1.5/identity-representation-recipes",
@@ -1089,7 +1101,7 @@
     },
     {
       "canonicalResourceKey": "authoring-construction/1.5/conformance",
-      "contentDigest": "sha256:19b8fa81dc1e038fa85acba2178645a8c0f02ec578477493f89c84d261faf61a",
+      "contentDigest": "sha256:06bcc4eb3ee865ea954ad2fc6d2614f92b478ba61c650f410d2e899340158d85",
       "role": "interpretation-conformance",
       "dependencies": [
         {
@@ -1110,7 +1122,7 @@
         },
         {
           "canonicalResourceKey": "architecture-interpretation/1.5/contract",
-          "contentDigest": "sha256:15122fa371819c79a94bf3c55f7836ed2b7945ddc19ec882292c12827257bba6"
+          "contentDigest": "sha256:eb53471c67290a1fd9639633ae0e5cc894a2449cf2df61f387b6b3a09c4e6c9e"
         },
         {
           "canonicalResourceKey": "architecture-interpretation/1.5/identity-representation-recipes",
@@ -1142,11 +1154,11 @@
         },
         {
           "canonicalResourceKey": "authoring-construction/1.5/rules",
-          "contentDigest": "sha256:71d5b4e4e11968aff5149b34cd42540ebdd307c8061a3f283ef1946161b0b867"
+          "contentDigest": "sha256:e0d7be27c0dff6d68ed9ce28fcb9919ef7b40155f5783436e31948bcc37c3c43"
         },
         {
           "canonicalResourceKey": "authoring-construction/1.5/schema",
-          "contentDigest": "sha256:47d906efb0c08f6b1d4710d1d956348987811a5687231a7abfba6550aafb5804"
+          "contentDigest": "sha256:b2d90839b78516b894c45348028eea27a6e1f9d452c031a103c704856fb8de47"
         },
         {
           "canonicalResourceKey": "normalized-model/2.5/contract",
@@ -1171,7 +1183,7 @@
     },
     {
       "canonicalResourceKey": "authoring-construction/1.5/expanded-composition-binding",
-      "contentDigest": "sha256:2c8573327214471fceab905c0cf778951fbd89c55440593e8a13f4f78213fa2b",
+      "contentDigest": "sha256:2e8b5437c68b6b9b0a0de8f8d4aeb4f05ad896f21e84d8a84c23f98e9f431aab",
       "role": "interpretation-rule",
       "dependencies": [
         {
@@ -1180,11 +1192,11 @@
         },
         {
           "canonicalResourceKey": "architecture-interpretation/1.5/expanded-normalized-envelope",
-          "contentDigest": "sha256:092af31376ee8ad98549337b37a2aec9a9b77b8e46d62fb9c859b8a9bf726841"
+          "contentDigest": "sha256:4e853552022c909f1009ee101c6a8f05167027e5b707f5ae905fd7c077bd4c53"
         },
         {
           "canonicalResourceKey": "architecture-interpretation/1.5/expanded-source-coverage",
-          "contentDigest": "sha256:fa69f35b717c8d5b493696e8412194059d4dfa0769acc76c96f4815aa3b409f5"
+          "contentDigest": "sha256:841e03336f98c8a41fdd34e0f0bd83973b59e302e1da97bf0c7cba014ae9d9e3"
         },
         {
           "canonicalResourceKey": "authoring-construction/1.5/composition-bindings",
@@ -1210,7 +1222,7 @@
     },
     {
       "canonicalResourceKey": "authoring-construction/1.5/rules",
-      "contentDigest": "sha256:71d5b4e4e11968aff5149b34cd42540ebdd307c8061a3f283ef1946161b0b867",
+      "contentDigest": "sha256:e0d7be27c0dff6d68ed9ce28fcb9919ef7b40155f5783436e31948bcc37c3c43",
       "role": "interpretation-rule",
       "dependencies": [
         {
@@ -1239,7 +1251,7 @@
         },
         {
           "canonicalResourceKey": "architecture-interpretation/1.5/contract",
-          "contentDigest": "sha256:15122fa371819c79a94bf3c55f7836ed2b7945ddc19ec882292c12827257bba6"
+          "contentDigest": "sha256:eb53471c67290a1fd9639633ae0e5cc894a2449cf2df61f387b6b3a09c4e6c9e"
         },
         {
           "canonicalResourceKey": "architecture-interpretation/1.5/identity-representation-recipes",
@@ -1259,7 +1271,7 @@
         },
         {
           "canonicalResourceKey": "architecture-interpretation/1.5/rules",
-          "contentDigest": "sha256:ea4f257fa2b15abddfa8ef04603bc67ed978fb1a963fa48ec9d04b97050d70c2"
+          "contentDigest": "sha256:19ecde9f5348720c7de63fdcdd851bf7b563a181de42b20f8a19c33ee98aeec5"
         },
         {
           "canonicalResourceKey": "authoring-construction/1.3/ledger.schema",
@@ -1281,7 +1293,7 @@
     },
     {
       "canonicalResourceKey": "authoring-construction/1.5/schema",
-      "contentDigest": "sha256:47d906efb0c08f6b1d4710d1d956348987811a5687231a7abfba6550aafb5804",
+      "contentDigest": "sha256:b2d90839b78516b894c45348028eea27a6e1f9d452c031a103c704856fb8de47",
       "role": "source-contract-schema",
       "dependencies": [
         {
@@ -1350,23 +1362,23 @@
         },
         {
           "canonicalResourceKey": "architecture-interpretation/1.5/expanded-lifecycle-provenance.schema",
-          "contentDigest": "sha256:c0e5eca17674012bc5329386125fc3e0eb64c43f9164d4243beac0449e4c67cc"
+          "contentDigest": "sha256:a6986f7d339b3e3126179635f86c3a0d897bb4bc898d672e2f890402666716ec"
         },
         {
           "canonicalResourceKey": "architecture-interpretation/1.5/expanded-normalized-envelope",
-          "contentDigest": "sha256:092af31376ee8ad98549337b37a2aec9a9b77b8e46d62fb9c859b8a9bf726841"
+          "contentDigest": "sha256:4e853552022c909f1009ee101c6a8f05167027e5b707f5ae905fd7c077bd4c53"
         },
         {
           "canonicalResourceKey": "architecture-interpretation/1.5/expanded-source-conformance",
-          "contentDigest": "sha256:83e74949312afbf3803632db9504aeb01af1ab343b565093b657f9180bb78b71"
+          "contentDigest": "sha256:eee5e82b330ae0e74828f825b23851a7bf0a347b1b7af881938fc53adbcf690f"
         },
         {
           "canonicalResourceKey": "architecture-interpretation/1.5/expanded-source-coverage",
-          "contentDigest": "sha256:fa69f35b717c8d5b493696e8412194059d4dfa0769acc76c96f4815aa3b409f5"
+          "contentDigest": "sha256:841e03336f98c8a41fdd34e0f0bd83973b59e302e1da97bf0c7cba014ae9d9e3"
         },
         {
           "canonicalResourceKey": "architecture-interpretation/1.5/expanded-source-ownership",
-          "contentDigest": "sha256:53c655bded03e37b75d157d9c73088265b85645b09e590b831da09ec0dc3b378"
+          "contentDigest": "sha256:8a8d3b1dbc3bf48bb811225626e09b3dfadfe3b93336fa133e0a1a34160c1ee9"
         },
         {
           "canonicalResourceKey": "architecture-interpretation/1.5/identity-representation-recipes",
@@ -1386,7 +1398,7 @@
         },
         {
           "canonicalResourceKey": "architecture-interpretation/1.5/rules",
-          "contentDigest": "sha256:ea4f257fa2b15abddfa8ef04603bc67ed978fb1a963fa48ec9d04b97050d70c2"
+          "contentDigest": "sha256:19ecde9f5348720c7de63fdcdd851bf7b563a181de42b20f8a19c33ee98aeec5"
         },
         {
           "canonicalResourceKey": "authoring-construction/1.1/schema",
@@ -1831,5 +1843,5 @@
   "frozenNormativeConformanceResources": [
     "authoring-construction/1.5/conformance"
   ],
-  "semanticContractFingerprint": "scf:v1:sha256:87dd03250396b65bc6dce6d6ee093228dbda1b068cede050dff882d2fe4baadf"
+  "semanticContractFingerprint": "scf:v1:sha256:0246eb2de1b448d1605210a2293f69b6fc0b0223523679b8f4f38057c1c278c9"
 }

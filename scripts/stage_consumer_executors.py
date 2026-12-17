@@ -11,19 +11,29 @@ from pathlib import Path
 TARGETS = {"darwin-arm64", "darwin-x64", "linux-x64", "win32-x64"}
 
 
-def stage(destination: Path, binaries: dict[str, bytes]) -> None:
+def executor_filename(target: str) -> str:
+    suffix = ".exe" if target.startswith("win32-") else ""
+    return f"adr-kit-consumer-transaction-{target}{suffix}"
+
+
+def executor_manifest(binaries: dict[str, bytes]) -> bytes:
     if not binaries or binaries.keys() - TARGETS or not all(binaries.values()):
         raise ValueError("expected nonempty supported native executor binaries")
+    digests = {
+        target: hashlib.sha256(data).hexdigest() for target, data in sorted(binaries.items())
+    }
+    manifest = json.dumps({"protocol": 1, "sha256": digests}, indent=2) + "\n"
+    return manifest.encode("utf-8")
+
+
+def stage(destination: Path, binaries: dict[str, bytes]) -> None:
+    manifest = executor_manifest(binaries)
     destination.mkdir(parents=True, exist_ok=True)
-    digests = {}
     for target, data in sorted(binaries.items()):
-        suffix = ".exe" if target.startswith("win32-") else ""
-        path = destination / f"adr-kit-consumer-transaction-{target}{suffix}"
+        path = destination / executor_filename(target)
         path.write_bytes(data)
         path.chmod(0o755)
-        digests[target] = hashlib.sha256(data).hexdigest()
-    manifest = json.dumps({"protocol": 1, "sha256": digests}, indent=2) + "\n"
-    (destination / "manifest.json").write_bytes(manifest.encode("utf-8"))
+    (destination / "manifest.json").write_bytes(manifest)
 
 
 def main() -> None:

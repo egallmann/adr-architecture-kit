@@ -2,7 +2,7 @@ name: Release Certification
 
 on:
   push:
-    branches: [codex/v014-native-certification-preflight]
+    branches: [main]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -13,7 +13,7 @@ jobs:
     name: Main integration assurance
     uses: ./.github/workflows/integration-assurance.yml
     with:
-      full_os_portability: false
+      full_os_portability: true
 
   consumer-executors:
     name: Build native consumer executor / ${{ matrix.platform }}

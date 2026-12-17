@@ -1,0 +1,337 @@
+name: Native Archive Preflight
+
+on:
+  push:
+    branches: [codex/v014-native-certification-preflight]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  semantic-core-wasm:
+    uses: ./.github/workflows/semantic-core-wasm.yml
+    with:
+      source_ref: ${{ github.sha }}
+  consumer-executors:
+    name: Build native consumer executor / ${{ matrix.platform }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      matrix:
+        include:
+          - { platform: linux-x64, runner: ubuntu-latest, target: x86_64-unknown-linux-musl, suffix: "" }
+          - { platform: win32-x64, runner: windows-latest, target: x86_64-pc-windows-msvc, suffix: ".exe" }
+          - { platform: darwin-arm64, runner: macos-latest, target: aarch64-apple-darwin, suffix: "" }
+          - { platform: darwin-x64, runner: macos-15-intel, target: x86_64-apple-darwin, suffix: "" }
+    steps:
+      - uses: actions/checkout@v4
+      - if: matrix.platform == 'linux-x64'
+        run: sudo apt-get update && sudo apt-get install -y musl-tools
+      - name: Build exact repository source
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+          SUFFIX: ${{ matrix.suffix }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          rustup target add "$TARGET"
+          cargo build --locked --manifest-path core/Cargo.toml --release --target "$TARGET" --features consumer-transactions --bin adr-kit-consumer-transaction
+          cp "core/target/$TARGET/release/adr-kit-consumer-transaction$SUFFIX" "consumer-executor$SUFFIX"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: consumer-executor-${{ github.sha }}-${{ matrix.platform }}
+          path: consumer-executor${{ matrix.suffix }}
+          if-no-files-found: error
+
+  release-artifacts:
+    name: Build and validate the retained release bundle once
+    needs: [semantic-core-wasm, consumer-executors]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: packages/node/package-lock.json
+      - uses: actions/download-artifact@v4
+        with:
+          name: semantic-core-${{ github.sha }}
+          path: semantic-core-artifact
+      - name: Install verified source-built WASM for this certified commit
+        run: >-
+          python scripts/semantic_core_artifact_bundle.py consume
+          --bundle-dir semantic-core-artifact
+          --source-commit "${{ github.sha }}"
+      - run: python scripts/verify_semantic_core_artifact.py
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+      - name: Record interpreter
+        run: python --version
+      - run: python -m pip install --upgrade pip
+      - run: python -m pip install .[dev]
+      - run: python scripts/check_version_consistency.py
+      - run: python scripts/sync_node_package_version.py --check
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: consumer-executor-${{ github.sha }}-*
+          path: consumer-executors
+      - name: Stage exact native executors
+        run: >-
+          python scripts/stage_consumer_executors.py src/adr_kit/integrity/consumer-executors
+          --build-artifacts consumer-executors --source-commit "$GITHUB_SHA"
+      - name: Build retained bundle once
+        run: |
+          python - <<'PY'
+          import os
+          import subprocess
+          import tomllib
+          from pathlib import Path
+
+          epoch = subprocess.check_output(["git", "log", "-1", "--format=%ct"], text=True).strip()
+          ver = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
+          os.environ["SOURCE_DATE_EPOCH"] = epoch
+          out = Path("python-dist")
+          out.mkdir(exist_ok=True)
+          subprocess.check_call([os.environ.get("PYTHON", "python"), "-m", "build", "--outdir", str(out)])
+          sdist = next(out.glob("*.tar.gz"))
+          subprocess.check_call(
+              [
+                  os.environ.get("PYTHON", "python"),
+                  "scripts/release_manifest.py",
+                  "normalize-sdist",
+                  "--sdist",
+                  str(sdist),
+                  "--source-date-epoch",
+                  epoch,
+              ]
+          )
+          wheel = next(out.glob("*.whl"))
+          subprocess.check_call(
+              [os.environ.get("PYTHON", "python"), "-m", "twine", "check", str(wheel), str(sdist)]
+          )
+          subprocess.check_call(
+              [
+                  os.environ.get("PYTHON", "python"),
+                  "scripts/release_manifest.py",
+                  "create",
+                  "--dist-dir",
+                  "python-dist",
+                  "--output",
+                  "release-manifest.json",
+                  "--source-commit",
+                  os.environ["GITHUB_SHA"],
+                  "--version",
+                  ver,
+              ]
+          )
+          PY
+      - name: Build retained npm bundle once
+        working-directory: packages/node
+        run: |
+          npm ci
+          npm run build
+          cp -R ../../src/adr_kit/integrity/consumer-executors dist/generated/
+          mkdir -p ../../node-dist
+          npm pack --pack-destination ../../node-dist
+      - name: Verify retained npm bundle
+        run: |
+          tarball="$(find node-dist -maxdepth 1 -type f -name '*.tgz' -print -quit)"
+          test -n "$tarball"
+          python scripts/verify_npm_tarball.py --tarball "$tarball"
+      - name: Verify packaged executor and WASM identities across Python and Node
+        run: |
+          python - <<'PY'
+          import tarfile
+          import zipfile
+          from pathlib import Path
+
+          wheel = next(Path("python-dist").glob("*.whl"))
+          sdist = next(Path("python-dist").glob("*.tar.gz"))
+          npm = next(Path("node-dist").glob("*.tgz"))
+          with zipfile.ZipFile(wheel) as archive:
+              python_wasm = archive.read("adr_kit/core/semantic-core.wasm")
+              prefix = "adr_kit/integrity/consumer-executors/"
+              executors = {name.removeprefix(prefix): archive.read(name)
+                           for name in archive.namelist() if name.startswith(prefix) and not name.endswith("/")}
+          with tarfile.open(npm, "r:gz") as archive:
+              node_wasm = archive.extractfile("package/dist/generated/semantic-core.wasm").read()
+              prefix = "package/dist/generated/consumer-executors/"
+              node_executors = {member.name.removeprefix(prefix): archive.extractfile(member).read()
+                                for member in archive.getmembers()
+                                if member.isfile() and member.name.startswith(prefix)}
+          with tarfile.open(sdist, "r:gz") as archive:
+              directory = "/src/adr_kit/integrity/consumer-executors/"
+              source_executors = {member.name.split(directory, 1)[1]: archive.extractfile(member).read()
+                                  for member in archive.getmembers()
+                                  if member.isfile() and directory in member.name}
+          if len(executors) != 5 or executors != node_executors or executors != source_executors:
+              raise SystemExit("packaged Python and Node native executor bundles differ")
+          if python_wasm != node_wasm:
+              raise SystemExit("packaged Python and Node semantic-core WASM differ")
+          print(f"byte-identical packaged WASM: {len(python_wasm)} bytes")
+          PY
+      - name: Qualify retained native transactions on Linux
+        run: |
+          python scripts/qualify_consumer_transactions.py --expect-platform linux-x64 --archives python-dist/*.whl node-dist/*.tgz
+          python scripts/qualify_consumer_transactions.py --expect-platform linux-x64 --archives python-dist/*.tar.gz node-dist/*.tgz
+      - name: Discover and qualify the actual packaged authority cohort
+        env:
+          PYTHONPATH: ${{ github.workspace }}:${{ github.workspace }}/src
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python scripts/release_manifest.py inventory --bundle . --source-commit "$GITHUB_SHA"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-archive-preflight-bundle
+          path: |
+            python-dist/
+            node-dist/
+            release-manifest.json
+            authority-inventory.json
+            authority-manifest.json
+          if-no-files-found: error
+
+  wheel-smoke:
+    name: Retained wheel / Python 3.14
+    needs: release-artifacts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: Record interpreter
+        run: python --version
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-archive-preflight-bundle
+          path: release-bundle
+      - name: Exercise exact retained wheel
+        run: |
+          python - <<'PY'
+          import subprocess
+          import sys
+          from pathlib import Path
+
+          wheels = sorted((Path("release-bundle") / "python-dist").glob("*.whl"))
+          if len(wheels) != 1:
+              raise SystemExit(f"expected one wheel, found {len(wheels)}")
+          subprocess.check_call([sys.executable, "scripts/test_installed_wheel.py", "--wheel", str(wheels[0])])
+          described = subprocess.check_output(
+              [sys.executable, "scripts/test_installed_wheel.py", "--describe"], text=True
+          )
+          if "sdk-consumer" not in described:
+              raise SystemExit("sdk-consumer probe missing")
+          PY
+
+  os-wheel-smoke:
+    name: Retained package native execution / ${{ matrix.platform }} / Python 3.14
+    needs: release-artifacts
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, platform: win32-x64 }
+          - { os: macos-latest, platform: darwin-arm64 }
+          - { os: macos-15-intel, platform: darwin-x64 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Record interpreter
+        run: python --version
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-archive-preflight-bundle
+          path: release-bundle
+      - name: Exercise exact retained wheel
+        run: python -c "import subprocess,sys; from pathlib import Path; wheels=sorted((Path('release-bundle')/'python-dist').glob('*.whl')); assert len(wheels)==1, wheels; subprocess.check_call([sys.executable,'scripts/test_installed_wheel.py','--wheel',str(wheels[0])])"
+      - name: Qualify retained native transactions
+        shell: bash
+        env:
+          EXPECTED_PLATFORM: ${{ matrix.platform }}
+        run: python scripts/qualify_consumer_transactions.py --expect-platform "$EXPECTED_PLATFORM" --archives release-bundle/python-dist/*.whl release-bundle/node-dist/*.tgz
+
+  reproducibility:
+    name: Fixed-epoch package assembly with identical native inputs
+    needs: [semantic-core-wasm, consumer-executors]
+    runs-on: ubuntu-latest
+    env:
+      SOURCE_DATE_EPOCH: "1767225600"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+      - name: Record interpreter
+        run: python --version
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - run: python -m pip install --upgrade pip build
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: consumer-executor-${{ github.sha }}-*
+          path: consumer-executors
+      - name: Stage exact native executors
+        run: >-
+          python scripts/stage_consumer_executors.py src/adr_kit/integrity/consumer-executors
+          --build-artifacts consumer-executors --source-commit "$GITHUB_SHA"
+      - name: Build shared npm inputs once
+        working-directory: packages/node
+        run: |
+          npm ci
+          npm run build
+          cp -R ../../src/adr_kit/integrity/consumer-executors dist/generated/
+      - run: python -m build --outdir "${{ runner.temp }}/build-one"
+      - run: python -m build --outdir "${{ runner.temp }}/build-two"
+      - name: Assemble both npm archives from the same inputs
+        working-directory: packages/node
+        run: |
+          npm pack --pack-destination "$RUNNER_TEMP/build-one"
+          npm pack --pack-destination "$RUNNER_TEMP/build-two"
+      - name: Normalize and compare assembled archives
+        run: |
+          python - <<'PY'
+          import hashlib
+          import os
+          import subprocess
+          import sys
+          from pathlib import Path
+
+          epoch = os.environ["SOURCE_DATE_EPOCH"]
+          temp = Path(os.environ["RUNNER_TEMP"])
+          for name in ("build-one", "build-two"):
+              sdist = next((temp / name).glob("*.tar.gz"))
+              subprocess.check_call(
+                  [
+                      sys.executable,
+                      "scripts/release_manifest.py",
+                      "normalize-sdist",
+                      "--sdist",
+                      str(sdist),
+                      "--source-date-epoch",
+                      epoch,
+                  ]
+              )
+          a = sorted((temp / "build-one").iterdir())
+          b = sorted((temp / "build-two").iterdir())
+          ha = [hashlib.sha256(path.read_bytes()).hexdigest() for path in a]
+          hb = [hashlib.sha256(path.read_bytes()).hexdigest() for path in b]
+          print(dict(zip([path.name for path in a], ha)))
+          sys.exit([path.name for path in a] != [path.name for path in b] or ha != hb)
+          PY
+

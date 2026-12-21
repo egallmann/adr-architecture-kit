@@ -127,6 +127,14 @@ pub(crate) struct SealedSources {
     authorities: Vec<authority::Authority>,
     basis: CandidateSourceBasis,
     context: Json,
+    #[cfg(any(test, feature = "expanded-alias-candidate"))]
+    custom_scope: Option<CustomScope>,
+}
+#[cfg(any(test, feature = "expanded-alias-candidate"))]
+#[derive(Clone, Debug, PartialEq)]
+struct CustomScope {
+    namespace: String,
+    basis: Json,
 }
 impl SealedSources {
     pub(crate) fn basis(&self) -> &CandidateSourceBasis {
@@ -134,6 +142,35 @@ impl SealedSources {
     }
     pub(crate) fn context(&self) -> &Json {
         &self.context
+    }
+
+    #[cfg(any(test, feature = "expanded-alias-candidate"))]
+    pub(crate) fn retain_custom_scope(&mut self, selected: &Self) {
+        self.custom_scope = selected.custom_scope.clone();
+    }
+
+    #[cfg(any(test, feature = "expanded-alias-candidate"))]
+    pub(crate) fn revision_basis_digest(&self) -> Result<String, String> {
+        let Some(scope) = &self.custom_scope else {
+            return Ok(self.basis.basis_digest.clone());
+        };
+        crate::materialization::digest_json(&object([
+            ("profile".into(), string("adr-kit.cec-revision-basis/v1")),
+            ("authoring_basis".into(), string(&self.basis.basis_digest)),
+            ("architecture_namespace".into(), string(&scope.namespace)),
+            ("cec_selection".into(), scope.basis.clone()),
+        ]))
+    }
+
+    #[cfg(any(test, feature = "expanded-alias-candidate"))]
+    pub(crate) fn custom_selection(&self) -> Option<(&str, &Json)> {
+        let scope = self.custom_scope.as_ref()?;
+        Some((&scope.namespace, &scope.basis))
+    }
+
+    #[cfg(any(test, feature = "expanded-alias-candidate"))]
+    pub(crate) fn custom_registry_source(&self) -> Option<&Json> {
+        self.custom_scope.as_ref()?.basis.get("registry_source")
     }
 }
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -498,8 +535,58 @@ pub(crate) fn seal_sources(
         authorities: q.authorities().to_vec(),
         basis,
         context,
+        #[cfg(any(test, feature = "expanded-alias-candidate"))]
+        custom_scope: None,
     })
 }
+
+#[cfg(any(test, feature = "expanded-alias-candidate"))]
+pub(crate) fn bind_custom_scope(
+    mut sources: SealedSources,
+    project: &Json,
+    custom_basis: &Json,
+) -> Result<SealedSources, Failure> {
+    let metadata = crate::validate_project_metadata(&object([
+        ("core_contract_version".into(), string(crate::VERSION)),
+        ("operation".into(), string("validate_project_metadata")),
+        ("project_metadata".into(), project.clone()),
+    ]));
+    let namespace = field(
+        project,
+        "/architecture_documentation/architecture_namespace",
+    )
+    .as_str()
+    .filter(|namespace| !namespace.is_empty())
+    .ok_or_else(|| {
+        unavailable(
+            "custom_qualification",
+            "Qualified project namespace required",
+        )
+    })?;
+    if field(&metadata, "/success").as_bool() != Some(true) {
+        return Err(rejected(
+            "custom_qualification",
+            "Invalid project metadata for CEC selection",
+        ));
+    }
+    if custom_basis.get("registry_source").is_none()
+        || custom_basis
+            .get("selected_definitions")
+            .and_then(Json::as_array)
+            .is_none()
+    {
+        return Err(unavailable(
+            "custom_qualification",
+            "Exact CEC source and selections required",
+        ));
+    }
+    sources.custom_scope = Some(CustomScope {
+        namespace: namespace.into(),
+        basis: custom_basis.clone(),
+    });
+    Ok(sources)
+}
+
 fn replay_sources(
     i: Inputs<'_>,
     s: &SealedSources,
@@ -1205,6 +1292,56 @@ fn applicable(
     }
     for dependency in array(&u.row, "context_dependencies") {
         match dependency.as_str().unwrap_or("") {
+            #[cfg(any(test, feature = "expanded-alias-candidate"))]
+            "custom_qualification" if u.selection.semantic_type == "entity/extension" => {
+                let scope = _s.custom_scope.as_ref().ok_or_else(|| {
+                    unavailable(
+                        "custom_qualification",
+                        "Exact CEC registry selection for the project is missing",
+                    )
+                })?;
+                let (declaring, _, _) = u
+                    .owner
+                    .as_ref()
+                    .filter(|(_, _, pattern)| pattern == "/extension_entities/*")
+                    .ok_or_else(|| {
+                        unavailable(
+                            "custom_qualification",
+                            "Qualified embedded CEC occurrence required",
+                        )
+                    })?;
+                let schema = q
+                    .resources()
+                    .get("custom-entity/1.0/schema")
+                    .ok_or_else(|| {
+                        unavailable(
+                            "custom_qualification",
+                            "Exact CEC schema authority is missing",
+                        )
+                    })?;
+                let occurrences = all
+                    .iter()
+                    .filter(|candidate| {
+                        candidate.owner == u.owner
+                            && candidate.selection.source_ref == u.selection.source_ref
+                            && candidate.selection.semantic_type == "entity/extension"
+                            && candidate.value.get("entity_type") == u.value.get("entity_type")
+                    })
+                    .count() as u64;
+                crate::authoring_construction::qualify_embedded_custom_fields(
+                    schema,
+                    &scope.basis,
+                    &scope.namespace,
+                    declaring,
+                    &u.value,
+                    occurrences,
+                )
+                .map_err(|reason| rejected("custom_qualification", reason))?;
+            }
+            #[cfg(any(test, feature = "expanded-alias-candidate"))]
+            "custom_lifecycle" if u.selection.semantic_type == "entity/extension" => {
+                native_ownership(q, all, u)?;
+            }
             "declaring_context" => {
                 let Some((_declaring, id, _pattern)) = &u.owner else {
                     return Err(unavailable(

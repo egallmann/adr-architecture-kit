@@ -8,7 +8,7 @@ use crate::{
     expanded_normalization::{self, Output, RECIPE_KEY, TOPOLOGY_RELATIONSHIPS},
     expanded_outcomes::Failure,
     identity_representation::{self as identity, Inputs, OriginalSource, SealedSources},
-    schema_validation, string, Json,
+    object, schema_validation, string, Json,
 };
 use std::collections::BTreeMap;
 
@@ -35,7 +35,7 @@ pub(crate) fn revise(
     context: &str,
     revision: Revision<'_>,
 ) -> Result<Construction, Failure> {
-    if accepted_digest != accepted.basis().basis_digest {
+    if accepted_digest != accepted.revision_basis_digest()? {
         return Err("revision requires the exact supplied accepted source basis".into());
     }
     let (qualified, all) = identity::sealed_units(inputs, accepted)?;
@@ -109,11 +109,11 @@ pub(crate) fn revise(
     }
     failures.finish()?;
     let mut prepared = prior.value.clone();
-    let object = prepared.as_object_mut().ok_or("invalid prepared ADR")?;
-    object.insert("status".into(), string("proposed"));
-    object.insert("context".into(), string(context));
+    let prepared_fields = prepared.as_object_mut().ok_or("invalid prepared ADR")?;
+    prepared_fields.insert("status".into(), string("proposed"));
+    prepared_fields.insert("context".into(), string(context));
     if replace {
-        object.insert(property.into(), child.clone());
+        prepared_fields.insert(property.into(), child.clone());
     } else {
         insertion::append_prepared_child(&mut prepared, property, child.clone())?;
     }
@@ -156,7 +156,8 @@ pub(crate) fn revise(
             bytes: artifact.bytes,
         })
         .collect();
-    let proposed = identity::seal_sources(inputs, &revised_sources, Some(PROVIDER))?;
+    let mut proposed = identity::seal_sources(inputs, &revised_sources, Some(PROVIDER))?;
+    proposed.retain_custom_scope(accepted);
     let selections = identity::select_all(inputs, &proposed)?;
     let output = expanded_normalization::normalize(inputs, &proposed, &selections)?;
 
@@ -185,7 +186,46 @@ pub(crate) fn revise(
             document.insert(property.into(), membership);
         }
         let ty = &unit.selection.semantic_type;
+        if ty == crate::expanded_relationships::TYPE {
+            // The expected ledger uses the admitted source semantics, not the
+            // normalized projection or its field names.
+            let owner = &unit
+                .owner
+                .as_ref()
+                .ok_or("missing authored relationship owner")?
+                .1;
+            let registry = accepted
+                .custom_registry_source()
+                .ok_or("missing authored CEC scope")?;
+            for (key, value) in value.as_object().ok_or("missing authored relationship")? {
+                expected.insert((ty.clone(), unit_id.into(), key.clone()), value.clone());
+            }
+            for (field, value) in [
+                ("owner", string(owner)),
+                ("source_ref", string(&unit.selection.source_ref)),
+                ("registry_ref", at(registry, &["source_ref"]).clone()),
+                ("registry_digest", at(registry, &["content_digest"]).clone()),
+            ] {
+                expected.insert((ty.clone(), unit_id.into(), field.into()), value);
+            }
+            continue;
+        }
         expected_fields(catalog, &mut expected, ty, &value)?;
+        if ty == "entity/extension" {
+            let registry = accepted
+                .custom_registry_source()
+                .ok_or("missing expected CEC registry provenance")?;
+            expected.insert(
+                (ty.clone(), unit_id.into(), "cec_registry_source".into()),
+                object([
+                    ("source_ref".into(), at(registry, &["source_ref"]).clone()),
+                    (
+                        "content_digest".into(),
+                        at(registry, &["content_digest"]).clone(),
+                    ),
+                ]),
+            );
+        }
         if ty == NP {
             let (_, owner, _) = unit.owner.as_ref().ok_or("missing proposition owner")?;
             expected.insert(
@@ -298,9 +338,10 @@ fn expected_fields(
                     .map(|child| string(text(child, "id")))
                     .collect(),
             ),
-            "normalized_entity" | "normalized_normative_proposition" | "semantic_extension" => {
-                value.clone()
-            }
+            "normalized_entity"
+            | "normalized_normative_proposition"
+            | "normalized_custom_extension"
+            | "semantic_extension" => value.clone(),
             "compatibility_projection" if field == TOPOLOGY_RELATIONSHIPS => {
                 let members: BTreeMap<_, _> =
                     array(at(unit, &["component_topology"]), "components")
@@ -369,7 +410,13 @@ fn observed_ledger(resources: &BTreeMap<String, Json>, model: &Json) -> Result<L
         if !array(&resources[RECIPE_KEY], "rows")
             .iter()
             .any(|row| text(row, "semantic_type") == ty)
-            || text(at(mapping, &[ty]), "output") != text(entity, "entity_type")
+            || if ty == "entity/extension" {
+                text(at(mapping, &[ty]), "output") != "custom_extension_entity"
+                    || text(entity, "entity_type")
+                        != text(at(entity, &["extension", "qualification"]), "semantic_type")
+            } else {
+                text(at(mapping, &[ty]), "output") != text(entity, "entity_type")
+            }
         {
             return Err("observed entity type differs from selected mapping".into());
         }
@@ -390,6 +437,10 @@ fn observed_ledger(resources: &BTreeMap<String, Json>, model: &Json) -> Result<L
                 "normalized_entity" | "normalized_normative_proposition" => entity
                     .get(text(dest, "path").trim_start_matches('/'))
                     .cloned(),
+                "normalized_custom_extension" => text(dest, "path")
+                    .strip_prefix("/extension/")
+                    .and_then(|key| entity.get("extension")?.get(key))
+                    .cloned(),
                 _ => return Err(format!("unsupported observed destination {field}")),
             };
             if let Some(value) = value {
@@ -406,6 +457,16 @@ fn observed_ledger(resources: &BTreeMap<String, Json>, model: &Json) -> Result<L
             ledger.insert(
                 (ty.into(), id.into(), "path_semantics".into()),
                 at(entity, &["path_semantics"]).clone(),
+            );
+        }
+        if ty == "entity/extension" {
+            ledger.insert(
+                (ty.into(), id.into(), "cec_registry_source".into()),
+                entity
+                    .get("provenance")
+                    .and_then(|provenance| provenance.get("cec_registry_source"))
+                    .ok_or("missing observed CEC registry provenance")?
+                    .clone(),
             );
         }
         if ty == NP {
@@ -434,6 +495,38 @@ fn observed_ledger(resources: &BTreeMap<String, Json>, model: &Json) -> Result<L
     let mut observed = BTreeMap::<&str, Vec<Json>>::new();
     for record in array(model, "relationships") {
         let evidence = array(record, "evidence");
+        if text(record, "record_kind") == "canonical" {
+            let ty = crate::expanded_relationships::TYPE;
+            let id = text(record, "id");
+            for rule in dispositions(catalog, ty)? {
+                let key = text(rule, "semantic_field_key")
+                    .strip_prefix("relationship/extension#/")
+                    .ok_or("missing exact canonical relationship source field")?;
+                let destination = at(
+                    catalog,
+                    &["destination_catalog", text(rule, "destination_ref")],
+                );
+                let field = text(destination, "path")
+                    .strip_prefix('/')
+                    .ok_or("missing exact canonical relationship normalized field")?;
+                let value = record
+                    .get(field)
+                    .ok_or("missing canonical relationship value")?;
+                ledger.insert((ty.into(), id.into(), key.into()), value.clone());
+            }
+            let [registry] = evidence else {
+                return Err("missing exact observed CEC relationship evidence".into());
+            };
+            for (field, value) in [
+                ("owner", at(record, &["source_owner_id"])),
+                ("source_ref", at(record, &["canonical_source_ref"])),
+                ("registry_ref", at(registry, &["source_ref"])),
+                ("registry_digest", at(registry, &["content_digest"])),
+            ] {
+                ledger.insert((ty.into(), id.into(), field.into()), value.clone());
+            }
+            continue;
+        }
         let [authored] = evidence else {
             return Err("missing exact topology semantic evidence".into());
         };

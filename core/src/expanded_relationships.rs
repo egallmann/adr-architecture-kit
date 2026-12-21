@@ -139,16 +139,10 @@ pub(crate) fn project(
         .iter()
         .find(|row| text(row, "semantic_type") == TYPE)
         .ok_or_else(|| Failure::unavailable("Exact CEC relationship field dispositions missing"))?;
-    let mut aliases = BTreeSet::new();
     let mut records = BTreeMap::new();
     for unit in occurrences {
         let value = &unit.value;
         let id = text(value, "id");
-        if !aliases.insert(text(value, "alias_id")) {
-            return Err(rejected(
-                "Competing authored canonical relationship aliases",
-            ));
-        }
         let ty = text(value, "relationship_type");
         let cec = select_embedded_custom_definition(
             &resources[REGISTRY],

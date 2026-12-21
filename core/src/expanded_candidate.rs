@@ -651,6 +651,47 @@ mod tests {
             "{reopened:?}"
         );
 
+        let mut collision = request.clone();
+        let document = &mut collision["sources"][0]["document"];
+        document["extension_relationships"][0]["alias_id"] =
+            document["extension_entities"][0]["alias_id"].clone();
+        let validation = call("validate_authoring", collision.clone());
+        let compilation = run(collision);
+        assert!(
+            has(&validation, "canonical_alias_ownership", "Rejected")
+                && has(&compilation, "canonical_alias_ownership", "Rejected"),
+            "both paths must reject alias ownership conflicts: validation success={:?}, compilation success={:?}",
+            at(&validation, &["success"]),
+            at(&compilation, &["success"]),
+        );
+
+        let mut inconsistent_model: Json = materialized.clone();
+        let fields = inconsistent_model.as_object_mut().unwrap();
+        let records = fields
+            .get_mut("relationships")
+            .unwrap()
+            .as_array_mut()
+            .unwrap();
+        records[0].as_object_mut().unwrap().insert(
+            "alias_id".into(),
+            string(text(record, "alias_id")),
+        );
+        fields.remove("fingerprint");
+        let fingerprint = crate::materialization::digest_json(&inconsistent_model).unwrap();
+        inconsistent_model
+            .as_object_mut()
+            .unwrap()
+            .insert("fingerprint".into(), string(fingerprint));
+        let exact_request = serde_json::from_value(request.clone()).unwrap();
+        let sealed =
+            request_sources(input, at(&exact_request, &["sources"]), &exact_request).unwrap();
+        let inconsistent = expanded_normalization::Output {
+            model: inconsistent_model,
+            destinations: BTreeSet::new(),
+        };
+        let failure = expanded_bundle::compile(&q, &inconsistent, &sealed).unwrap_err();
+        assert!(failure.starts_with("Local alias XENT-10000 has competing canonical owners"));
+
         let mut revision = request.clone();
         revision["root_id"] = request["sources"][0]["document"]["id"].clone();
         revision["accepted_digest"] =
@@ -1144,6 +1185,27 @@ mod tests {
                 ),
                 ("entity/interface#/contract_reference", "Unresolved"),
             ]
+        );
+
+        let mut integrations = sources.clone();
+        integrations[2]["document"]["integration_points"] = json!([{
+            "id": "integration-point",
+            "systems": [
+                sources[1]["document"]["system"]["id"],
+                "019109a0-b1c2-7def-8a00-11223344aba1"
+            ],
+            "protocol": "example",
+            "specification": "Connect two named system occurrences."
+        }]);
+        let unsupported = call("validate_authoring", json!({"sources": integrations}));
+        assert_eq!(
+            unsupported["outcome"], "Unavailable",
+            "A representation-only placement must not qualify unimplemented typed references: {:?}",
+            unsupported["success"],
+        );
+        assert_eq!(
+            unsupported["diagnostics"][0]["semantic_key"],
+            "adr/physical-component#/integration_points"
         );
 
         let mut wrong_endpoint = sources;

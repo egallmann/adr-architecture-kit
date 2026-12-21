@@ -18,6 +18,26 @@ pub(crate) const TOPOLOGY_RELATIONSHIPS: &str =
 const PATH_MAPPING: &str = "architecture-interpretation/1.3/source-mapping-1.7-to-2.5";
 pub(crate) const RECIPE_KEY: &str = RECIPES;
 
+#[cfg(any(test, feature = "expanded-alias-candidate"))]
+pub(crate) fn validate_alias_ownership<'a>(
+    definitions: impl IntoIterator<Item = &'a Json>,
+) -> Result<(), String> {
+    let mut owners = BTreeMap::new();
+    for definition in definitions {
+        let alias = text(definition, "alias_id");
+        let id = text(definition, "id");
+        if alias.is_empty() {
+            continue;
+        }
+        if let Some(owner) = owners.insert(alias, id).filter(|owner| *owner != id) {
+            return Err(format!(
+                "Local alias {alias} has competing canonical owners {owner} and {id}"
+            ));
+        }
+    }
+    Ok(())
+}
+
 pub(crate) fn normalized_type(entity: &Json) -> Option<String> {
     Some(match text(entity, "entity_type") {
         "adr" => match text(get(entity, "canonical_source"), "source_type") {
@@ -124,6 +144,7 @@ const REFERENCES: &[(&str, &str, &str, &str)] = &[
 
 const DEFERRED_REFERENCES: &[&str] = &[
     "related_implementations",
+    "integration_points",
     #[cfg(not(any(test, feature = "expanded-alias-candidate")))]
     "extension_relationships",
     "supersedes",
@@ -223,13 +244,16 @@ pub(crate) fn reference_findings<'a>(
                 continue;
             }
             let key = format!("{ty}#/{field}");
-            if (if normalized {
+            let authored = if normalized {
                 extensions.get(&key)
             } else {
                 value.get(field)
-            })
-            .is_some()
-            {
+            };
+            // An empty integration collection contains no references to qualify.
+            if authored.is_some_and(|value| {
+                field != "integration_points"
+                    || value.as_array().is_none_or(|points| !points.is_empty())
+            }) {
                 findings.extend(Failure::one(
                     Status::Unavailable,
                     &key,
@@ -423,6 +447,13 @@ fn normalize_scope(
     #[cfg(any(test, feature = "expanded-alias-candidate"))]
     let (canonical_relationships, selections) = {
         use crate::expanded_relationships;
+        if let Err(conflict) = validate_alias_ownership(source_units.iter().map(|unit| &unit.value)) {
+            failures.extend(Failure::one(
+                Status::Rejected,
+                "canonical_alias_ownership",
+                conflict,
+            ));
+        }
         let relationships = match expanded_relationships::project(&authority, s, &source_units) {
             Ok(records) => records,
             Err(failure) => {

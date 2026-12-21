@@ -6,7 +6,7 @@ use crate::{
     expanded_candidate::PROFILE,
     expanded_normalization::{
         normalize_repository, normalized_type, project_topology, reference_findings, Output,
-        TopologyProjection, RECIPE_KEY,
+        validate_alias_ownership, TopologyProjection, RECIPE_KEY,
     },
     identity_representation::{self as identity, Inputs, SealedSources},
     materialization, object, schema_validation, string, Json,
@@ -184,6 +184,10 @@ fn read_bundle(
         return Err("repository contains outputs outside the qualified profile".into());
     }
     let entities = array(&model, "entities");
+    let canonical_relationships = array(&model, "relationships")
+        .iter()
+        .filter(|record| text(record, "record_kind") == "canonical");
+    validate_alias_ownership(entities.iter().chain(canonical_relationships))?;
     let ownership = authority
         .resources()
         .get(OWNERSHIP)
@@ -362,7 +366,6 @@ fn read_bundle(
     let mut occurrences_by_owner = BTreeMap::<&str, BTreeSet<usize>>::new();
     let mut canonical_by_owner = BTreeMap::<&str, BTreeMap<usize, &str>>::new();
     let mut canonical_ids = BTreeSet::new();
-    let mut canonical_aliases = BTreeSet::new();
     let outputs = array(&model, "relationships")
         .iter()
         .map(|record| (record, false))
@@ -412,7 +415,6 @@ fn read_bundle(
                 })
                 || entities.iter().any(|entity| text(entity, "id") == id)
                 || !canonical_ids.insert(id)
-                || !canonical_aliases.insert(text(record, "alias_id"))
                 || canonical_by_owner
                     .entry(owner)
                     .or_default()

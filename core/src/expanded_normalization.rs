@@ -144,6 +144,7 @@ const REFERENCES: &[(&str, &str, &str, &str)] = &[
 
 const DEFERRED_REFERENCES: &[&str] = &[
     "related_implementations",
+    "integration_points",
     #[cfg(not(any(test, feature = "expanded-alias-candidate")))]
     "extension_relationships",
     "supersedes",
@@ -243,13 +244,16 @@ pub(crate) fn reference_findings<'a>(
                 continue;
             }
             let key = format!("{ty}#/{field}");
-            if (if normalized {
+            let authored = if normalized {
                 extensions.get(&key)
             } else {
                 value.get(field)
-            })
-            .is_some()
-            {
+            };
+            // An empty integration collection contains no references to qualify.
+            if authored.is_some_and(|value| {
+                field != "integration_points"
+                    || value.as_array().is_none_or(|points| !points.is_empty())
+            }) {
                 findings.extend(Failure::one(
                     Status::Unavailable,
                     &key,

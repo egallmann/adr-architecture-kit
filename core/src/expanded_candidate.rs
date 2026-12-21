@@ -1187,6 +1187,27 @@ mod tests {
             ]
         );
 
+        let mut integrations = sources.clone();
+        integrations[2]["document"]["integration_points"] = json!([{
+            "id": "integration-point",
+            "systems": [
+                sources[1]["document"]["system"]["id"],
+                "019109a0-b1c2-7def-8a00-11223344aba1"
+            ],
+            "protocol": "example",
+            "specification": "Connect two named system occurrences."
+        }]);
+        let unsupported = call("validate_authoring", json!({"sources": integrations}));
+        assert_eq!(
+            unsupported["outcome"], "Unavailable",
+            "A representation-only placement must not qualify unimplemented typed references: {:?}",
+            unsupported["success"],
+        );
+        assert_eq!(
+            unsupported["diagnostics"][0]["semantic_key"],
+            "adr/physical-component#/integration_points"
+        );
+
         let mut wrong_endpoint = sources;
         wrong_endpoint[2]["document"]["implements_system"] =
             json!([wrong_endpoint[1]["document"]["id"]]);

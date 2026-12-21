@@ -108,7 +108,10 @@
             "declaring-lifecycle.adr-physical-system.evidence_expectations",
             "declaring-lifecycle.adr-physical-system.gaps",
             "declaring-lifecycle.adr-physical-system.system",
-            "declaring-lifecycle.adr-physical-system.system_boundaries"
+            "declaring-lifecycle.adr-physical-system.system_boundaries",
+            "declaring-lifecycle.adr-logical.extension_entities",
+            "declaring-lifecycle.adr-physical-component.extension_entities",
+            "declaring-lifecycle.adr-physical-system.extension_entities"
           ]
         }
       }

@@ -356,3 +356,20 @@ test("Node provider rejects ambiguous PROJECT.yaml scope before reading source i
     await assert.rejects(binding.readSourceInputs(), /Ambiguous PROJECT.yaml architecture scope/);
   }
 });
+
+test("Node reads working sources before compilation", async () => {
+  const root = await mkdtemp(resolve(tmpdir(), "adr-source-inputs-"));
+  const project = Buffer.from("architecture_documentation: {architecture_namespace: fixture}\r\n");
+  await writeFile(resolve(root, "PROJECT.yaml"), project);
+  const { readRepositorySourceInputs } = await import("../dist/node/index.js");
+  const initial = await readRepositorySourceInputs(root);
+  assert.equal(initial.architecture_namespace, "fixture");
+  assert.deepEqual(initial.project_metadata, project);
+  assert.deepEqual(initial.documents, {});
+
+  await mkdir(resolve(root, "adrs/logical"), { recursive: true });
+  const raw = Buffer.from("# source under repair\r\nalias_id: ADR-L-1\r\n");
+  await writeFile(resolve(root, "adrs/logical/ADR-L-repair.yaml"), raw);
+  assert.deepEqual((await readRepositorySourceInputs(root)).documents, { "adrs/logical/ADR-L-repair.yaml": raw });
+  await assert.rejects(readFile(resolve(root, "adrs/index/architecture-index.yaml")), { code: "ENOENT" });
+});

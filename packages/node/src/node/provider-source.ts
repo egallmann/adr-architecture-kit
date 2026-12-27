@@ -1,6 +1,7 @@
 import { lstat, readFile, readdir, realpath, stat } from "node:fs/promises";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import { isMap, isScalar, parseDocument } from "yaml";
+import { fileURLToPath } from "node:url";
 import { RepositoryError } from "../errors.js";
 
 export interface ProviderSourceInputs {
@@ -72,11 +73,16 @@ export function projectArchitectureScope(project: Uint8Array): ReadonlyMap<strin
   return scope;
 }
 
+/** Read original ADR sources from an explicit project root before compilation. */
+export async function readRepositorySourceInputs(projectRoot: string | URL): Promise<ProviderSourceInputs> {
+  return readProviderSourceInputs(projectRoot);
+}
+
 export async function readProviderSourceInputs(
-  projectRoot: string,
-  architecture_namespace: string,
+  projectRoot: string | URL,
+  expectedNamespace?: string,
 ): Promise<ProviderSourceInputs> {
-  const root = await realpath(projectRoot);
+  const root = await realpath(projectRoot instanceof URL ? fileURLToPath(projectRoot) : projectRoot);
   const projectPath = resolve(root, "PROJECT.yaml");
   await literalPath(root, projectPath);
   if (!(await stat(projectPath)).isFile()) {
@@ -84,7 +90,11 @@ export async function readProviderSourceInputs(
   }
   const project_metadata = await readFile(projectPath);
   const architecture = projectArchitectureScope(project_metadata);
-  if (architecture.get("architecture_namespace") !== architecture_namespace) {
+  const architecture_namespace = architecture.get("architecture_namespace");
+  if (!architecture_namespace) {
+    throw new RepositoryError("provider_registry.invalid", "PROJECT.yaml missing architecture_documentation.architecture_namespace");
+  }
+  if (expectedNamespace !== undefined && architecture_namespace !== expectedNamespace) {
     throw new RepositoryError("provider_registry.invalid", "Working source namespace differs from the opened provider");
   }
 

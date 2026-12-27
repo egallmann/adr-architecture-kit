@@ -37,42 +37,8 @@ class ProviderBinding:
     repository: ArchitectureRepository
 
     def read_source_inputs(self) -> ProviderSourceInputs:
-        """Read the bounded working ADR documents as original bytes."""
-        root = self.project_root.resolve()
-        project_path = _require_literal_path(root, root / "PROJECT.yaml")
-        metadata, architecture = _read_architecture_metadata(project_path)
-        if architecture.get("architecture_namespace") != self.architecture_namespace:
-            raise ArchitectureRegistryError(
-                "Working source namespace differs from the opened provider"
-            )
-
-        directory = architecture.get("adr_directory", "adrs")
-        if not isinstance(directory, str):
-            raise ArchitectureRegistryError("Invalid provider adr_directory")
-        parts = directory.rstrip("/").split("/")
-        if any(part in ("", ".", "..") or "\\" in part or ":" in part for part in parts):
-            raise ArchitectureRegistryError(
-                "Provider adr_directory must be a relative source directory"
-            )
-
-        adr_root = _require_literal_path(root, root.joinpath(*parts))
-        documents: dict[str, bytes] = {}
-        for kind in ("logical", "physical", "physical-system", "physical-component"):
-            source_dir = _require_literal_path(root, adr_root / kind)
-            try:
-                paths = [path for path in source_dir.iterdir() if path.name.endswith(".yaml")]
-            except FileNotFoundError:
-                continue
-            for path in paths:
-                source = _require_literal_path(root, path)
-                if not source.is_file():
-                    raise ArchitectureRegistryError(
-                        f"Provider source is not a regular file: {path}"
-                    )
-                documents[source.relative_to(root).as_posix()] = source.read_bytes()
-        return ProviderSourceInputs(
-            self.architecture_namespace, metadata, MappingProxyType(dict(sorted(documents.items())))
-        )
+        """Read working sources while checking the previously opened namespace."""
+        return _read_repository_source_inputs(self.project_root, self.architecture_namespace)
 
     @classmethod
     def _load(cls, key: str, root: Path) -> ProviderBinding:
@@ -179,6 +145,48 @@ class ProviderRegistry:
         return self.resolve_entity(namespace, uuid)
 
 
+def read_repository_source_inputs(project_root: str | Path) -> ProviderSourceInputs:
+    """Read original ADR sources from an explicit project root before compilation."""
+    return _read_repository_source_inputs(project_root)
+
+
+def _read_repository_source_inputs(
+    project_root: str | Path, expected_namespace: str | None = None
+) -> ProviderSourceInputs:
+    root = Path(project_root).expanduser().resolve(strict=True)
+    project_path = _require_literal_path(root, root / "PROJECT.yaml")
+    metadata, architecture = _read_architecture_metadata(project_path)
+    namespace = _architecture_namespace(architecture, project_path)
+    if expected_namespace is not None and namespace != expected_namespace:
+        raise ArchitectureRegistryError("Working source namespace differs from the opened provider")
+
+    directory = architecture.get("adr_directory", "adrs")
+    if not isinstance(directory, str):
+        raise ArchitectureRegistryError("Invalid provider adr_directory")
+    parts = directory.rstrip("/").split("/")
+    if any(part in ("", ".", "..") or "\\" in part or ":" in part for part in parts):
+        raise ArchitectureRegistryError(
+            "Provider adr_directory must be a relative source directory"
+        )
+
+    adr_root = _require_literal_path(root, root.joinpath(*parts))
+    documents: dict[str, bytes] = {}
+    for kind in ("logical", "physical", "physical-system", "physical-component"):
+        source_dir = _require_literal_path(root, adr_root / kind)
+        try:
+            paths = [path for path in source_dir.iterdir() if path.name.endswith(".yaml")]
+        except FileNotFoundError:
+            continue
+        for path in paths:
+            source = _require_literal_path(root, path)
+            if not source.is_file():
+                raise ArchitectureRegistryError(f"Provider source is not a regular file: {path}")
+            documents[source.relative_to(root).as_posix()] = source.read_bytes()
+    return ProviderSourceInputs(
+        namespace, metadata, MappingProxyType(dict(sorted(documents.items())))
+    )
+
+
 def _require_literal_path(root: Path, path: Path) -> Path:
     try:
         resolved = ensure_within_scope(root, path)
@@ -250,6 +258,10 @@ def _read_architecture_metadata(project_path: Path) -> tuple[bytes, Mapping[str,
 def _load_architecture_namespace(project_root: Path) -> str:
     project_path = project_root / "PROJECT.yaml"
     _, architecture = _read_architecture_metadata(project_path)
+    return _architecture_namespace(architecture, project_path)
+
+
+def _architecture_namespace(architecture: Mapping[str, str], project_path: Path) -> str:
     namespace = architecture.get("architecture_namespace")
     if not isinstance(namespace, str) or not namespace:
         raise ArchitectureRegistryError(

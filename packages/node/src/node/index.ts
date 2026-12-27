@@ -1,3 +1,4 @@
+export { readRepositorySourceInputs, type ProviderSourceInputs } from "./provider-source.js";
 export { openRepository, type ArchitectureRepository } from "./repository.js";
 export { semanticCoreCapabilities, supportsSemanticCoreOperation } from "./protocol.js";
 export {

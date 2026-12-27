@@ -16,7 +16,11 @@ from adr_kit.identity import (
     entity_fingerprint,
     uuidv7_created_at,
 )
-from adr_kit.repository import ArchitectureRegistryError, ProviderRegistry
+from adr_kit.repository import (
+    ArchitectureRegistryError,
+    ProviderRegistry,
+    read_repository_source_inputs,
+)
 
 UUID_A = "019109a0-b1c2-7def-8a00-112233445566"
 UUID_B = "019109a0-c3d4-7e56-8b00-ffeeddccbbaa"
@@ -291,3 +295,21 @@ def test_public_provider_rejects_ambiguous_project_scope(tmp_path: Path) -> None
         assert "Ambiguous PROJECT.yaml architecture scope" in str(error.value.__cause__)
         with pytest.raises(ArchitectureRegistryError, match="Ambiguous PROJECT.yaml"):
             binding.read_source_inputs()
+
+
+def test_acquire_inputs_before_a_repository_has_any_compiled_artifacts(tmp_path: Path) -> None:
+    project = b"architecture_documentation: {architecture_namespace: fixture}\r\n"
+    (tmp_path / "PROJECT.yaml").write_bytes(project)
+    initial = read_repository_source_inputs(tmp_path)
+    assert initial.architecture_namespace == "fixture"
+    assert initial.project_metadata == project
+    assert not initial.documents
+
+    logical = tmp_path / "adrs" / "logical"
+    logical.mkdir(parents=True)
+    raw = b"# source under repair\r\nalias_id: ADR-L-1\r\n"
+    (logical / "ADR-L-repair.yaml").write_bytes(raw)
+    assert read_repository_source_inputs(tmp_path).documents == {
+        "adrs/logical/ADR-L-repair.yaml": raw
+    }
+    assert not (tmp_path / "adrs" / "index").exists()

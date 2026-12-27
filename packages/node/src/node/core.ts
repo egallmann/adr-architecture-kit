@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { ContractValidationError, RepositoryError } from "../errors.js";
 import { openRepository } from "./repository.js";
+import { readProviderSourceInputs, type ProviderSourceInputs } from "./provider-source.js";
 import { parse } from "yaml";
 import { packageVersion } from "../generated/package-metadata.js";
 import { SEMANTIC_CORE_PROTOCOL_VERSIONS, validateSemanticCoreProtocol } from "./protocol.js";
@@ -61,7 +62,13 @@ export interface ArchitectureValidationResult {
   readonly warning_count: number;
   readonly diagnostics: readonly ProjectMetadataValidationDiagnostic[];
 }
-export interface ProviderBinding { readonly workspace_key: string; readonly architecture_namespace: string; readonly project_root: string; readonly repository: Awaited<ReturnType<typeof openRepository>>; }
+export interface ProviderBinding {
+  readonly workspace_key: string;
+  readonly architecture_namespace: string;
+  readonly project_root: string;
+  readonly repository: Awaited<ReturnType<typeof openRepository>>;
+  readSourceInputs(): Promise<ProviderSourceInputs>;
+}
 export interface ProviderRegistry { readonly bindings: readonly ProviderBinding[]; getRepository(workspaceKey: string): ProviderBinding["repository"]; getRepositoryByNamespace(namespace: string): ProviderBinding["repository"]; }
 
 interface CoreExports {
@@ -237,7 +244,14 @@ export async function openProviderRegistry(workspaceRoots: Readonly<Record<strin
       throw new RepositoryError("provider_registry.invalid",
         "PROJECT.yaml and compiled architecture index disagree on architecture_namespace");
     }
-    bindings.push({ workspace_key, architecture_namespace: namespace, project_root: repository.projectRoot, repository });
+    const architecture_namespace = namespace;
+    bindings.push({
+      workspace_key,
+      architecture_namespace,
+      project_root: repository.projectRoot,
+      repository,
+      readSourceInputs: () => readProviderSourceInputs(repository.projectRoot, architecture_namespace),
+    });
   }
   const core = await executeValidatedSemanticCoreRequest({
     core_contract_version: "1.0",

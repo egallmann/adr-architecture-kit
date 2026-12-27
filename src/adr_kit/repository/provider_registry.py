@@ -8,6 +8,8 @@ from types import MappingProxyType
 from typing import Mapping, cast
 
 import yaml
+from yaml.events import AliasEvent
+from yaml.nodes import MappingNode, Node, ScalarNode
 
 from ..decorators import implements_adr
 from ..identity import UUIDV7_PATTERN, derive_entity_uri, validate_uuidv7
@@ -191,20 +193,56 @@ def _require_literal_path(root: Path, path: Path) -> Path:
     return resolved
 
 
-def _read_architecture_metadata(project_path: Path) -> tuple[bytes, Mapping[str, object]]:
+_YAML_STRING = "tag:yaml.org,2002:str"
+_YAML_MAPPING = "tag:yaml.org,2002:map"
+_SCOPE_ERROR = "Ambiguous PROJECT.yaml architecture scope"
+
+
+class _ProjectScopeLoader(yaml.SafeLoader):
+    def compose_node(self, parent: Node | None, index: int) -> Node | None:
+        # Retain an alias marker before PyYAML replaces it with the anchor's node.
+        alias = self.check_event(AliasEvent)
+        node = super().compose_node(parent, index)
+        return ScalarNode("!alias", "") if alias else node
+
+
+def _literal_mapping(node: Node | None) -> Mapping[str, Node]:
+    if not isinstance(node, MappingNode) or node.tag != _YAML_MAPPING:
+        raise ArchitectureRegistryError(_SCOPE_ERROR)
+    entries: dict[str, Node] = {}
+    for key, value in node.value:
+        if (
+            not isinstance(key, ScalarNode)
+            or key.tag != _YAML_STRING
+            or key.value == "<<"
+            or key.value in entries
+        ):
+            raise ArchitectureRegistryError(_SCOPE_ERROR)
+        entries[key.value] = value
+    return entries
+
+
+def _read_architecture_metadata(project_path: Path) -> tuple[bytes, Mapping[str, str]]:
     if not project_path.is_file():
         raise ArchitectureRegistryError(
             f"PROJECT.yaml missing for provider root: {project_path.parent}"
         )
     try:
         raw = project_path.read_bytes()
-        data = yaml.safe_load(raw.decode("utf-8")) or {}
-    except Exception as exc:
-        raise ArchitectureRegistryError(
-            f"Failed to read PROJECT.yaml at {project_path}: {exc}"
-        ) from exc
-    architecture = data.get("architecture_documentation") if isinstance(data, dict) else None
-    return raw, architecture if isinstance(architecture, dict) else {}
+        document = yaml.compose(raw.decode("utf-8"), Loader=_ProjectScopeLoader)
+    except (OSError, UnicodeError, yaml.YAMLError) as exc:
+        raise ArchitectureRegistryError(_SCOPE_ERROR) from exc
+    architecture = _literal_mapping(document).get("architecture_documentation")
+    if architecture is None:
+        return raw, {}
+    scope: dict[str, str] = {}
+    for key, value in _literal_mapping(architecture).items():
+        if key not in ("architecture_namespace", "adr_directory"):
+            continue
+        if not isinstance(value, ScalarNode) or value.tag != _YAML_STRING:
+            raise ArchitectureRegistryError(_SCOPE_ERROR)
+        scope[key] = value.value
+    return raw, scope
 
 
 def _load_architecture_namespace(project_root: Path) -> str:

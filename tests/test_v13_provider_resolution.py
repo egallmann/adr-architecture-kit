@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -270,3 +271,23 @@ def test_public_provider_reads_exact_bounded_source_inputs(tmp_path: Path) -> No
     project.write_bytes(metadata.replace(b"fixture", b"other"))
     with pytest.raises(ArchitectureRegistryError, match="namespace differs"):
         binding.read_source_inputs()
+
+
+def test_public_provider_rejects_ambiguous_project_scope(tmp_path: Path) -> None:
+    root = tmp_path / "provider"
+    _write_provider(
+        root,
+        namespace="fixture",
+        entities=[_entity("fixture", UUID_A, "CAP-0001", "example-capability")],
+    )
+    binding = open_provider_registry({"fixture": root}).list_providers()[0]
+    cases = json.loads(
+        (Path(__file__).parent / "fixtures/provider-project-scope-ambiguity.json").read_bytes()
+    )
+    for metadata in cases.values():
+        (root / "PROJECT.yaml").write_text(metadata, encoding="utf-8")
+        with pytest.raises(RepositoryError) as error:
+            open_provider_registry({"fixture": root})
+        assert "Ambiguous PROJECT.yaml architecture scope" in str(error.value.__cause__)
+        with pytest.raises(ArchitectureRegistryError, match="Ambiguous PROJECT.yaml"):
+            binding.read_source_inputs()

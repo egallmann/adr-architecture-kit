@@ -1,6 +1,6 @@
 import { lstat, readFile, readdir, realpath, stat } from "node:fs/promises";
 import { isAbsolute, relative, resolve, sep } from "node:path";
-import { parse } from "yaml";
+import { isMap, isScalar, parseDocument } from "yaml";
 import { RepositoryError } from "../errors.js";
 
 export interface ProviderSourceInputs {
@@ -39,6 +39,39 @@ async function literalPath(root: string, path: string, optional = false): Promis
   }
 }
 
+const scopeError = () => new RepositoryError("provider_registry.invalid", "Ambiguous PROJECT.yaml architecture scope");
+
+function literalMapping(node: unknown): Map<string, unknown> {
+  if (!isMap(node) || (node.tag && node.tag !== "tag:yaml.org,2002:map")) throw scopeError();
+  const entries = new Map<string, unknown>();
+  for (const { key, value } of node.items) {
+    if (!isScalar(key) || typeof key.value !== "string" || key.value === "<<" || entries.has(key.value)) {
+      throw scopeError();
+    }
+    entries.set(key.value, value);
+  }
+  return entries;
+}
+
+export function projectArchitectureScope(project: Uint8Array): ReadonlyMap<string, string> {
+  const document = parseDocument(new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(project), {
+    schema: "yaml-1.1",
+    merge: false,
+  });
+  if (document.errors.length) throw scopeError();
+  const architecture = literalMapping(document.contents).get("architecture_documentation");
+  const scope = new Map<string, string>();
+  if (architecture === undefined) return scope;
+  for (const [key, value] of literalMapping(architecture)) {
+    if (key !== "architecture_namespace" && key !== "adr_directory") continue;
+    if (!isScalar(value) || typeof value.value !== "string" || (value.tag && value.tag !== "tag:yaml.org,2002:str")) {
+      throw scopeError();
+    }
+    scope.set(key, value.value);
+  }
+  return scope;
+}
+
 export async function readProviderSourceInputs(
   projectRoot: string,
   architecture_namespace: string,
@@ -50,13 +83,13 @@ export async function readProviderSourceInputs(
     throw new RepositoryError("provider_registry.invalid", "PROJECT.yaml must be a regular source file");
   }
   const project_metadata = await readFile(projectPath);
-  const architecture = parse(new TextDecoder("utf-8", { fatal: true }).decode(project_metadata))?.architecture_documentation;
-  if (architecture?.architecture_namespace !== architecture_namespace) {
+  const architecture = projectArchitectureScope(project_metadata);
+  if (architecture.get("architecture_namespace") !== architecture_namespace) {
     throw new RepositoryError("provider_registry.invalid", "Working source namespace differs from the opened provider");
   }
 
-  const directory: unknown = architecture.adr_directory === undefined ? "adrs" : architecture.adr_directory;
-  const parts = typeof directory === "string" ? directory.replace(/\/+$/u, "").split("/") : [];
+  const directory = architecture.get("adr_directory") ?? "adrs";
+  const parts = directory.replace(/\/+$/u, "").split("/");
   if (!parts.length || parts.some(part => !part || part === "." || part === ".." || /[\\:]/u.test(part))) {
     throw new RepositoryError("provider_registry.invalid", "Provider adr_directory must be a relative source directory");
   }

@@ -342,3 +342,17 @@ test("Node provider reads exact scoped source bytes through the ordinary registr
   await writeFile(project, metadata.toString().replace("fixture", "other"));
   await assert.rejects(binding.readSourceInputs(), /namespace differs/);
 });
+
+test("Node provider rejects ambiguous PROJECT.yaml scope before reading source inputs", async () => {
+  const root = await fixtureRepository();
+  const project = resolve(root, "PROJECT.yaml");
+  await writeFile(project, "architecture_documentation: {architecture_namespace: fixture}\n");
+  const ordinary = await import("../dist/node/index.js");
+  const [binding] = (await ordinary.openProviderRegistry({ fixture: root })).bindings;
+  const cases = JSON.parse(await readFile(resolve("../../tests/fixtures/provider-project-scope-ambiguity.json"), "utf8"));
+  for (const metadata of Object.values(cases)) {
+    await writeFile(project, metadata);
+    await assert.rejects(ordinary.openProviderRegistry({ fixture: root }), /Ambiguous PROJECT.yaml architecture scope/);
+    await assert.rejects(binding.readSourceInputs(), /Ambiguous PROJECT.yaml architecture scope/);
+  }
+});

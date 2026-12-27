@@ -40,14 +40,18 @@ class ProviderBinding:
         project_path = _require_literal_path(root, root / "PROJECT.yaml")
         metadata, architecture = _read_architecture_metadata(project_path)
         if architecture.get("architecture_namespace") != self.architecture_namespace:
-            raise ArchitectureRegistryError("Working source namespace differs from the opened provider")
+            raise ArchitectureRegistryError(
+                "Working source namespace differs from the opened provider"
+            )
 
         directory = architecture.get("adr_directory", "adrs")
         if not isinstance(directory, str):
             raise ArchitectureRegistryError("Invalid provider adr_directory")
         parts = directory.rstrip("/").split("/")
         if any(part in ("", ".", "..") or "\\" in part or ":" in part for part in parts):
-            raise ArchitectureRegistryError("Provider adr_directory must be a relative source directory")
+            raise ArchitectureRegistryError(
+                "Provider adr_directory must be a relative source directory"
+            )
 
         adr_root = _require_literal_path(root, root.joinpath(*parts))
         documents: dict[str, bytes] = {}
@@ -60,7 +64,9 @@ class ProviderBinding:
             for path in paths:
                 source = _require_literal_path(root, path)
                 if not source.is_file():
-                    raise ArchitectureRegistryError(f"Provider source is not a regular file: {path}")
+                    raise ArchitectureRegistryError(
+                        f"Provider source is not a regular file: {path}"
+                    )
                 documents[source.relative_to(root).as_posix()] = source.read_bytes()
         return ProviderSourceInputs(
             self.architecture_namespace, metadata, MappingProxyType(dict(sorted(documents.items())))
@@ -175,15 +181,21 @@ def _require_literal_path(root: Path, path: Path) -> Path:
     try:
         resolved = ensure_within_scope(root, path)
     except (ValueError, OSError, RuntimeError) as exc:
-        raise ArchitectureRegistryError(f"Provider source path must stay in its scope: {path}") from exc
+        raise ArchitectureRegistryError(
+            f"Provider source path must stay in its scope: {path}"
+        ) from exc
     if resolved.as_posix() != path.as_posix():
-        raise ArchitectureRegistryError(f"Provider source path must have one literal locator: {path}")
+        raise ArchitectureRegistryError(
+            f"Provider source path must have one literal locator: {path}"
+        )
     return resolved
 
 
 def _read_architecture_metadata(project_path: Path) -> tuple[bytes, Mapping[str, object]]:
     if not project_path.is_file():
-        raise ArchitectureRegistryError(f"PROJECT.yaml missing for provider root: {project_path.parent}")
+        raise ArchitectureRegistryError(
+            f"PROJECT.yaml missing for provider root: {project_path.parent}"
+        )
     try:
         raw = project_path.read_bytes()
         data = yaml.safe_load(raw.decode("utf-8")) or {}

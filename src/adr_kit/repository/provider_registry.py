@@ -199,10 +199,12 @@ _SCOPE_ERROR = "Ambiguous PROJECT.yaml architecture scope"
 
 
 class _ProjectScopeLoader(yaml.SafeLoader):
-    def compose_node(self, parent: Node | None, index: int) -> Node | None:
+    def compose_node(self, parent: Node | None, index: Node | int | None) -> Node:
         # Retain an alias marker before PyYAML replaces it with the anchor's node.
         alias = self.check_event(AliasEvent)
-        node = super().compose_node(parent, index)
+        # Older PyYAML type stubs only listed a numeric sequence index.
+        node = super().compose_node(parent, cast(int, index))
+        assert node is not None
         return ScalarNode("!alias", "") if alias else node
 
 

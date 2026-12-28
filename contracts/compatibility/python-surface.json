@@ -323,9 +323,7 @@
     "ContractBundleView",
     "EntityAliasRecord",
     "ProviderBinding",
-    "ProviderRegistry",
-    "ProviderSourceInputs",
-    "read_repository_source_inputs"
+    "ProviderRegistry"
   ],
   "adr_kit.validators": [
     "ADRValidator",

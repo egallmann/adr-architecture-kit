@@ -6,12 +6,7 @@ from .architecture_repository import (
     ContractBundleView,
     EntityAliasRecord,
 )
-from .provider_registry import (
-    ProviderBinding,
-    ProviderRegistry,
-    ProviderSourceInputs,
-    read_repository_source_inputs,
-)
+from .provider_registry import ProviderBinding, ProviderRegistry
 
 __all__ = [
     "ArchitectureRegistryError",
@@ -20,6 +15,4 @@ __all__ = [
     "EntityAliasRecord",
     "ProviderBinding",
     "ProviderRegistry",
-    "ProviderSourceInputs",
-    "read_repository_source_inputs",
 ]

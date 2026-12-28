@@ -94,6 +94,11 @@ class ProviderRegistry:
             bindings.append(ProviderBinding._load(key, root))
         return cls(tuple(bindings))
 
+    @staticmethod
+    def read_source_inputs(project_root: str | Path) -> ProviderSourceInputs:
+        """Read original ADR sources from an explicit project root before compilation."""
+        return _read_repository_source_inputs(project_root)
+
     def list_providers(self) -> tuple[ProviderBinding, ...]:
         """Return deterministic provider bindings."""
 
@@ -143,11 +148,6 @@ class ProviderRegistry:
 
         namespace, uuid = _parse_entity_uri(uri)
         return self.resolve_entity(namespace, uuid)
-
-
-def read_repository_source_inputs(project_root: str | Path) -> ProviderSourceInputs:
-    """Read original ADR sources from an explicit project root before compilation."""
-    return _read_repository_source_inputs(project_root)
 
 
 def _read_repository_source_inputs(

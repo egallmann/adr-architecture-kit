@@ -1,4 +1,5 @@
-import { lstat, readFile, readdir, realpath, stat } from "node:fs/promises";
+import { constants } from "node:fs";
+import { lstat, open, readdir, realpath } from "node:fs/promises";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import { isMap, isScalar, parseDocument } from "yaml";
 import { fileURLToPath } from "node:url";
@@ -42,6 +43,34 @@ async function literalPath(root: string, path: string, optional = false): Promis
 
 const scopeError = () => new RepositoryError("provider_registry.invalid", "Ambiguous PROJECT.yaml architecture scope");
 
+async function readLiteralSource(root: string, path: string): Promise<Uint8Array> {
+  const flags = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0);
+  const file = await open(path, flags);
+  try {
+    const original = await file.stat({ bigint: true });
+    const verify = async () => {
+      await literalPath(root, path);
+      const current = await lstat(path, { bigint: true });
+      if (!current.isFile() || !original.isFile() || current.dev !== original.dev ||
+          current.ino !== original.ino || current.size !== original.size ||
+          current.mtimeNs !== original.mtimeNs || current.ctimeNs !== original.ctimeNs) {
+        throw new RepositoryError("provider_registry.invalid", "Provider source changed or is not a regular file: " + path);
+      }
+    };
+    await verify();
+    const bytes = await file.readFile();
+    await verify();
+    return bytes;
+  } finally {
+    await file.close();
+  }
+}
+
+export async function readProviderProject(root: string): Promise<Uint8Array> {
+  const canonical = await realpath(root);
+  return readLiteralSource(canonical, resolve(canonical, "PROJECT.yaml"));
+}
+
 function literalMapping(node: unknown): Map<string, unknown> {
   if (!isMap(node) || (node.tag && node.tag !== "tag:yaml.org,2002:map")) throw scopeError();
   const entries = new Map<string, unknown>();
@@ -84,11 +113,7 @@ export async function readProviderSourceInputs(
 ): Promise<ProviderSourceInputs> {
   const root = await realpath(projectRoot instanceof URL ? fileURLToPath(projectRoot) : projectRoot);
   const projectPath = resolve(root, "PROJECT.yaml");
-  await literalPath(root, projectPath);
-  if (!(await stat(projectPath)).isFile()) {
-    throw new RepositoryError("provider_registry.invalid", "PROJECT.yaml must be a regular source file");
-  }
-  const project_metadata = await readFile(projectPath);
+  const project_metadata = await readLiteralSource(root, projectPath);
   const architecture = projectArchitectureScope(project_metadata);
   const architecture_namespace = architecture.get("architecture_namespace");
   if (!architecture_namespace) {
@@ -113,11 +138,7 @@ export async function readProviderSourceInputs(
     for (const name of await readdir(sourceDir)) {
       if (!name.endsWith(".yaml")) continue;
       const path = resolve(sourceDir, name);
-      await literalPath(root, path);
-      if (!(await stat(path)).isFile()) {
-        throw new RepositoryError("provider_registry.invalid", "Provider source is not a regular file: " + path);
-      }
-      entries.push([relative(root, path).split(sep).join("/"), await readFile(path)]);
+      entries.push([relative(root, path).split(sep).join("/"), await readLiteralSource(root, path)]);
     }
   }
   entries.sort(([left], [right]) => Buffer.compare(Buffer.from(left), Buffer.from(right)));

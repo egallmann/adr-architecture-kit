@@ -265,6 +265,11 @@ def test_public_provider_reads_exact_bounded_source_inputs(tmp_path: Path) -> No
     (logical / "ADR-L-0002.yaml").write_bytes(authored + b"# external edit\n")
     assert binding.read_source_inputs().documents["records/logical/ADR-L-0002.yaml"] != authored
     assert first.documents["records/logical/ADR-L-0002.yaml"] == authored
+    directory_source = logical / "ADR-L-0003.yaml"
+    directory_source.mkdir()
+    with pytest.raises((ArchitectureRegistryError, OSError)):
+        binding.read_source_inputs()
+    directory_source.rmdir()
     project.write_bytes(metadata.replace(b"records/", b"../outside/"))
     with pytest.raises(ArchitectureRegistryError, match="relative source directory"):
         binding.read_source_inputs()

@@ -1,0 +1,9 @@
+{
+  "duplicate_namespace": "architecture_documentation:\n  architecture_namespace: other\n  architecture_namespace: fixture\n",
+  "duplicate_equal_directory": "architecture_documentation:\n  architecture_namespace: fixture\n  adr_directory: adrs/\n  adr_directory: adrs/\n",
+  "duplicate_architecture_scope": "architecture_documentation: {architecture_namespace: other}\narchitecture_documentation: {architecture_namespace: fixture}\n",
+  "merged_directory": "defaults: &base {adr_directory: adrs/}\narchitecture_documentation:\n  <<: *base\n  architecture_namespace: fixture\n",
+  "aliased_scope": "defaults: &base {architecture_namespace: fixture, adr_directory: adrs/}\narchitecture_documentation: *base\n",
+  "aliased_namespace": "name: &name fixture\narchitecture_documentation: {architecture_namespace: *name}\n",
+  "aliased_directory": "directory: &dir adrs/\narchitecture_documentation: {architecture_namespace: fixture, adr_directory: *dir}\n"
+}

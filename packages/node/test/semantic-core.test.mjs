@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rmdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { executeSemanticCoreRequest, openProviderRegistry, validateArchitectureFacts, validateArchitectureReferences, validateContract, validateProjectMetadata } from "../dist/node/core.js";
@@ -337,6 +337,10 @@ test("Node provider reads exact scoped source bytes through the ordinary registr
   await writeFile(resolve(logical, "ADR-L-0002.yaml"), Buffer.concat([authored, Buffer.from("# external edit\n")]));
   assert.notDeepEqual((await binding.readSourceInputs()).documents["records/logical/ADR-L-0002.yaml"], authored);
   assert.deepEqual(first.documents["records/logical/ADR-L-0002.yaml"], authored);
+  const directorySource = resolve(logical, "ADR-L-0003.yaml");
+  await mkdir(directorySource);
+  await assert.rejects(binding.readSourceInputs());
+  await rmdir(directorySource);
   await writeFile(project, metadata.toString().replace("records/", "../outside/"));
   await assert.rejects(binding.readSourceInputs(), /relative source directory/);
   await writeFile(project, metadata.toString().replace("fixture", "other"));

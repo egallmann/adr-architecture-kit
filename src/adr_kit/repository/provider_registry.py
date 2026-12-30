@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+import stat
 from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
@@ -39,8 +41,7 @@ class ProviderBinding:
     def read_source_inputs(self) -> ProviderSourceInputs:
         """Read the bounded working ADR documents as original bytes."""
         root = self.project_root.resolve()
-        project_path = _require_literal_path(root, root / "PROJECT.yaml")
-        metadata, architecture = _read_architecture_metadata(project_path)
+        metadata, architecture = _read_architecture_metadata(root)
         if architecture.get("architecture_namespace") != self.architecture_namespace:
             raise ArchitectureRegistryError(
                 "Working source namespace differs from the opened provider"
@@ -64,12 +65,7 @@ class ProviderBinding:
             except FileNotFoundError:
                 continue
             for path in paths:
-                source = _require_literal_path(root, path)
-                if not source.is_file():
-                    raise ArchitectureRegistryError(
-                        f"Provider source is not a regular file: {path}"
-                    )
-                documents[source.relative_to(root).as_posix()] = source.read_bytes()
+                documents[path.relative_to(root).as_posix()] = _read_literal_source(root, path)
         return ProviderSourceInputs(
             self.architecture_namespace, metadata, MappingProxyType(dict(sorted(documents.items())))
         )
@@ -193,6 +189,38 @@ def _require_literal_path(root: Path, path: Path) -> Path:
     return resolved
 
 
+def _read_literal_source(root: Path, path: Path) -> bytes:
+    flags = (
+        os.O_RDONLY
+        | getattr(os, "O_BINARY", 0)
+        | getattr(os, "O_NOFOLLOW", 0)
+        | getattr(os, "O_NONBLOCK", 0)
+    )
+    with os.fdopen(os.open(path, flags), "rb") as source:
+        original = os.fstat(source.fileno())
+
+        def verified_path_stat() -> os.stat_result:
+            current = _require_literal_path(root, path).lstat()
+            if (
+                not stat.S_ISREG(original.st_mode)
+                or not stat.S_ISREG(current.st_mode)
+                or not os.path.samestat(original, current)
+                or current.st_size != original.st_size
+                or current.st_mtime_ns != original.st_mtime_ns
+            ):
+                raise ArchitectureRegistryError(
+                    f"Provider source changed or is not a regular file: {path}"
+                )
+            return current
+
+        before = verified_path_stat()
+        raw = source.read()
+        after = verified_path_stat()
+        if before.st_ctime_ns != after.st_ctime_ns or len(raw) != original.st_size:
+            raise ArchitectureRegistryError(f"Provider source changed during acquisition: {path}")
+        return raw
+
+
 _YAML_STRING = "tag:yaml.org,2002:str"
 _YAML_MAPPING = "tag:yaml.org,2002:map"
 _SCOPE_ERROR = "Ambiguous PROJECT.yaml architecture scope"
@@ -224,15 +252,16 @@ def _literal_mapping(node: Node | None) -> Mapping[str, Node]:
     return entries
 
 
-def _read_architecture_metadata(project_path: Path) -> tuple[bytes, Mapping[str, str]]:
-    if not project_path.is_file():
-        raise ArchitectureRegistryError(
-            f"PROJECT.yaml missing for provider root: {project_path.parent}"
-        )
+def _read_architecture_metadata(root: Path) -> tuple[bytes, Mapping[str, str]]:
     try:
-        raw = project_path.read_bytes()
+        raw = _read_literal_source(root, root / "PROJECT.yaml")
+    except FileNotFoundError as exc:
+        raise ArchitectureRegistryError(f"PROJECT.yaml missing for provider root: {root}") from exc
+    except OSError as exc:
+        raise ArchitectureRegistryError(f"Cannot read literal PROJECT.yaml: {root}") from exc
+    try:
         document = yaml.compose(raw.decode("utf-8"), Loader=_ProjectScopeLoader)
-    except (OSError, UnicodeError, yaml.YAMLError) as exc:
+    except (UnicodeError, yaml.YAMLError) as exc:
         raise ArchitectureRegistryError(_SCOPE_ERROR) from exc
     architecture = _literal_mapping(document).get("architecture_documentation")
     if architecture is None:
@@ -249,7 +278,7 @@ def _read_architecture_metadata(project_path: Path) -> tuple[bytes, Mapping[str,
 
 def _load_architecture_namespace(project_root: Path) -> str:
     project_path = project_root / "PROJECT.yaml"
-    _, architecture = _read_architecture_metadata(project_path)
+    _, architecture = _read_architecture_metadata(project_root)
     namespace = architecture.get("architecture_namespace")
     if not isinstance(namespace, str) or not namespace:
         raise ArchitectureRegistryError(

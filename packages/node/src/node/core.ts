@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { ContractValidationError, RepositoryError } from "../errors.js";
 import { openRepository } from "./repository.js";
+import { projectArchitectureScope, readProviderProject, readProviderSourceInputs, type ProviderSourceInputs } from "./provider-source.js";
 import { parse } from "yaml";
 import { packageVersion } from "../generated/package-metadata.js";
 import { SEMANTIC_CORE_PROTOCOL_VERSIONS, validateSemanticCoreProtocol } from "./protocol.js";
@@ -61,7 +62,13 @@ export interface ArchitectureValidationResult {
   readonly warning_count: number;
   readonly diagnostics: readonly ProjectMetadataValidationDiagnostic[];
 }
-export interface ProviderBinding { readonly workspace_key: string; readonly architecture_namespace: string; readonly project_root: string; readonly repository: Awaited<ReturnType<typeof openRepository>>; }
+export interface ProviderBinding {
+  readonly workspace_key: string;
+  readonly architecture_namespace: string;
+  readonly project_root: string;
+  readonly repository: Awaited<ReturnType<typeof openRepository>>;
+  readSourceInputs(): Promise<ProviderSourceInputs>;
+}
 export interface ProviderRegistry { readonly bindings: readonly ProviderBinding[]; getRepository(workspaceKey: string): ProviderBinding["repository"]; getRepositoryByNamespace(namespace: string): ProviderBinding["repository"]; }
 
 interface CoreExports {
@@ -223,13 +230,8 @@ export async function openProviderRegistry(workspaceRoots: Readonly<Record<strin
     const root = workspaceRoots[workspace_key];
     if (root === undefined) throw new RepositoryError("provider_registry.invalid", `Missing workspace root: ${workspace_key}`);
     const repository = await openRepository(root);
-    let namespace: unknown;
-    try {
-      const project = parse(await readFile(resolve(repository.projectRoot, "PROJECT.yaml"), "utf8"));
-      namespace = project?.architecture_documentation?.architecture_namespace;
-    } catch {
-      throw new RepositoryError("provider_registry.invalid", "Could not read provider PROJECT.yaml");
-    }
+    const project = await readProviderProject(repository.projectRoot);
+    const namespace = projectArchitectureScope(project).get("architecture_namespace");
     if (typeof namespace !== "string" || !namespace) {
       throw new RepositoryError("provider_registry.invalid", "PROJECT.yaml missing architecture_documentation.architecture_namespace");
     }
@@ -237,7 +239,14 @@ export async function openProviderRegistry(workspaceRoots: Readonly<Record<strin
       throw new RepositoryError("provider_registry.invalid",
         "PROJECT.yaml and compiled architecture index disagree on architecture_namespace");
     }
-    bindings.push({ workspace_key, architecture_namespace: namespace, project_root: repository.projectRoot, repository });
+    const architecture_namespace = namespace;
+    bindings.push({
+      workspace_key,
+      architecture_namespace,
+      project_root: repository.projectRoot,
+      repository,
+      readSourceInputs: () => readProviderSourceInputs(repository.projectRoot, architecture_namespace),
+    });
   }
   const core = await executeValidatedSemanticCoreRequest({
     core_contract_version: "1.0",

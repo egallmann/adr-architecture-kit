@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rmdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { executeSemanticCoreRequest, openProviderRegistry, validateArchitectureFacts, validateArchitectureReferences, validateContract, validateProjectMetadata } from "../dist/node/core.js";
@@ -310,4 +310,53 @@ test("Node provider registry requires consistent authored and compiled namespace
 
   await writeFile(project, "architecture_documentation:\n  architecture_namespace: mismatch\n", "utf8");
   await assert.rejects(openProviderRegistry({ fixture: root }), /compiled architecture index disagree/);
+});
+
+test("Node provider reads exact scoped source bytes through the ordinary registry", async () => {
+  const root = await fixtureRepository();
+  const project = resolve(root, "PROJECT.yaml");
+  const metadata = Buffer.from("# layout\r\narchitecture_documentation:\r\n  architecture_namespace: fixture\r\n  adr_directory: records/\r\n");
+  await writeFile(project, metadata);
+  const logical = resolve(root, "records/logical");
+  await mkdir(logical, { recursive: true });
+  const authored = Buffer.from("# authored comment\r\nadr_type: logical\r\ntitle: 'Preserve my bytes'\r\n");
+  await writeFile(resolve(logical, "ADR-L-0002.yaml"), authored);
+  await writeFile(resolve(logical, "ADR-L-0001.yaml"), "---\n{}\n");
+  await writeFile(resolve(root, "records/derived.yaml"), "not an ADR source\n");
+  const ordinary = await import("../dist/node/index.js");
+  const [binding] = (await ordinary.openProviderRegistry({ fixture: root })).bindings;
+  const first = await binding.readSourceInputs();
+  assert.equal(first.architecture_namespace, "fixture");
+  assert.deepEqual(first.project_metadata, metadata);
+  assert.deepEqual(Object.keys(first.documents), [
+    "records/logical/ADR-L-0001.yaml",
+    "records/logical/ADR-L-0002.yaml",
+  ]);
+  assert.deepEqual(first.documents["records/logical/ADR-L-0002.yaml"], authored);
+  assert.deepEqual(await binding.readSourceInputs(), first);
+  await writeFile(resolve(logical, "ADR-L-0002.yaml"), Buffer.concat([authored, Buffer.from("# external edit\n")]));
+  assert.notDeepEqual((await binding.readSourceInputs()).documents["records/logical/ADR-L-0002.yaml"], authored);
+  assert.deepEqual(first.documents["records/logical/ADR-L-0002.yaml"], authored);
+  const directorySource = resolve(logical, "ADR-L-0003.yaml");
+  await mkdir(directorySource);
+  await assert.rejects(binding.readSourceInputs());
+  await rmdir(directorySource);
+  await writeFile(project, metadata.toString().replace("records/", "../outside/"));
+  await assert.rejects(binding.readSourceInputs(), /relative source directory/);
+  await writeFile(project, metadata.toString().replace("fixture", "other"));
+  await assert.rejects(binding.readSourceInputs(), /namespace differs/);
+});
+
+test("Node provider rejects ambiguous PROJECT.yaml scope before reading source inputs", async () => {
+  const root = await fixtureRepository();
+  const project = resolve(root, "PROJECT.yaml");
+  await writeFile(project, "architecture_documentation: {architecture_namespace: fixture}\n");
+  const ordinary = await import("../dist/node/index.js");
+  const [binding] = (await ordinary.openProviderRegistry({ fixture: root })).bindings;
+  const cases = JSON.parse(await readFile(resolve("../../tests/fixtures/provider-project-scope-ambiguity.json"), "utf8"));
+  for (const metadata of Object.values(cases)) {
+    await writeFile(project, metadata);
+    await assert.rejects(ordinary.openProviderRegistry({ fixture: root }), /Ambiguous PROJECT.yaml architecture scope/);
+    await assert.rejects(binding.readSourceInputs(), /Ambiguous PROJECT.yaml architecture scope/);
+  }
 });

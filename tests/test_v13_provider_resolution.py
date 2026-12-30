@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -230,3 +231,68 @@ def test_public_provider_registry_rejects_inconsistent_namespaces(tmp_path: Path
     with pytest.raises(RepositoryError) as error:
         open_provider_registry({"fixture": root})
     assert "compiled architecture index disagree" in str(error.value.__cause__)
+
+
+def test_public_provider_reads_exact_bounded_source_inputs(tmp_path: Path) -> None:
+    root = tmp_path / "provider"
+    _write_provider(
+        root,
+        namespace="fixture",
+        entities=[_entity("fixture", UUID_A, "CAP-0001", "example-capability")],
+    )
+    project = root / "PROJECT.yaml"
+    metadata = (
+        b"# layout\r\narchitecture_documentation:\r\n"
+        b"  architecture_namespace: fixture\r\n  adr_directory: records/\r\n"
+    )
+    project.write_bytes(metadata)
+    logical = root / "records" / "logical"
+    logical.mkdir(parents=True)
+    authored = b"# authored comment\r\nadr_type: logical\r\ntitle: 'Preserve my bytes'\r\n"
+    (logical / "ADR-L-0002.yaml").write_bytes(authored)
+    (logical / "ADR-L-0001.yaml").write_bytes(b"---\n{}\n")
+    (root / "records" / "derived.yaml").write_bytes(b"not an ADR source\n")
+    binding = open_provider_registry({"fixture": root}).list_providers()[0]
+    first = binding.read_source_inputs()
+    assert first.architecture_namespace == "fixture"
+    assert first.project_metadata == metadata
+    assert list(first.documents) == [
+        "records/logical/ADR-L-0001.yaml",
+        "records/logical/ADR-L-0002.yaml",
+    ]
+    assert first.documents["records/logical/ADR-L-0002.yaml"] == authored
+    assert binding.read_source_inputs() == first
+    (logical / "ADR-L-0002.yaml").write_bytes(authored + b"# external edit\n")
+    assert binding.read_source_inputs().documents["records/logical/ADR-L-0002.yaml"] != authored
+    assert first.documents["records/logical/ADR-L-0002.yaml"] == authored
+    directory_source = logical / "ADR-L-0003.yaml"
+    directory_source.mkdir()
+    with pytest.raises((ArchitectureRegistryError, OSError)):
+        binding.read_source_inputs()
+    directory_source.rmdir()
+    project.write_bytes(metadata.replace(b"records/", b"../outside/"))
+    with pytest.raises(ArchitectureRegistryError, match="relative source directory"):
+        binding.read_source_inputs()
+    project.write_bytes(metadata.replace(b"fixture", b"other"))
+    with pytest.raises(ArchitectureRegistryError, match="namespace differs"):
+        binding.read_source_inputs()
+
+
+def test_public_provider_rejects_ambiguous_project_scope(tmp_path: Path) -> None:
+    root = tmp_path / "provider"
+    _write_provider(
+        root,
+        namespace="fixture",
+        entities=[_entity("fixture", UUID_A, "CAP-0001", "example-capability")],
+    )
+    binding = open_provider_registry({"fixture": root}).list_providers()[0]
+    cases = json.loads(
+        (Path(__file__).parent / "fixtures/provider-project-scope-ambiguity.json").read_bytes()
+    )
+    for metadata in cases.values():
+        (root / "PROJECT.yaml").write_text(metadata, encoding="utf-8")
+        with pytest.raises(RepositoryError) as error:
+            open_provider_registry({"fixture": root})
+        assert "Ambiguous PROJECT.yaml architecture scope" in str(error.value.__cause__)
+        with pytest.raises(ArchitectureRegistryError, match="Ambiguous PROJECT.yaml"):
+            binding.read_source_inputs()

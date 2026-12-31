@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { verifySemanticContract, validateSemanticResourceClosure } from "../dist/node/semantic-contract.js";
 import { getSemanticContract as getPackagedSemanticContract, loadSemanticResource as loadPackagedSemanticResource } from "../dist/node/semantic-contract.js";
-import { getContractForQualification as getSemanticContract, getResourceForQualification as loadSemanticResource } from "./candidate-authority-source.mjs";
+import { getContractForQualification as getSemanticContract, getResourceForHistoricalQualification as loadSemanticResource } from "./candidate-authority-source.mjs";
 
 test("AI 1.4 exact authority and complete packaged closure qualify without execution", async () => {
   const contract = getSemanticContract("architecture-interpretation", "1.4");

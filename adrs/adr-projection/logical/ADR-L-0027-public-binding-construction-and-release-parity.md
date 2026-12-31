@@ -5,8 +5,8 @@ artifact_kind: rendered_adr_markdown
 generator_id: adr-projection-markdown
 generator_version: 3
 hash_algorithm: sha256
-source_hash: ad254e05c621352872bdc74eb9f868bf3ab538f59a0f33272711508543522676
-rendered_hash: ea89b4e7da47132687b757f4e818c9f34feefe9c7395a04991c9d79785ef40d3
+source_hash: a74e2d868a3f52360d87902a9b355d461f231c2da913de38a70c0f0c20c1c52e
+rendered_hash: 492c9717cdefd14112b50e30a4d3c643b9a9d182b0a47e30da02a7d553d73c7c
 -->
 
 # ADR-L-0027: Public Binding Construction and Release Parity
@@ -114,6 +114,15 @@ shared meaning-bearing execution and returns exact projection bytes or
 semantic results. It does not traverse consumer filesystems or write
 repositories. Exact shared-capability byte parity comes from one canonical
 result rather than independent host renderers.
+
+For expanded-alias support, compilation projects the verified shared semantic
+result and records the exact profile and normalized authority needed for reopening.
+Repository consumers validate the compiled bundle against that same selection
+before exposing it. Both installed hosts qualify each advertised operation and
+its handoff. Source-only acceptance does not establish a supported expanded-alias
+route. A release that advertises expanded-alias execution requires qualification
+of the end-to-end route. ADR-L-0042 governs release qualification separately
+from the Forward Semantic Execution Completion milestone.
 
 **Traceability**
 - Related invariants: INV-0239

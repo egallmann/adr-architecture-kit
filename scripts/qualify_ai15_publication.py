@@ -26,8 +26,9 @@ from scripts.generate_semantic_contract_assets import (
     discovered_dependencies,
     relative_resource_key,
 )
-from scripts.qualify_ai13_publication import PublicationError, pointer
 from scripts.candidate_contract_assets import (
+    PublicationError,
+    pointer,
     canonical_resource,
     HISTORICAL_REVISION,
     historical_resource,
@@ -51,6 +52,39 @@ NAMES = (
 )
 NM = "normalized-model/2.5/contract"
 CONTEXT = "architecture-interpretation/1.3/detached-context"
+EXPANDED_AUTHORING = "authoring/1.8/schema/"
+ENVELOPE = "expanded-normalized-envelope"
+EXPANDED_OWNERSHIP = "expanded-source-ownership"
+EXPANDED_CARRIER = "expanded-lifecycle-provenance.schema"
+EXPANDED_COVERAGE = "expanded-source-coverage"
+EXPANDED_CONFORMANCE = "expanded-source-conformance"
+EXPANDED_SCOPE = (
+    "adr/logical",
+    "entity/decision",
+    "entity/invariant",
+    "entity/normative_proposition",
+    "entity/capability",
+    "entity/boundary",
+    "entity/contract",
+    "entity/gap",
+    "entity/evidence_expectation",
+    "adr/physical-system",
+    "adr/physical-component",
+    "entity/system",
+    "entity/component",
+    "entity/interface",
+    "entity/system_boundary",
+    "entity/data_flow",
+    "entity/implementation_decision",
+    "entity/extension",
+)
+EXPANDED_RESOURCES = (
+    ENVELOPE,
+    EXPANDED_OWNERSHIP,
+    EXPANDED_CARRIER,
+    EXPANDED_COVERAGE,
+    EXPANDED_CONFORMANCE,
+)
 HISTORICAL_NM25_SCF = (
     "scf:v1:sha256:bb48720502668e434d378445004aec7783346a0e74254c9e0d3cb01a8798d9d7"
 )
@@ -143,6 +177,7 @@ def selected_nm_fingerprint(root: Path = ROOT) -> str:
 
 
 def qualify_current_nm25(root: Path) -> dict[str, Any]:
+    from scripts.expanded_alias_width import PATHS, normalized_width_candidate
     from adr_kit.semantic_contract import (
         verify_semantic_contract,
         validate_semantic_resource_closure,
@@ -163,6 +198,8 @@ def qualify_current_nm25(root: Path) -> dict[str, Any]:
         "wrong_current_NM_manifest_membership",
     )
     supplied = []
+    widened = set()
+    evidence_key = "normalized-model/2.5/schema/normalized-entity.schema"
     for member in expected["resourceManifest"]:
         require(
             member["role"] == roles.get(member["canonicalResourceKey"]),
@@ -185,15 +222,25 @@ def qualify_current_nm25(root: Path) -> dict[str, Any]:
             )
             validator.check_schema(content)
         historical_content = historical_resource(root, key)
-        require(
-            (
-                (schema_constraints(content) == schema_constraints(historical_content))
-                if "/schema/" in key
-                else content == historical_content
-            ),
-            "unauthorized_current_NM_semantic_change",
-        )
+        if "/schema/" not in key:
+            require(content == historical_content, "unauthorized_current_NM_semantic_change")
+        elif schema_constraints(content) != schema_constraints(historical_content):
+            successor = normalized_width_candidate(key, historical_content)
+            if key == evidence_key:
+                required = next(
+                    rule["then"]["required"]
+                    for rule in successor["oneOf"][0]["allOf"]
+                    if rule["if"]["properties"]["entity_type"] == {"const": "evidence_expectation"}
+                )
+                require("related_entity_ids" in required, "changed_historical_evidence_presence")
+                required.remove("related_entity_ids")
+            require(
+                schema_constraints(content) == schema_constraints(successor),
+                "unauthorized_current_NM_semantic_change",
+            )
+            widened.add(key.rsplit("/", 1)[-1])
         supplied.append({"canonicalResourceKey": key, "content": content})
+    require(not widened or widened == set(PATHS), "incomplete_expanded_alias_width_selection")
     require(
         verify_semantic_contract(expected).success is True
         and validate_semantic_resource_closure(expected, supplied).closure_valid is True,
@@ -215,6 +262,11 @@ def read(root: Path, key: str) -> Any:
         )
     ):
         value = historical_resource(root, key)
+        if cache is not None:
+            cache[root, key] = value
+        return value
+    if key.startswith(EXPANDED_AUTHORING):
+        value = canonical_resource(root, key)
         if cache is not None:
             cache[root, key] = value
         return value
@@ -268,7 +320,7 @@ def qualified_references(root: Path, value: Any, allowed: set[str]) -> set[str]:
                 require(key in allowed, "unselected_resource_has_no_authority")
                 require(
                     node == qualification(root, key, node["schema_pointer"]),
-                    "resource_or_selector_qualification_mismatch",
+                    f"resource_or_selector_qualification_mismatch: {key}#{node['schema_pointer']}",
                 )
                 found.add(key)
             for child in node.values():
@@ -706,6 +758,399 @@ def current_nm_qualifications(root: Path, value: Any) -> Any:
     return {k: current_nm_qualifications(root, v) for k, v in value.items()}
 
 
+def widened_source_qualifications(root: Path, value: Any) -> Any:
+    """Repoint only already-qualified Authoring 1.7 schema selectors."""
+    historical = "authoring/1.7/schema/"
+    if isinstance(value, str):
+        if value == "authoring@1.7":
+            return "authoring@1.8"
+        return (
+            EXPANDED_AUTHORING + value.removeprefix(historical)
+            if value.startswith(historical)
+            else value
+        )
+    if isinstance(value, list):
+        return [widened_source_qualifications(root, row) for row in value]
+    if not isinstance(value, dict):
+        return value
+    result = {k: widened_source_qualifications(root, v) for k, v in value.items()}
+    key = result.get("canonical_resource_key")
+    if isinstance(key, str) and key.startswith(EXPANDED_AUTHORING) and "content_digest" in result:
+        result["content_digest"] = digest(read(root, key))
+    return result
+
+
+def qualify_expanded_envelope(root: Path, raw: dict[str, Any]) -> int:
+    common = {
+        "/canonical_source": "sealed_source_envelope",
+        "/provenance": "sealed_source_provenance",
+        "/entity_fingerprint": "released_entity_fingerprint",
+        "/completeness": "verified_required_outputs",
+    }
+    np = {
+        "/declaring_adr": "contained_proposition_owner",
+        "/source_artifact": "sealed_source_artifact",
+        "/source_contract": "qualified_root_schema_digest",
+    }
+    catalog = raw[CATALOG]
+    normalized_key = "normalized-model/2.5/schema/normalized-entity.schema"
+    normalized = read(root, normalized_key)
+    expected = {}
+    for row in catalog["types"]:
+        ty = row["semantic_type"]
+        if ty not in EXPANDED_SCOPE:
+            continue
+        proposition = ty == "entity/normative_proposition"
+        fields = common | (np if proposition else {})
+        required = {"/" + field for field in normalized["oneOf"][int(proposition)]["required"]}
+        if ty == "entity/extension":
+            fields |= {
+                "/extension": "exact_cec_extension",
+                "/lifecycle_stage": "qualified_declaring_lifecycle",
+            }
+            required.add("/extension")
+        blocked = {out["destination"] for out in row["outputs"] if out["status"] == "BLOCKED"}
+        require(required & blocked == fields.keys(), "incorrect_envelope_destination_scope")
+        expected.update({(ty, dest): op for dest, op in fields.items()})
+    envelope = raw[ENVELOPE]
+    owner = PREFIX + EXPANDED_OWNERSHIP
+    system_owner = next(
+        index
+        for index, row in enumerate(raw[EXPANDED_OWNERSHIP]["rows"])
+        if row["rule_id"] == "declaring-lifecycle.adr-physical-system.system"
+    )
+    physical_system = EXPANDED_AUTHORING + "adr-physical-system.schema"
+    common_schema = EXPANDED_AUTHORING + "adr-common.schema"
+    unresolved_schema = "normalized-model/2.5/schema/unresolved-registry.schema"
+    relationship_schema = "normalized-model/2.5/schema/relationship-record.schema"
+    relationship_fields = "architecture-interpretation/1.3/field-dispositions-1.7-to-2.5"
+    require(
+        set(envelope)
+        == {
+            "resource",
+            "basis",
+            "rows",
+            "fingerprint_preimages",
+            "completeness",
+            "semanticDependencies",
+            "catalog",
+            "normalized_entity",
+            "local_system_definition",
+            "evidence_reference_presence",
+            "repository_topology_unresolved",
+            "embedded_custom_entity",
+            "embedded_custom_relationship",
+        }
+        and envelope["basis"] == "exact_sealed_source_and_independently_verified_authored_fields"
+        and set(envelope["semanticDependencies"])
+        == {
+            normalized_key,
+            PREFIX + CATALOG,
+            owner,
+            CONTEXT,
+            physical_system,
+            common_schema,
+            unresolved_schema,
+            relationship_schema,
+            relationship_fields,
+            "custom-entity/1.0/schema",
+        }
+        and envelope["embedded_custom_relationship"]
+        == {
+            "source": qualification(root, common_schema, "/definitions/custom_relationship"),
+            "destination": qualification(root, relationship_schema, "/oneOf/0"),
+            "registry": qualification(root, "custom-entity/1.0/schema"),
+            "field_dispositions": qualification(root, relationship_fields),
+            "membership_order": "preserve_ordered_authored_child_membership",
+            "record_order": "canonical_uuid",
+            "endpoint_basis": "exact_sealed_unique_typed_occurrences",
+        }
+        and envelope["embedded_custom_entity"]
+        == {
+            "source": qualification(root, common_schema, "/definitions/custom_entity"),
+            "registry": qualification(root, "custom-entity/1.0/schema"),
+            "ownership": qualification(root, owner),
+            "scope": "unique_embedded_occurrence_with_independently_selected_CEC",
+            "existence": "preserve_authored_state_independently",
+        }
+        and envelope["catalog"] == qualification(root, PREFIX + CATALOG)
+        and envelope["normalized_entity"] == qualification(root, normalized_key),
+        "changed_envelope_authority",
+    )
+    require(
+        envelope["local_system_definition"]
+        == {
+            "context": qualification(root, CONTEXT),
+            "declaring_source": qualification(root, physical_system),
+            "defining_occurrence": qualification(root, common_schema, "/definitions/system"),
+            "ownership_rule": qualification(root, owner, f"/rows/{system_owner}"),
+            "source_role": "authoring_document",
+            "source_pointer": "/system",
+            "competent_scope": "exact_detached_source_basis",
+        },
+        "changed_local_system_defining_role",
+    )
+    evidence_source = "/definitions/evidence_expectation"
+    evidence_destination = "/oneOf/0/properties/related_entity_ids"
+    evidence_shape = pointer(read(root, common_schema), evidence_source)
+    evidence_required = next(
+        rule["then"]["required"]
+        for rule in normalized["oneOf"][0]["allOf"]
+        if rule["if"]["properties"]["entity_type"] == {"const": "evidence_expectation"}
+    )
+    require(
+        "related_entities" not in evidence_shape["required"]
+        and "related_entity_ids" not in evidence_required
+        and envelope["evidence_reference_presence"]
+        == {
+            "source": qualification(
+                root, common_schema, evidence_source + "/properties/related_entities"
+            ),
+            "destination": qualification(root, normalized_key, evidence_destination),
+            "omitted": "destination_absent",
+            "present": "preserve_qualified_uuid_array",
+        },
+        "changed_evidence_reference_presence",
+    )
+    require(
+        envelope["repository_topology_unresolved"]
+        == {
+            "source": qualification(
+                root,
+                physical_system,
+                "/properties/component_topology/properties/relationships/items",
+            ),
+            "destination": qualification(root, unresolved_schema, "/definitions/unresolved_item"),
+            "operation": "owner_local_topology_missing_key",
+            "construction": "unresolved_prevents_constructed",
+        },
+        "changed_repository_topology_unresolved_authority",
+    )
+    actual = {(r["semantic_type"], r["destination"]): r["operation"] for r in envelope["rows"]}
+    require(
+        len(actual) == len(envelope["rows"])
+        and all(
+            set(row) == {"semantic_type", "destination", "operation"} for row in envelope["rows"]
+        )
+        and actual == expected,
+        "changed_or_duplicate_envelope_producer",
+    )
+    base = ["id", "alias_id", "alias_name", "entity_type", "name"]
+    require(
+        envelope["fingerprint_preimages"]
+        == {
+            "regular": [*base, "extension"],
+            "normative-proposition": [
+                *base,
+                "statement",
+                "normative_force",
+                "scope",
+                "rationale",
+                "declaring_adr",
+                "source_artifact",
+                "source_contract",
+            ],
+        }
+        and envelope["completeness"]
+        == {
+            "basis": "verified_source_coverage_and_exact_required_destination_values",
+            "status": "complete",
+            "missing_fields": [],
+        },
+        "changed_envelope_preimage_or_completeness",
+    )
+    return len(actual)
+
+
+def qualify_expanded_lifecycle(root: Path, raw: dict[str, Any]) -> None:
+    """Preserve literal lifecycle and ownership while binding their exact successors."""
+    historical = "architecture-interpretation/1.3/"
+
+    def rebound(name: str) -> Any:
+        return current_nm_qualifications(
+            root, widened_source_qualifications(root, historical_resource(root, historical + name))
+        )
+
+    ownership = rebound("lifecycle-ownership")
+    ownership["resource"] = PREFIX + EXPANDED_OWNERSHIP
+    ownership["output_authority"]["semantic_contract_fingerprint"] = selected_nm_fingerprint(root)
+    for row in ownership["rows"]:
+        row["status_source_authority"]["version"] = "1.8"
+    rule_ids = []
+    for parent_type in ("logical", "physical-component", "physical-system"):
+        parent = f"adr/{parent_type}"
+        parent_schema = f"{EXPANDED_AUTHORING}adr-{parent_type}.schema"
+        rule_id = f"declaring-lifecycle.adr-{parent_type}.extension_entities"
+        rule_ids.append(rule_id)
+        ownership["rows"].append(
+            {
+                "rule_id": rule_id,
+                "declaring_adr_semantic_type": parent,
+                "parent_semantic_type": parent,
+                "child_semantic_type": "entity/extension",
+                "source_schema": qualification(root, parent_schema),
+                "parent_schema": qualification(root, parent_schema),
+                "child_schema": qualification(
+                    root, EXPANDED_AUTHORING + "adr-common.schema", "/definitions/custom_entity"
+                ),
+                "ownership_schema_path": [
+                    qualification(root, parent_schema, "/properties/extension_entities/items")
+                ],
+                "source_instance_pattern": "/extension_entities/*",
+                "declaring_adr_identity_selector": "/id",
+                "parent_identity_selector": "/id",
+                "child_identity_selector": "/id",
+                "status_semantic_field_key": f"{parent}#/status",
+                "status_source_authority": {
+                    "family": "authoring",
+                    "version": "1.8",
+                    **qualification(root, parent_schema, "/properties/status"),
+                },
+                "governing_rule": "literal_declaring_adr_status",
+                "value_destination": "/lifecycle_stage",
+                "canonical_identity": "preserve_established_uuidv7",
+                "shared_system_descriptor": "not_applicable",
+            }
+        )
+    ownership["rules"]["excluded"].remove("entity/extension")
+    ownership["inherited_ownership"] = qualification(root, historical + "lifecycle-ownership")
+    referenced_schemas = {
+        item["canonical_resource_key"]
+        for row in ownership["rows"]
+        for item in (
+            row["source_schema"],
+            row["parent_schema"],
+            row["child_schema"],
+            row["status_source_authority"],
+            *row["ownership_schema_path"],
+        )
+    }
+    ownership["semanticDependencies"] = sorted(
+        referenced_schemas
+        | {
+            historical + "lifecycle-ownership",
+            ownership["destination_schema"]["canonical_resource_key"],
+        }
+    )
+    require(raw[EXPANDED_OWNERSHIP] == ownership, "changed_expanded_lifecycle_ownership")
+
+    carrier = rebound("lifecycle-provenance.schema")
+    carrier["$id"] = (
+        "https://adr-kit.dev/semantic-contract/resources/" + PREFIX + EXPANDED_CARRIER + ".json"
+    )
+    carrier["semanticDependencies"][0] = PREFIX + EXPANDED_OWNERSHIP
+    carrier["properties"]["status_source_authority"]["properties"]["version"]["const"] = "1.8"
+    owner = carrier["properties"]["ownership_rule"]["properties"]
+    owner["version"]["const"] = "1.5"
+    owner["rule_id"]["enum"].extend(rule_ids)
+    owner["canonical_resource_key"]["const"] = PREFIX + EXPANDED_OWNERSHIP
+    for branch in carrier["allOf"]:
+        authority = branch["then"]["properties"].get("status_source_authority")
+        if authority is not None:
+            authority["const"]["version"] = "1.8"
+    require(raw[EXPANDED_CARRIER] == carrier, "changed_expanded_lifecycle_carrier")
+    Draft202012Validator.check_schema(carrier)
+
+    lifecycle = rebound("rules")["lifecycle_authority"]
+    lifecycle["active"] = lifecycle["active"].replace("Authoring_1.7", "Authoring_1.8")
+    lifecycle["carrier_schema"] = PREFIX + EXPANDED_CARRIER
+    lifecycle["ownership_resource"] = PREFIX + EXPANDED_OWNERSHIP
+    lifecycle["output_qualification"]["semantic_contract_fingerprint"] = selected_nm_fingerprint(
+        root
+    )
+    require(raw["rules"]["expanded_lifecycle"] == lifecycle, "changed_expanded_lifecycle_mapping")
+    require(
+        raw["rules"]["retained_lifecycle_destination"] == lifecycle["destination_schema"],
+        "changed_retained_lifecycle_destination",
+    )
+
+
+def qualify_expanded_source(root: Path, raw: dict[str, Any]) -> None:
+    from scripts.expanded_alias_width import (
+        ALIAS_CASES,
+        AUTHORING_ALIASES,
+        authoring_width_candidate,
+    )
+
+    historical = "authoring/1.7/schema/"
+    pairs = []
+    dependencies = {PREFIX + EXPANDED_CONFORMANCE}
+    for artifact in sorted(AUTHORING_ALIASES):
+        old_key, key = historical + artifact, EXPANDED_AUTHORING + artifact
+        old = historical_resource(root, old_key)
+        content = read(root, key)
+        Draft7Validator.check_schema(content)
+        require(
+            read(root, old_key) == old and content == authoring_width_candidate(artifact, old),
+            "unauthorized_expanded_authoring_schema_delta",
+        )
+        dependencies.update((old_key, key))
+        pairs.append(
+            {"historical": qualification(root, old_key), "expanded": qualification(root, key)}
+        )
+    require(
+        raw[EXPANDED_COVERAGE]
+        == {
+            "resource": PREFIX + EXPANDED_COVERAGE,
+            "semanticDependencies": sorted(dependencies),
+            "fragments": {"source_contract": {"const": "authoring@1.8"}},
+            "conformance": qualification(root, PREFIX + EXPANDED_CONFORMANCE),
+            "selectors": pairs,
+        },
+        "changed_expanded_source_fragment_coverage",
+    )
+    cases = raw[EXPANDED_CONFORMANCE]
+    require(
+        cases
+        == {
+            "resource": PREFIX + EXPANDED_CONFORMANCE,
+            "semanticDependencies": [
+                PREFIX + ENVELOPE,
+                EXPANDED_AUTHORING + "adr-logical.schema",
+                EXPANDED_AUTHORING + "adr-common.schema",
+                EXPANDED_AUTHORING + "adr-physical-system.schema",
+                EXPANDED_AUTHORING + "adr-physical-component.schema",
+            ],
+            "required_scope": list(EXPANDED_SCOPE),
+            "alias_cases": ALIAS_CASES,
+            "literal_lifecycle": ["accepted", "proposed"],
+            "envelope": qualification(root, PREFIX + ENVELOPE),
+            "canonical_relationship_schema": qualification(
+                root, EXPANDED_AUTHORING + "adr-common.schema", "/definitions/custom_relationship"
+            ),
+            "root_schema": qualification(root, EXPANDED_AUTHORING + "adr-logical.schema"),
+            "physical_root_schemas": [
+                qualification(root, EXPANDED_AUTHORING + "adr-physical-system.schema"),
+                qualification(root, EXPANDED_AUTHORING + "adr-physical-component.schema"),
+            ],
+            "proposition_schema": qualification(
+                root, EXPANDED_AUTHORING + "adr-common.schema", "/definitions/normative_proposition"
+            ),
+        },
+        "changed_expanded_source_conformance",
+    )
+    logical = read(root, EXPANDED_AUTHORING + "adr-logical.schema")
+    common = read(root, EXPANDED_AUTHORING + "adr-common.schema")
+    entity = read(root, "normalized-model/2.5/schema/normalized-entity.schema")["oneOf"][1]
+    relationship = read(root, "normalized-model/2.5/schema/relationship-record.schema")["oneOf"][0]
+    for prefix, schema in (
+        ("ADR-L-", logical["properties"]["alias_id"]),
+        ("NP-", common["definitions"]["normative_proposition"]["properties"]["alias_id"]),
+        ("NP-", entity["properties"]["alias_id"]),
+        ("ADR-L-", entity["properties"]["declaring_adr"]["properties"]["alias_id"]),
+        ("REL-", relationship["properties"]["alias_id"]),
+    ):
+        validator = Draft7Validator(schema)
+        for verdict, aliases in cases["alias_cases"].items():
+            require(
+                all(
+                    validator.is_valid(prefix + alias) == (verdict == "accepted")
+                    for alias in aliases
+                ),
+                "expanded_alias_conformance_failure",
+            )
+
+
 def qualify_catalog(
     root: Path, new: dict[str, Any], old: dict[str, Any], recipes: dict[str, Any]
 ) -> dict[str, int]:
@@ -750,7 +1195,7 @@ def qualify_catalog(
         for m in canonical_resource(root, NM)["resourceManifest"]
         if "/schema/" in m["canonicalResourceKey"]
     }
-    source_keys |= {"authoring/1.7/schema/adr-physical-base.schema"}
+    source_keys.add("authoring/1.7/schema/adr-physical-base.schema")
     for key in source_keys:
         document = canonical_resource(root, key)
         require(read(root, key) == document, "inconsistent_current_schema_source")
@@ -909,7 +1354,7 @@ def qualify_oracles(root: Path, value: dict[str, Any], catalog: dict[str, Any]) 
     require(value["inherited_cases"] == expected_review, "historical_case_relabel_or_scope_loss")
     cases = value["cases"]
     require(
-        [c["id"] for c in cases] == [f"AI15-{i+1:03}" for i in range(len(cases))],
+        [c["id"] for c in cases] == [f"AI15-{i + 1:03}" for i in range(len(cases))],
         "missing_duplicate_conformance_identity",
     )
     require(
@@ -1177,7 +1622,12 @@ def _qualify(root: Path, *, published: bool) -> dict[str, Any]:
     exact_history(root)
     qualify_current_nm25(root)
     old = read(root, BASE + CATALOG)
-    raw = {name: read(root, PREFIX + name) for name in NAMES}
+    expanded = "expanded_source_coverage" in read(root, PREFIX + "rules")
+    names = NAMES + EXPANDED_RESOURCES if expanded else NAMES
+    raw = {name: read(root, PREFIX + name) for name in names}
+    if expanded:
+        qualify_expanded_source(root, raw)
+        qualify_expanded_lifecycle(root, raw)
     allowed = dependency_closure(root, {PREFIX + n: v for n, v in raw.items()}, read)
     for name, value in raw.items():
         if not name.endswith(".schema"):
@@ -1188,10 +1638,25 @@ def _qualify(root: Path, *, published: bool) -> dict[str, Any]:
             "conformance": {"inherited_conformance", "inherited_cases"},
         }
         operative = {k: v for k, v in value.items() if k not in evidence_fields.get(name, set())}
+        if name == EXPANDED_OWNERSHIP:
+            # The exact typed source authority above also carries family/version.
+            # The generic visitor verifies its resource selector and dependency edge.
+            operative = copy.deepcopy(operative)
+            for row in operative["rows"]:
+                authority = row["status_source_authority"]
+                authority.pop("family")
+                authority.pop("version")
+        elif name == EXPANDED_CARRIER:
+            operative = copy.deepcopy(operative)
+            for branch in operative["allOf"]:
+                source = branch["then"]["properties"].get("status_source_authority")
+                if source is not None:
+                    source["const"].pop("family")
+                    source["const"].pop("version")
         found = qualified_references(root, operative, allowed)
         require(
             found <= set(value.get("semanticDependencies", [])),
-            "missing_qualified_resource_dependency",
+            f"missing_qualified_resource_dependency: {name} {sorted(found - set(value.get('semanticDependencies', [])))}",
         )
         require(
             discovered_dependencies(PREFIX + name, value) <= allowed, "unsealed_schema_dependency"
@@ -1201,6 +1666,16 @@ def _qualify(root: Path, *, published: bool) -> dict[str, Any]:
     transitions = qualify_catalog(root, raw[CATALOG], old, raw[RECIPES])
     qualify_oracles(root, raw["conformance"], raw[CATALOG])
     rules = raw["rules"]
+    envelope_definitions = qualify_expanded_envelope(root, raw) if expanded else 0
+    if expanded:
+        require(
+            rules["expanded_envelope"] == qualification(root, PREFIX + ENVELOPE)
+            and rules["expanded_source_ownership"]
+            == qualification(root, PREFIX + EXPANDED_OWNERSHIP)
+            and rules["expanded_source_coverage"]
+            == qualification(root, PREFIX + EXPANDED_COVERAGE),
+            "unqualified_expanded_output_resource",
+        )
     require(
         set(rules)
         == {
@@ -1222,7 +1697,18 @@ def _qualify(root: Path, *, published: bool) -> dict[str, Any]:
             "instance_applicability",
             "outcome_precedence",
             "public_boundary",
-        },
+        }
+        | (
+            {
+                "expanded_envelope",
+                "expanded_source_ownership",
+                "expanded_lifecycle",
+                "expanded_source_coverage",
+                "retained_lifecycle_destination",
+            }
+            if expanded
+            else set()
+        ),
         "unknown_successor_rule_authority",
     )
     require(
@@ -1351,9 +1837,28 @@ def _qualify(root: Path, *, published: bool) -> dict[str, Any]:
                         else "interpretation-rule"
                     )
                 )
-                for name in NAMES
+                for name in names
             }
         )
+        if expanded:
+            roles.update(
+                {
+                    PREFIX
+                    + EXPANDED_OWNERSHIP: roles[
+                        "architecture-interpretation/1.3/lifecycle-ownership"
+                    ],
+                    PREFIX
+                    + EXPANDED_CARRIER: roles[
+                        "architecture-interpretation/1.3/lifecycle-provenance.schema"
+                    ],
+                    PREFIX + EXPANDED_CONFORMANCE: "interpretation-conformance",
+                    **{
+                        key.replace("authoring/1.7/schema/", EXPANDED_AUTHORING, 1): role
+                        for key, role in roles.items()
+                        if key.startswith("authoring/1.7/schema/")
+                    },
+                }
+            )
         require(
             len(manifest) == len(allowed)
             and {m["canonicalResourceKey"] for m in manifest} == allowed,
@@ -1366,7 +1871,9 @@ def _qualify(root: Path, *, published: bool) -> dict[str, Any]:
             require(
                 content == canonical_resource(root, key), "selected_resource_canonical_mismatch"
             )
-            if not key.startswith((PREFIX, "normalized-model/2.5/")):
+            if not key.startswith((PREFIX, "normalized-model/2.5/")) and not (
+                expanded and key.startswith(EXPANDED_AUTHORING)
+            ):
                 require(
                     content == historical_resource(root, key),
                     "changed_historical_selected_resource",
@@ -1394,6 +1901,7 @@ def _qualify(root: Path, *, published: bool) -> dict[str, Any]:
         "semantic_types": len(raw[CATALOG]["types"]),
         "output_branches": len(raw[CATALOG]["branches"]),
         "output_accounting": dict(counts),
+        "expanded_envelope_definitions": envelope_definitions,
         "transitions": transitions,
         "literal_string_copy_rules": sum(
             e.get("producer", {}).get("kind") == "literal_string_copy"

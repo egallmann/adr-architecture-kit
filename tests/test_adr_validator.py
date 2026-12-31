@@ -234,6 +234,18 @@ class TestValidationRules:
         assert result.mode == "complete"
         assert result.has_errors
 
+    def test_structural_mode_selects_declared_authoring_schema(self, validator):
+        fixture = (
+            Path(__file__).parent
+            / "fixtures"
+            / "authoring-v17-structural"
+            / "ADR-L-1000-discovery.yaml"
+        )
+
+        result = validator.validate_file(fixture, mode="structural")
+
+        assert result.valid, result.errors
+
     def test_governance_implementation_authoritative_requires_approval(self, validator, tmp_path):
         """Implementation-authoritative ADRs must carry approval metadata."""
         adr_path = tmp_path / "logical-governance.yaml"

@@ -1121,7 +1121,7 @@ fn retain_source_semantics(
     refresh_regular_entity_fingerprint(values);
 }
 
-fn compatibility_relationship(
+pub(crate) fn compatibility_relationship(
     relationship_type: &str,
     from: &str,
     to: &str,

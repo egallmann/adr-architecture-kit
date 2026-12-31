@@ -24,6 +24,22 @@ from scripts.generate_semantic_contract_assets import (
 )
 
 
+class PublicationError(ValueError):
+    """A successor publication prerequisite could not be established."""
+
+
+def pointer(document: Any, selector: str) -> Any:
+    if selector and not selector.startswith("/"):
+        raise PublicationError("invalid_schema_selector")
+    try:
+        for token in selector.split("/")[1:] if selector else []:
+            token = token.replace("~1", "/").replace("~0", "~")
+            document = document[int(token)] if isinstance(document, list) else document[token]
+    except (KeyError, IndexError, ValueError, TypeError) as exc:
+        raise PublicationError("unresolved_schema_selector") from exc
+    return document
+
+
 def _load(path: Path) -> Any:
     def unique(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
         result: dict[str, Any] = {}
@@ -156,14 +172,16 @@ def distribute(root: Path, family: str, result: dict[str, Any], contents: dict[s
     """Write derived views only after independent semantic qualification succeeds."""
     prefix = f"{family}/1.5/"
     for key, value in sorted(contents.items()):
-        if not key.startswith(prefix):
+        if key.startswith(prefix):
+            source = root / "contracts" / family / "v1.5"
+            name = key.removeprefix(prefix)
+            path = source / ("schema.json" if name == "schema" else f"resources/{name}.json")
+        elif family == "architecture-interpretation" and key.startswith("authoring/1.8/schema/"):
+            path = root / "schema" / "authoring" / "v1.8" / f"{key.rsplit('/', 1)[-1]}.json"
+        else:
             continue
         filename = key.replace("/", "-") + ".json"
-        source = root / "contracts" / family / "v1.5"
-        name = key.removeprefix(prefix)
-        data = (
-            source / ("schema.json" if name == "schema" else f"resources/{name}.json")
-        ).read_bytes()
+        data = path.read_bytes()
         for directory in (
             root / "contracts/semantic-contract/v1.0/resources",
             root / "src/adr_kit/semantic_contract/v1_0/resources",

@@ -111,8 +111,32 @@ fn prepare(
     s: Option<&SealedSources>,
     selected: &[Selection],
 ) -> Result<Prepared, Vec<Finding>> {
+    prepare_fields(i, s, selected, |_| false)
+}
+
+fn prepare_fields(
+    i: Inputs<'_>,
+    s: Option<&SealedSources>,
+    selected: &[Selection],
+    covered_relationship: impl Fn(&identity::Unit) -> bool,
+) -> Result<Prepared, Vec<Finding>> {
     let (q, all, units, basis) = identity::qualified_occurrences(i, s, selected)?;
-    let engine = Authority::from_candidate(&q).map_err(|e| unavailable(FD, e))?;
+    let source_versions: std::collections::BTreeSet<_> = all
+        .iter()
+        .filter_map(|unit| {
+            text(get(&unit.row, "source_schema"), "canonical_resource_key")
+                .split('/')
+                .nth(1)
+        })
+        .collect();
+    if source_versions.len() != 1 {
+        return Err(unavailable(
+            FD,
+            "Complete semantic projection requires one exact source selection",
+        ));
+    }
+    let engine = Authority::from_candidate_source(&q, source_versions.first().unwrap())
+        .map_err(|e| unavailable(FD, e))?;
     // Selecting a parent requires execution of every discovered child unit. A
     // membership list can never conceal omitted child semantics.
     for parent in &units {
@@ -123,6 +147,7 @@ fn prepare(
                     .pointer
                     .starts_with(&format!("{}/", parent.selection.pointer))
                 && !units.iter().any(|u| u.selection == child.selection)
+                && !covered_relationship(child)
             {
                 return Err(unavailable(
                     &child.selection.semantic_type,
@@ -217,21 +242,44 @@ fn context(
         .engine
         .lifecycle(declaring_type, get(&declaring.value, "status"))
         .map_err(|e| rejected(status_key, e))?;
-    // Actual inherited authority identity is preserved. The enclosing candidate
-    // remains AI1.5; no fabricated AI1.5 ownership rule is introduced.
-    let inherited = &p.q.resources()["architecture-interpretation/1.3/contract"];
-    let carrier = fields::lifecycle_carrier(
+    let (governing_version, ownership_key, carrier_key, scf) = if text(source, "version") == "1.8" {
+        let rules = &p.q.resources()["architecture-interpretation/1.5/rules"];
+        let reference = get(rules, "expanded_source_ownership");
+        check_reference(p, reference)?;
+        let authority =
+            p.q.authorities()
+                .iter()
+                .find(|a| a.family == "architecture-interpretation")
+                .ok_or_else(|| unavailable(OWN, "Missing selected candidate interpretation"))?;
+        (
+            authority.version.as_str(),
+            text(reference, "canonical_resource_key"),
+            "architecture-interpretation/1.5/expanded-lifecycle-provenance.schema",
+            authority.fingerprint.as_str(),
+        )
+    } else {
+        let inherited = &p.q.resources()["architecture-interpretation/1.3/contract"];
+        (
+            "1.3",
+            OWN,
+            CARRIER,
+            text(inherited, "semanticContractFingerprint"),
+        )
+    };
+    let carrier = fields::lifecycle_carrier_for(
         rule,
         get(&declaring.value, "id"),
-        text(inherited, "semanticContractFingerprint"),
+        scf,
         &format!(
             "sha256:{}",
-            crate::authoring_construction_v12::digest(&p.q.resources()[OWN])
+            crate::authoring_construction_v12::digest(&p.q.resources()[ownership_key])
         ),
+        governing_version,
+        ownership_key,
     );
-    crate::schema_validation::preflight_fragment(&map, CARRIER, "")
-        .map_err(|e| unavailable(CARRIER, e.message))?;
-    crate::schema_validation::validate(&map, CARRIER, &carrier).map_err(schema_error)?;
+    crate::schema_validation::preflight_fragment(&map, carrier_key, "")
+        .map_err(|e| unavailable(carrier_key, e.message))?;
+    crate::schema_validation::validate(&map, carrier_key, &carrier).map_err(schema_error)?;
     let facts = array(&p.q.resources()[FACTS], "facts");
     if facts.len() != 1 {
         return Err(rejected(FACTS, "Competing contextual facts"));
@@ -249,7 +297,16 @@ pub(crate) fn execute(
     s: Option<&SealedSources>,
     selected: &[Selection],
 ) -> Projection {
-    let p = match prepare(i, s, selected) {
+    execute_fields(i, s, selected, |_| false)
+}
+
+pub(crate) fn execute_fields(
+    i: Inputs<'_>,
+    s: Option<&SealedSources>,
+    selected: &[Selection],
+    covered_relationship: impl Fn(&identity::Unit) -> bool,
+) -> Projection {
+    let p = match prepare_fields(i, s, selected, covered_relationship) {
         Ok(p) => p,
         Err(e) => return Projection::failure(e),
     };
@@ -335,7 +392,17 @@ pub(crate) fn verify(
     selected: &[Selection],
     supplied: &Projection,
 ) -> Projection {
-    let p = match prepare(i, s, selected) {
+    verify_fields(i, s, selected, supplied, |_| false)
+}
+
+pub(crate) fn verify_fields(
+    i: Inputs<'_>,
+    s: Option<&SealedSources>,
+    selected: &[Selection],
+    supplied: &Projection,
+    covered_relationship: impl Fn(&identity::Unit) -> bool,
+) -> Projection {
+    let p = match prepare_fields(i, s, selected, covered_relationship) {
         Ok(p) => p,
         Err(e) => return Projection::failure(e),
     };
@@ -404,11 +471,33 @@ pub(crate) fn verify(
             ),
             "output",
         );
+        let expanded_custom = cfg!(any(test, feature = "expanded-alias-candidate"))
+            && ty == "entity/extension"
+            && text(
+                get(&original.row, "source_schema"),
+                "canonical_resource_key",
+            ) == "authoring/1.8/schema/adr-common.schema";
+        let expected_type = if expanded_custom {
+            get(&original.value, "entity_type")
+        } else {
+            expected_type
+        };
         if out.semantic_type != *ty
             || out.source_qualification
                 != object([
                     ("family".into(), string("authoring")),
-                    ("version".into(), string("1.7")),
+                    (
+                        "version".into(),
+                        string(
+                            text(
+                                get(&original.row, "source_schema"),
+                                "canonical_resource_key",
+                            )
+                            .split('/')
+                            .nth(1)
+                            .unwrap_or(""),
+                        ),
+                    ),
                     (
                         "canonical_resource_key".into(),
                         get(
@@ -431,9 +520,14 @@ pub(crate) fn verify(
             findings.extend(rejected(id, "Changed type/source/identity qualification"));
         }
         let mut count = 0;
-        for (name, value) in original.value.as_object().into_iter().flatten() {
+        let expanded_system = cfg!(any(test, feature = "expanded-alias-candidate"))
+            && ty == "adr/physical-system"
+            && text(
+                get(&original.row, "source_schema"),
+                "canonical_resource_key",
+            ) == "authoring/1.8/schema/adr-physical-system.schema";
+        for (path, value) in fields::source_fields(&original.value, expanded_system) {
             count += 1;
-            let path = format!("/{}", name.replace('~', "~0").replace('/', "~1"));
             let f = match p.engine.field(ty, &path) {
                 Ok(f) => f,
                 Err(e) => {
@@ -458,7 +552,14 @@ pub(crate) fn verify(
             {
                 findings.extend(rejected(key, "Missing, changed or duplicated field proof"));
             }
-            match (text(f, "disposition"), text(dest, "kind")) {
+            let kind = text(dest, "kind");
+            let disposition = text(f, "disposition");
+            let kind = if expanded_custom && kind == "normalized_custom_extension" {
+                "normalized_entity"
+            } else {
+                kind
+            };
+            match (disposition, kind) {
                 ("canonical_field_placement", "normalized_entity")
                 | ("direct_semantic_value", "normalized_normative_proposition") => {
                     let path = text(dest, "path");
@@ -478,7 +579,7 @@ pub(crate) fn verify(
                     if let Err(e) = crate::schema_validation::validate_fragment(
                         &map,
                         NM,
-                        &format!("/oneOf/{branch}/properties{path}"),
+                        &fields::normalized_placement_schema(&format!("/oneOf/{branch}"), path),
                         value,
                     ) {
                         findings.extend(schema_error(e));
@@ -500,24 +601,35 @@ pub(crate) fn verify(
                 }
                 ("direct_semantic_value", "child_membership") => {
                     extensions.insert(key.into());
-                    let ids = Json::Array(
+                    let ids = if cfg!(any(test, feature = "expanded-alias-candidate"))
+                        && key == "adr/physical-system#/system"
+                        && text(
+                            get(&original.row, "source_schema"),
+                            "canonical_resource_key",
+                        ) == "authoring/1.8/schema/adr-physical-system.schema"
+                        && value.as_object().is_some()
+                    {
+                        vec![get(value, "id").clone()]
+                    } else {
                         value
                             .as_array()
                             .into_iter()
                             .flatten()
-                            .map(|c| get(c, "id").clone())
-                            .collect(),
-                    );
+                            .map(|member| get(member, "id").clone())
+                            .collect()
+                    };
                     if !out
                         .semantic_extensions
                         .get(key)
-                        .map(|v| equal_value(v, &ids, text(f, "ordering")))
+                        .map(|v| equal_value(v, &Json::Array(ids), text(f, "ordering")))
                         .unwrap_or(false)
                     {
                         findings.extend(rejected(key, "Child identity/order/multiplicity differs"));
                     }
                 }
                 ("deterministic_ceremony", "no_normalized_value") => {}
+                ("compatibility_projection", "compatibility_projection")
+                    if expanded_system && path == "/component_topology/relationships" => {}
                 // No selected source in this slice can authorize compatibility
                 // endpoint resolution or an invented declared-absence rule.
                 _ => findings.extend(unavailable(

@@ -23,10 +23,22 @@ class ProviderBinding:
     project_root: Path
     repository: ArchitectureRepository
 
+    @classmethod
+    def _load(cls, key: str, root: Path) -> ProviderBinding:
+        namespace = _load_architecture_namespace(root)
+        repository = ArchitectureRepository(project_root=root)
+        repository.load()
+        index = repository.architecture_index
+        if index is not None and index.architecture_namespace != namespace:
+            raise ArchitectureRegistryError(
+                "PROJECT.yaml and compiled architecture index disagree on architecture_namespace"
+            )
+        return cls(key, namespace, root, repository)
+
 
 @implements_adr("ADR-L-0019", "ADR-L-0012")
 class ProviderRegistry:
-    """Read-only map of workspace keys → repositories, indexed by namespace.
+    """Read-only map of workspace keys â†’ repositories, indexed by namespace.
 
     Does not mutate provider data or absorb ste-kernel orchestration.
     """
@@ -62,17 +74,7 @@ class ProviderRegistry:
         bindings: list[ProviderBinding] = []
         for key in sorted(workspace_roots):
             root = Path(workspace_roots[key]).expanduser().resolve()
-            namespace = _load_architecture_namespace(root)
-            repository = ArchitectureRepository(project_root=root)
-            repository.load()
-            bindings.append(
-                ProviderBinding(
-                    workspace_key=key,
-                    architecture_namespace=namespace,
-                    project_root=root,
-                    repository=repository,
-                )
-            )
+            bindings.append(ProviderBinding._load(key, root))
         return cls(tuple(bindings))
 
     def list_providers(self) -> tuple[ProviderBinding, ...]:
@@ -136,7 +138,10 @@ def _load_architecture_namespace(project_root: Path) -> str:
         raise ArchitectureRegistryError(
             f"Failed to read PROJECT.yaml at {project_path}: {exc}"
         ) from exc
-    namespace = (data.get("architecture_documentation") or {}).get("architecture_namespace")
+    architecture = data.get("architecture_documentation") if isinstance(data, dict) else None
+    namespace = (
+        architecture.get("architecture_namespace") if isinstance(architecture, dict) else None
+    )
     if not isinstance(namespace, str) or not namespace:
         raise ArchitectureRegistryError(
             f"PROJECT.yaml missing architecture_documentation.architecture_namespace: {project_path}"

@@ -81,14 +81,8 @@ snapshots, not permanent successor-absence requirements. These cases do not
 claim end-to-end runtime conformance.
 
 Permanent tests pin exact bytes, fingerprints, closure, mirrors and semantic
-obligations. PR-specific preservation uses explicit revisions:
-
-```sh
-python scripts/qualify_ai15_boundary.py --base <actual-base> --head <actual-head>
-```
-
-There is no permanent Git baseline or forever-unselected assertion. Negative
-mutations exercise missing/competing authority, source selectors, rule operations,
+obligations. Negative mutations exercise missing/competing authority, source
+selectors, rule operations,
 provider substitutions, timestamp precision/range, forged receipts, schema and
 dependency corruption, and validly recomputed unauthorized fingerprints.
 

@@ -52,17 +52,31 @@ fn array<'a>(v: &'a Json, k: &str) -> &'a [Json] {
         .map(Vec::as_slice)
         .unwrap_or(&[])
 }
+fn pointer_tokens(p: &str) -> Option<impl Iterator<Item = String> + '_> {
+    Some(
+        p.strip_prefix('/')?
+            .split('/')
+            .map(|token| token.replace("~1", "/").replace("~0", "~")),
+    )
+}
 fn pointer<'a>(v: &'a Json, p: &str) -> Option<&'a Json> {
     if p.is_empty() {
         return Some(v);
     }
-    p.strip_prefix('/')?.split('/').try_fold(v, |node, token| {
-        let token = token.replace("~1", "/").replace("~0", "~");
-        match node {
-            Json::Object(o) => o.get(&token),
-            Json::Array(a) => token.parse::<usize>().ok().and_then(|n| a.get(n)),
-            _ => None,
-        }
+    pointer_tokens(p)?.try_fold(v, |node, token| match node {
+        Json::Object(o) => o.get(&token),
+        Json::Array(a) => token.parse::<usize>().ok().and_then(|n| a.get(n)),
+        _ => None,
+    })
+}
+pub(crate) fn occurrence_mut<'a>(v: &'a mut Json, p: &str) -> Option<&'a mut Json> {
+    if p.is_empty() {
+        return Some(v);
+    }
+    pointer_tokens(p)?.try_fold(v, |node, token| match node {
+        Json::Object(o) => o.get_mut(&token),
+        Json::Array(a) => token.parse::<usize>().ok().and_then(|n| a.get_mut(n)),
+        _ => None,
     })
 }
 fn field<'a>(v: &'a Json, p: &str) -> &'a Json {
@@ -113,6 +127,51 @@ pub(crate) struct SealedSources {
     authorities: Vec<authority::Authority>,
     basis: CandidateSourceBasis,
     context: Json,
+    #[cfg(any(test, feature = "expanded-alias-candidate"))]
+    custom_scope: Option<CustomScope>,
+}
+#[cfg(any(test, feature = "expanded-alias-candidate"))]
+#[derive(Clone, Debug, PartialEq)]
+struct CustomScope {
+    namespace: String,
+    basis: Json,
+}
+impl SealedSources {
+    pub(crate) fn basis(&self) -> &CandidateSourceBasis {
+        &self.basis
+    }
+    pub(crate) fn context(&self) -> &Json {
+        &self.context
+    }
+
+    #[cfg(any(test, feature = "expanded-alias-candidate"))]
+    pub(crate) fn retain_custom_scope(&mut self, selected: &Self) {
+        self.custom_scope = selected.custom_scope.clone();
+    }
+
+    #[cfg(any(test, feature = "expanded-alias-candidate"))]
+    pub(crate) fn revision_basis_digest(&self) -> Result<String, String> {
+        let Some(scope) = &self.custom_scope else {
+            return Ok(self.basis.basis_digest.clone());
+        };
+        crate::materialization::digest_json(&object([
+            ("profile".into(), string("adr-kit.cec-revision-basis/v1")),
+            ("authoring_basis".into(), string(&self.basis.basis_digest)),
+            ("architecture_namespace".into(), string(&scope.namespace)),
+            ("cec_selection".into(), scope.basis.clone()),
+        ]))
+    }
+
+    #[cfg(any(test, feature = "expanded-alias-candidate"))]
+    pub(crate) fn custom_selection(&self) -> Option<(&str, &Json)> {
+        let scope = self.custom_scope.as_ref()?;
+        Some((&scope.namespace, &scope.basis))
+    }
+
+    #[cfg(any(test, feature = "expanded-alias-candidate"))]
+    pub(crate) fn custom_registry_source(&self) -> Option<&Json> {
+        self.custom_scope.as_ref()?.basis.get("registry_source")
+    }
 }
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Selection {
@@ -200,10 +259,11 @@ fn validate(
     schema::validate_fragment(map, key, pointer, value)
         .map_err(|e| rejected(key, format!("{}: {}", e.path, e.message)))
 }
-fn source_contract(i: Inputs<'_>) -> Json {
+fn source_contract(i: Inputs<'_>, version: &str) -> Json {
+    let prefix = format!("authoring/{version}/schema/");
     let mut resources: Vec<_> = array(i.acc.definition, "resourceManifest")
         .iter()
-        .filter(|m| text(m, "canonicalResourceKey").starts_with("authoring/1.7/schema/"))
+        .filter(|m| text(m, "canonicalResourceKey").starts_with(&prefix))
         .map(|m| {
             object([
                 (
@@ -218,15 +278,26 @@ fn source_contract(i: Inputs<'_>) -> Json {
         .sort_by(|a, b| text(a, "canonical_resource_key").cmp(text(b, "canonical_resource_key")));
     object([
         ("family".into(), string("authoring")),
-        ("version".into(), string("1.7")),
+        ("version".into(), string(version)),
         ("resources".into(), Json::Array(resources)),
     ])
 }
-fn type_row<'a>(q: &'a Qualification, key: &str, pointer: &str) -> Result<&'a Json, Failure> {
+fn type_row(q: &Qualification, key: &str, pointer: &str) -> Result<Json, Failure> {
+    let source_profile = q
+        .resources()
+        .get("architecture-interpretation/1.5/expanded-source-coverage");
+    let scoped = source_profile.and_then(|profile| {
+        array(profile, "selectors")
+            .iter()
+            .find(|pair| text(field(pair, "/expanded"), "canonical_resource_key") == key)
+    });
+    let catalog_key = scoped.map_or(key, |pair| {
+        text(field(pair, "/historical"), "canonical_resource_key")
+    });
     let rows: Vec<_> = array(&q.resources()[CATALOG], "types")
         .iter()
         .filter(|r| {
-            text(field(r, "/source_schema"), "canonical_resource_key") == key
+            text(field(r, "/source_schema"), "canonical_resource_key") == catalog_key
                 && text(field(r, "/source_schema"), "schema_pointer") == pointer
         })
         .collect();
@@ -236,7 +307,31 @@ fn type_row<'a>(q: &'a Qualification, key: &str, pointer: &str) -> Result<&'a Js
             "No unique catalog/source occurrence qualification",
         ));
     }
-    Ok(rows[0])
+    let mut row = rows[0].clone();
+    if let Some(pair) = scoped {
+        let historical = field(pair, "/historical");
+        let expanded = field(pair, "/expanded");
+        if text(historical, "content_digest")
+            != text(field(&row, "/source_schema"), "content_digest")
+        {
+            return Err(unavailable(
+                key,
+                "Historical catalog source differs from the widened source qualification",
+            ));
+        }
+        row.as_object_mut().unwrap().insert(
+            "source_schema".into(),
+            object([
+                ("canonical_resource_key".into(), string(key)),
+                (
+                    "content_digest".into(),
+                    string(text(expanded, "content_digest")),
+                ),
+                ("schema_pointer".into(), string(pointer)),
+            ]),
+        );
+    }
+    Ok(row)
 }
 fn reconstruct_basis(
     i: Inputs<'_>,
@@ -245,16 +340,6 @@ fn reconstruct_basis(
 ) -> Result<CandidateSourceBasis, Failure> {
     let map = schema_map(q)?;
     // The native renderer's compiled schema catalog must be actual selected authority.
-    let compiled = source::authoring_schema_resources().map_err(|e| unavailable("source", e))?;
-    if compiled
-        .iter()
-        .any(|(k, v)| q.resources().get(k) != Some(v))
-    {
-        return Err(unavailable(
-            "source",
-            "Native source schema catalog differs from qualified authority",
-        ));
-    }
     let mut artifacts = vec![];
     let mut findings = vec![];
     for o in originals {
@@ -262,14 +347,37 @@ fn reconstruct_basis(
             let key = &o.selector.canonical_resource_key;
             let pointer = &o.selector.json_pointer;
             let row = type_row(q, key, pointer)?;
+            let version = key
+                .split('/')
+                .nth(1)
+                .ok_or_else(|| rejected(key, "Missing source version"))?;
+            let compiled = source::authoring_schema_resources_for(version)
+                .map_err(|e| unavailable("source", e))?;
+            let contract = source_contract(i, version);
+            let members = array(&contract, "resources");
+            if members.is_empty()
+                || !members
+                    .iter()
+                    .any(|m| text(m, "canonical_resource_key") == key)
+                || members.iter().any(|m| {
+                    let member = text(m, "canonical_resource_key");
+                    q.resources().get(member) != compiled.get(member)
+                        || !compiled.contains_key(member)
+                })
+            {
+                return Err(unavailable(
+                    key,
+                    "Native source schema catalog differs from qualified authority",
+                ));
+            }
             if !matches!(
-                text(row, "output_branch"),
+                text(&row, "output_branch"),
                 "regular" | "normative-proposition"
             ) {
                 return Err(unavailable(&o.source_ref,"Relationship/value branches do not establish an independent entity recipe source"));
             }
-            reference(i, q, field(row, "/source_schema"))?;
-            if text(row, "semantic_type").starts_with("adr/")
+            reference(i, q, field(&row, "/source_schema"))?;
+            if text(&row, "semantic_type").starts_with("adr/")
                 && o.artifact_kind != "authoring_document"
             {
                 return Err(rejected(
@@ -278,7 +386,7 @@ fn reconstruct_basis(
                 ));
             }
             if o.artifact_kind == "authoring_document"
-                && (!text(row, "semantic_type").starts_with("adr/") || !pointer.is_empty())
+                && (!text(&row, "semantic_type").starts_with("adr/") || !pointer.is_empty())
             {
                 return Err(unavailable(
                     &o.source_ref,
@@ -299,7 +407,7 @@ fn reconstruct_basis(
                 &o.source_ref,
                 &o.artifact_kind,
                 o.selector.clone(),
-                source_contract(i),
+                contract,
                 &value,
             )
             .map_err(|e| rejected(&o.source_ref, e))?;
@@ -427,8 +535,58 @@ pub(crate) fn seal_sources(
         authorities: q.authorities().to_vec(),
         basis,
         context,
+        #[cfg(any(test, feature = "expanded-alias-candidate"))]
+        custom_scope: None,
     })
 }
+
+#[cfg(any(test, feature = "expanded-alias-candidate"))]
+pub(crate) fn bind_custom_scope(
+    mut sources: SealedSources,
+    project: &Json,
+    custom_basis: &Json,
+) -> Result<SealedSources, Failure> {
+    let metadata = crate::validate_project_metadata(&object([
+        ("core_contract_version".into(), string(crate::VERSION)),
+        ("operation".into(), string("validate_project_metadata")),
+        ("project_metadata".into(), project.clone()),
+    ]));
+    let namespace = field(
+        project,
+        "/architecture_documentation/architecture_namespace",
+    )
+    .as_str()
+    .filter(|namespace| !namespace.is_empty())
+    .ok_or_else(|| {
+        unavailable(
+            "custom_qualification",
+            "Qualified project namespace required",
+        )
+    })?;
+    if field(&metadata, "/success").as_bool() != Some(true) {
+        return Err(rejected(
+            "custom_qualification",
+            "Invalid project metadata for CEC selection",
+        ));
+    }
+    if custom_basis.get("registry_source").is_none()
+        || custom_basis
+            .get("selected_definitions")
+            .and_then(Json::as_array)
+            .is_none()
+    {
+        return Err(unavailable(
+            "custom_qualification",
+            "Exact CEC source and selections required",
+        ));
+    }
+    sources.custom_scope = Some(CustomScope {
+        namespace: namespace.into(),
+        basis: custom_basis.clone(),
+    });
+    Ok(sources)
+}
+
 fn replay_sources(
     i: Inputs<'_>,
     s: &SealedSources,
@@ -457,7 +615,9 @@ fn replay_sources(
 /// Independently checked source occurrences, with no recipe execution and no
 /// caller-supplied qualification token. Consumers must invoke this themselves.
 pub(crate) fn qualified_occurrences(
-    i: Inputs<'_>, s: Option<&SealedSources>, selected: &[Selection],
+    i: Inputs<'_>,
+    s: Option<&SealedSources>,
+    selected: &[Selection],
 ) -> Result<(Qualification, Vec<Unit>, Vec<Unit>, String), Vec<Finding>> {
     let (q, prepared) = prepare(i, s, selected)?;
     // This source handoff is for consumers of all three representation facts.
@@ -466,18 +626,45 @@ pub(crate) fn qualified_occurrences(
     // malformed canonical identities.
     for p in &prepared {
         if uuid_ms(text(&p.unit.value, "id"))? > 253402300799999 {
-            return Err(unavailable("created_at", "Valid UUID timestamp exceeds four-digit-year representation"));
+            return Err(unavailable(
+                "created_at",
+                "Valid UUID timestamp exceeds four-digit-year representation",
+            ));
         }
     }
     let s = s.unwrap(); // prepare proved the original source anchor exists.
-    let decoded = s.basis.artifacts.iter().map(|a| {
-        source::decode_and_validate_candidate(a)
-            .map(|v| (a.source_ref.clone(), v)).map_err(|e| rejected(&a.source_ref, e))
-    }).collect::<Result<BTreeMap<_, _>, _>>()?;
+    let decoded = s
+        .basis
+        .artifacts
+        .iter()
+        .map(|a| {
+            source::decode_and_validate_candidate(a)
+                .map(|v| (a.source_ref.clone(), v))
+                .map_err(|e| rejected(&a.source_ref, e))
+        })
+        .collect::<Result<BTreeMap<_, _>, _>>()?;
     let all = units(&q, s, &decoded)?;
     let mut selected: Vec<_> = prepared.into_iter().map(|p| p.unit).collect();
-    selected.sort_by(|a,b| text(&a.value, "id").cmp(text(&b.value, "id")));
+    selected.sort_by(|a, b| text(&a.value, "id").cmp(text(&b.value, "id")));
     Ok((q, all, selected, s.basis.basis_digest.clone()))
+}
+
+/// Select every discovered occurrence from the independently replayed source basis.
+pub(crate) fn select_all(i: Inputs<'_>, s: &SealedSources) -> Result<Vec<Selection>, Failure> {
+    Ok(sealed_units(i, s)?
+        .1
+        .into_iter()
+        .map(|unit| unit.selection)
+        .collect())
+}
+
+pub(crate) fn sealed_units(
+    i: Inputs<'_>,
+    s: &SealedSources,
+) -> Result<(Qualification, Vec<Unit>), Failure> {
+    let (q, decoded) = replay_sources(i, s)?;
+    let occurrences = units(&q, s, &decoded)?;
+    Ok((q, occurrences))
 }
 
 #[derive(Clone)]
@@ -521,13 +708,13 @@ fn units(
             .ok_or_else(|| unavailable(key, "Source schema occurrence unavailable"))?;
         if let Ok(row) = type_row(q, key, sp) {
             if matches!(
-                text(row, "output_branch"),
+                text(&row, "output_branch"),
                 "regular" | "normative-proposition" | "canonical-relationship"
             ) {
                 let selection = Selection {
                     source_ref: source_ref.into(),
                     pointer: location.into(),
-                    semantic_type: text(row, "semantic_type").into(),
+                    semantic_type: text(&row, "semantic_type").into(),
                 };
                 if let Some(previous) = out.iter().find(|u| {
                     u.selection.source_ref == source_ref && u.selection.pointer == location
@@ -646,7 +833,7 @@ fn units(
         let p = &artifact.source_schema.json_pointer;
         let row = type_row(q, k, p)?;
         let declaring = if artifact.artifact_kind == "authoring_document" {
-            Some((text(row, "semantic_type"), text(root, "id")))
+            Some((text(&row, "semantic_type"), text(root, "id")))
         } else {
             None
         };
@@ -714,6 +901,19 @@ pub(crate) fn native_ownership(
     all: &[Unit],
     child: &Unit,
 ) -> Result<NativeOwnership, Failure> {
+    let current = &q.resources()["architecture-interpretation/1.5/rules"];
+    let authority = field(current, "/expanded_source_ownership");
+    let owner_key = if text(
+        field(&child.row, "/source_schema"),
+        "canonical_resource_key",
+    )
+    .starts_with("authoring/1.8/")
+    {
+        ownership_reference(q, authority)?;
+        text(authority, "canonical_resource_key")
+    } else {
+        OWNERSHIP
+    };
     let Some((declaring_type, declaring_id, pattern)) = &child.owner else {
         return Err(unavailable(
             "declaring_context",
@@ -775,7 +975,7 @@ pub(crate) fn native_ownership(
             "Established immediate parent identity conflicts with source",
         ));
     }
-    let rows: Vec<_> = array(&q.resources()[OWNERSHIP], "rows")
+    let rows: Vec<_> = array(&q.resources()[owner_key], "rows")
         .iter()
         .filter(|r| {
             text(r, "declaring_adr_semantic_type") == declaring_type
@@ -1003,7 +1203,86 @@ fn system_claims(q: &Qualification, unit: &Unit, all: &[Unit]) -> Result<(), Fai
     Err(findings)
 }
 
-fn applicable(q: &Qualification, u: &Unit, all: &[Unit]) -> Result<(), Failure> {
+#[cfg(any(test, feature = "expanded-alias-candidate"))]
+fn local_system(
+    q: &Qualification,
+    s: &SealedSources,
+    unit: &Unit,
+    all: &[Unit],
+) -> Result<bool, Failure> {
+    const KEY: &str = "architecture-interpretation/1.5/expanded-normalized-envelope";
+    let Some(rule) = q
+        .resources()
+        .get(KEY)
+        .and_then(|v| v.get("local_system_definition"))
+    else {
+        return Ok(false);
+    };
+    let Some(root) = s
+        .basis
+        .artifacts
+        .iter()
+        .find(|a| a.source_ref == unit.selection.source_ref)
+    else {
+        return Ok(false);
+    };
+    let selector = field(rule, "/declaring_source");
+    if unit.selection.semantic_type != "entity/system"
+        || unit.selection.pointer != text(rule, "source_pointer")
+        || root.artifact_kind != text(rule, "source_role")
+        || root.source_schema.canonical_resource_key != text(selector, "canonical_resource_key")
+        || root.source_schema.json_pointer != text(selector, "schema_pointer")
+        || root.source_schema.canonical_resource_key
+            != "authoring/1.8/schema/adr-physical-system.schema"
+        || field(&s.context, "/qualification/qualification") != field(rule, "/context")
+    {
+        return Ok(false);
+    }
+    let context = ownership_reference(q, field(rule, "/context"))?;
+    if text(context, "architecture_namespace") != text(&s.context, "architecture_namespace")
+        || text(context, "provider_kind") != text(&s.context, "provider_kind")
+        || text(rule, "competent_scope") != "exact_detached_source_basis"
+    {
+        return Err(unavailable(KEY, "No qualified local defining source scope"));
+    }
+    ownership_reference(q, selector)?;
+    let descriptor = field(rule, "/defining_occurrence");
+    ownership_reference(q, descriptor)?;
+    let ownership = native_ownership(q, all, unit)?;
+    if &ownership.rule != ownership_reference(q, field(rule, "/ownership_rule"))?
+        || ownership.parent != ownership.declaring
+        || field(&ownership.rule, "/child_schema") != descriptor
+    {
+        return Err(rejected(
+            KEY,
+            "Local definition ownership differs from exact selected authority",
+        ));
+    }
+    let id = &ownership.child.id;
+    if id == &ownership.declaring.id {
+        return Err(unavailable(
+            KEY,
+            "Root/System UUID role coincidence is unqualified",
+        ));
+    }
+    if all
+        .iter()
+        .any(|peer| peer.selection != unit.selection && text(&peer.value, "id") == id)
+    {
+        return Err(rejected(
+            id,
+            "Competing occurrences for a local System definition",
+        ));
+    }
+    Ok(true)
+}
+
+fn applicable(
+    q: &Qualification,
+    _s: &SealedSources,
+    u: &Unit,
+    all: &[Unit],
+) -> Result<(), Failure> {
     let branch = text(&u.row, "output_branch");
     if !matches!(branch, "regular" | "normative-proposition") {
         return Err(unavailable(
@@ -1013,6 +1292,56 @@ fn applicable(q: &Qualification, u: &Unit, all: &[Unit]) -> Result<(), Failure> 
     }
     for dependency in array(&u.row, "context_dependencies") {
         match dependency.as_str().unwrap_or("") {
+            #[cfg(any(test, feature = "expanded-alias-candidate"))]
+            "custom_qualification" if u.selection.semantic_type == "entity/extension" => {
+                let scope = _s.custom_scope.as_ref().ok_or_else(|| {
+                    unavailable(
+                        "custom_qualification",
+                        "Exact CEC registry selection for the project is missing",
+                    )
+                })?;
+                let (declaring, _, _) = u
+                    .owner
+                    .as_ref()
+                    .filter(|(_, _, pattern)| pattern == "/extension_entities/*")
+                    .ok_or_else(|| {
+                        unavailable(
+                            "custom_qualification",
+                            "Qualified embedded CEC occurrence required",
+                        )
+                    })?;
+                let schema = q
+                    .resources()
+                    .get("custom-entity/1.0/schema")
+                    .ok_or_else(|| {
+                        unavailable(
+                            "custom_qualification",
+                            "Exact CEC schema authority is missing",
+                        )
+                    })?;
+                let occurrences = all
+                    .iter()
+                    .filter(|candidate| {
+                        candidate.owner == u.owner
+                            && candidate.selection.source_ref == u.selection.source_ref
+                            && candidate.selection.semantic_type == "entity/extension"
+                            && candidate.value.get("entity_type") == u.value.get("entity_type")
+                    })
+                    .count() as u64;
+                crate::authoring_construction::qualify_embedded_custom_fields(
+                    schema,
+                    &scope.basis,
+                    &scope.namespace,
+                    declaring,
+                    &u.value,
+                    occurrences,
+                )
+                .map_err(|reason| rejected("custom_qualification", reason))?;
+            }
+            #[cfg(any(test, feature = "expanded-alias-candidate"))]
+            "custom_lifecycle" if u.selection.semantic_type == "entity/extension" => {
+                native_ownership(q, all, u)?;
+            }
             "declaring_context" => {
                 let Some((_declaring, id, _pattern)) = &u.owner else {
                     return Err(unavailable(
@@ -1028,7 +1357,13 @@ fn applicable(q: &Qualification, u: &Unit, all: &[Unit]) -> Result<(), Failure> 
                 }
                 // Propositions use exact schema containment, never lifecycle inheritance.
             }
-            "shared_identity" => system_claims(q, u, all)?,
+            "shared_identity" => {
+                #[cfg(any(test, feature = "expanded-alias-candidate"))]
+                if local_system(q, _s, u, all)? {
+                    continue;
+                }
+                system_claims(q, u, all)?;
+            }
             other => {
                 return Err(unavailable(
                     other,
@@ -1135,7 +1470,7 @@ fn prepare(
                     "Claimed semantic type differs from the source schema occurrence",
                 ));
             }
-            applicable(&q, u, &all)?;
+            applicable(&q, s, u, &all)?;
             let id = text(&u.value, "id");
             if !selected.insert(id.to_owned()) {
                 return Err(rejected(

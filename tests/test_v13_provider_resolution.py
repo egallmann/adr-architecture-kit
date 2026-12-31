@@ -1,4 +1,4 @@
-"""R8 — provider registry namespace/URI resolution tests."""
+"""R8 â€” provider registry namespace/URI resolution tests."""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 import yaml
 
+from adr_kit.api import RepositoryError, open_provider_registry
 from adr_kit.identity import (
     derive_alias_ref,
     derive_entity_uri,
@@ -206,3 +207,26 @@ def test_provider_registry_rejects_wrong_namespace_uri(tmp_path: Path) -> None:
 
     with pytest.raises(ArchitectureRegistryError, match="Unknown architecture_namespace"):
         registry.resolve_uri(derive_entity_uri("ns-other", UUID_A))
+
+
+def test_public_provider_registry_rejects_inconsistent_namespaces(tmp_path: Path) -> None:
+    root = tmp_path / "provider"
+    _write_provider(
+        root,
+        namespace="fixture",
+        entities=[_entity("fixture", UUID_A, "CAP-0001", "example-capability")],
+    )
+    assert (
+        open_provider_registry({"fixture": root}).list_providers()[0].architecture_namespace
+        == "fixture"
+    )
+    project = root / "PROJECT.yaml"
+    project.write_text(
+        project.read_text(encoding="utf-8").replace(
+            'architecture_namespace: "fixture"', 'architecture_namespace: "mismatch"'
+        ),
+        encoding="utf-8",
+    )
+    with pytest.raises(RepositoryError) as error:
+        open_provider_registry({"fixture": root})
+    assert "compiled architecture index disagree" in str(error.value.__cause__)

@@ -5,6 +5,8 @@ from __future__ import annotations
 import gzip
 import io
 import json
+import re
+import shlex
 import subprocess
 import sys
 import tomllib
@@ -13,9 +15,39 @@ from pathlib import Path
 
 from typing import Any, cast
 
+import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_executor_manifest_is_verified_as_exact_packaged_control() -> None:
+    from scripts.release_authority_inventory import packaged_executor_control
+    from scripts.stage_consumer_executors import TARGETS, executor_filename, executor_manifest
+
+    prefix = "package/dist/generated/consumer-executors/"
+    bins = {target: target.encode() for target in TARGETS}
+    members = {prefix + executor_filename(target): payload for target, payload in bins.items()}
+    manifest = executor_manifest(bins)
+    members[prefix + "manifest.json"] = manifest
+    assert packaged_executor_control("npm", members) == (prefix + "manifest.json", manifest)
+    wheel = {
+        name.replace(prefix, "adr_kit/integrity/consumer-executors/"): data
+        for name, data in members.items()
+    }
+    sdist = {"adr_kit-test/src/" + name: data for name, data in wheel.items()}
+    assert packaged_executor_control("wheel", wheel) == (
+        "adr_kit/integrity/consumer-executors/manifest.json",
+        manifest,
+    )
+    assert packaged_executor_control("sdist", sdist) == (
+        "adr_kit-test/src/adr_kit/integrity/consumer-executors/manifest.json",
+        manifest,
+    )
+    assert packaged_executor_control("npm", {"package/elsewhere/manifest.json": manifest}) is None
+    members[prefix + executor_filename("linux-x64")] = b"changed"
+    with pytest.raises(ValueError, match="manifest differs from payload bytes"):
+        packaged_executor_control("npm", members)
 
 
 def test_python_package_data_excludes_every_unreleased_contract_identity() -> None:
@@ -94,21 +126,6 @@ def _load_workflow(name: str) -> dict[str, Any]:
     payload = yaml.safe_load(path.read_text(encoding="utf-8"))
     assert isinstance(payload, dict)
     return payload
-
-
-def _job_steps_text(job: dict[str, Any]) -> str:
-    chunks: list[str] = []
-    for step in job.get("steps") or []:
-        if not isinstance(step, dict):
-            continue
-        for key in ("run", "uses", "name"):
-            value = step.get(key)
-            if isinstance(value, str):
-                chunks.append(value)
-        with_block = step.get("with")
-        if isinstance(with_block, dict):
-            chunks.extend(str(value) for value in with_block.values())
-    return "\n".join(chunks)
 
 
 def test_release_manifest_rejects_missing_extra_hash_tag_and_version_mismatches(
@@ -295,347 +312,568 @@ def test_installed_wheel_harness_starts_without_site_packages() -> None:
     assert result.returncode == 0, result.stdout + result.stderr
 
 
-def test_publish_workflow_is_promotion_only_and_scopes_oidc() -> None:
-    workflow = _load_workflow("publish-pypi.yml")
-    jobs = workflow["jobs"]
-    assert set(jobs) == {"resolve-bundle", "publish"}
-
-    resolve = jobs["resolve-bundle"]
-    publish = jobs["publish"]
-    assert resolve["permissions"]["contents"] == "read"
-    assert resolve["permissions"]["actions"] == "read"
-    assert "id-token" not in resolve.get("permissions", {})
-    assert publish["permissions"]["contents"] == "read"
-    assert publish["permissions"]["id-token"] == "write"
-    assert publish["environment"]["name"] == "pypi"
-    assert publish["needs"] == ["resolve-bundle"]
-    assert "concurrency" not in workflow
-
-    resolve_text = _job_steps_text(resolve)
-    publish_text = _job_steps_text(publish)
-    for text in (resolve_text, publish_text):
-        assert "actions/checkout@" in text
-        assert "actions/setup-python@" in text
-        assert "3.14" in text
-        assert "Record interpreter" in text
-        assert "python --version" in text
-        assert "release_authority_promotion.py verify" in text
-        assert "release_authority_promotion.py download" in text
-        assert '--source "$SOURCE"' in text
-        assert '--certification-run "$CERTIFICATION"' in text
-        assert "pip install .[dev]" not in text
-        assert "python -m build" not in text
-        assert '-m", "build"' not in text and '("-m", "build")' not in text
-        assert "pytest" not in text
-        assert "governance-checks" not in text
-        assert "pip_audit" not in text
-    assert "resolve_qualified_release_bundle.py" in resolve_text
-    assert "attestation_digest" in resolve_text
-    assert "--expected-attestation-digest" in publish_text
-    assert "gh-action-pypi-publish" in publish_text
-    assert "os-portability" not in yaml.dump(workflow)
-    assert "os-wheel-smoke" not in yaml.dump(workflow)
-
-
-def test_npm_publish_workflow_is_promotion_only_and_uses_trusted_publishing_runtime() -> None:
-    workflow = _load_workflow("publish-npm.yml")
-    jobs = workflow["jobs"]
-    resolve = jobs["resolve-bundle"]
-    publish = jobs["publish"]
-
-    trigger = workflow.get("on")
-    if trigger is None:
-        trigger = workflow.get(cast(Any, True))
-    assert isinstance(trigger, dict)
-    assert trigger["push"]["tags"] == ["v*"]
-    assert resolve["permissions"] == {"contents": "read", "actions": "read"}
-    assert publish["permissions"] == {"contents": "read", "actions": "read", "id-token": "write"}
-    assert publish["environment"]["name"] == "npm"
-    assert publish["needs"] == ["resolve-bundle"]
-
-    publish_text = _job_steps_text(publish)
-    assert "22.14.0" in publish_text
-    assert "npm@11.15.0" in publish_text
-    assert "npm publish" in publish_text
-    assert "--provenance" in publish_text
-    assert "release_authority_promotion.py download" in publish_text
-    assert "release_authority_promotion.py verify" in publish_text
-    assert "--expected-attestation-digest" in publish_text
-    assert "check_npm_publication.py" in publish_text
-    assert "publication_status" in publish_text
-    assert "noop" in publish_text
-    assert "npm run build" not in publish_text
-    assert "npm ci" not in publish_text
-    assert "python -m build" not in publish_text
-
-
-def test_codeql_analyzes_python_and_typescript_consumer_binding_separately() -> None:
-    workflow = _load_workflow("codeql.yml")
-    jobs = workflow["jobs"]
-    analyze = jobs["analyze"]
-    matrix = analyze["strategy"]["matrix"]["language"]
-    assert matrix == ["python", "javascript-typescript"]
-    assert analyze["name"] == "Analyze (${{ matrix.language }})"
-
-    steps_text = _job_steps_text(analyze)
-    assert "github/codeql-action/init@v3" in steps_text
-    assert "${{ matrix.language }}" in steps_text
-    assert "security-extended" in steps_text
-    assert "github/codeql-action/autobuild@v3" in steps_text
-    assert "github/codeql-action/analyze@v3" in steps_text
-    assert "/language:${{ matrix.language }}" in steps_text
-
-    trigger = workflow.get("on")
-    if trigger is None:
-        trigger = workflow.get(cast(Any, True))
-    assert isinstance(trigger, dict)
-    assert trigger["push"]["branches"] == ["main", "develop"]
-    assert trigger["pull_request"]["branches"] == ["main", "develop"]
-    assert trigger["schedule"] == [{"cron": "17 7 * * 1"}]
-
-
 def _workflow_trigger(workflow: dict[str, Any]) -> dict[str, Any]:
-    trigger = workflow.get("on")
-    if trigger is None:
-        trigger = workflow.get(cast(Any, True))
+    trigger = workflow.get("on", workflow.get(cast(Any, True)))
     assert isinstance(trigger, dict)
     return trigger
 
 
-def test_pr_feedback_is_fast_and_semantically_explicit() -> None:
-    workflow = _load_workflow("pr-feedback.yml")
-    assert _workflow_trigger(workflow)["pull_request"]["branches"] == ["main", "develop"]
-    assert workflow["concurrency"]["cancel-in-progress"] is True
+def _required(item: dict[str, Any]) -> None:
+    assert item.get("if") in (None, "success()", "${{ success() }}")
+    assert item.get("continue-on-error", False) is False
+
+
+def _commands(job: dict[str, Any]) -> str:
+    return "\n".join(" ".join(step["run"].split()) for step in job["steps"] if "run" in step)
+
+
+def _command_step(job: dict[str, Any], command: str) -> dict[str, Any]:
+    matches: list[dict[str, Any]] = [
+        step for step in job["steps"] if command in " ".join(step.get("run", "").split())
+    ]
+    assert len(matches) == 1, f"expected one step running {command}"
+    _required(matches[0])
+    return matches[0]
+
+
+def _actions(job: dict[str, Any], action: str) -> list[dict[str, Any]]:
+    return [
+        step for step in job.get("steps", []) if step.get("uses", "").split("@", 1)[0] == action
+    ]
+
+
+def _needs(job: dict[str, Any]) -> set[str]:
+    dependencies = job.get("needs", [])
+    return {dependencies} if isinstance(dependencies, str) else set(dependencies)
+
+
+def _publisher_steps(job: dict[str, Any]) -> list[dict[str, Any]]:
+    return _actions(job, "pypa/gh-action-pypi-publish") + [
+        step
+        for step in job.get("steps", [])
+        if "npm publish " in " ".join(step.get("run", "").split())
+    ]
+
+
+@pytest.mark.parametrize(
+    ("filename", "registry"), [("publish-pypi.yml", "pypi"), ("publish-npm.yml", "npm")]
+)
+def test_publishers_promote_only_independently_verified_bundles(
+    filename: str, registry: str
+) -> None:
+    workflow = _load_workflow(filename)
+    trigger = _workflow_trigger(workflow)
+    assert trigger["push"] == {"tags": ["v*"]}
+    assert set(trigger) == ({"push"} if registry == "pypi" else {"push", "workflow_dispatch"})
+    if registry == "npm":
+        assert trigger["workflow_dispatch"]["inputs"]["tag"]["required"] is True
+
     jobs = workflow["jobs"]
-    assert set(jobs) == {
-        "rust-semantic-core",
-        "python-semantic",
-        "typescript-consumer",
-        "governance",
-        "quality-ratchets",
-    }
-    assert (
-        jobs["rust-semantic-core"]["uses"] == "./.github/workflows/semantic-core-qualification.yml"
+    resolve = jobs["resolve-bundle"]
+    publish = jobs["publish"]
+    assert "write" not in workflow.get("permissions", {}).values()
+    for role in (resolve, publish):
+        assert role["permissions"].get("contents") == "read"
+        assert role["permissions"].get("actions") == "read"
+    assert all(
+        value != "write" or (name == "publish" and scope == "id-token")
+        for name, job in jobs.items()
+        for scope, value in job.get("permissions", {}).items()
     )
-    assert jobs["rust-semantic-core"]["name"] == "Rust semantic core"
+    assert {
+        name for name, job in jobs.items() if job.get("permissions", {}).get("id-token") == "write"
+    } == {"publish"}
+    assert {name for name, job in jobs.items() if _publisher_steps(job)} == {"publish"}
+    assert {"resolve-bundle"} <= _needs(publish)
+    assert publish["environment"]["name"] == registry
+    _required(resolve)
+    _required(publish)
 
-    python_text = _job_steps_text(jobs["python-semantic"])
-    assert "run_pr_feedback.py" in python_text
-    assert "run_source_compat.py" in python_text
-    assert "python -m pytest -m fast --durations=10" in python_text
-    assert "--durations=30" not in python_text
-
-    node_text = _job_steps_text(jobs["typescript-consumer"])
-    for command in ("npm run build", "npm run typecheck", "npm test", "browser:check"):
-        assert command in node_text
-    assert "npm audit" not in node_text
-    assert "npm run pack:check" not in node_text
-    producer = _load_workflow("semantic-core-qualification.yml")
-    producer_text = _job_steps_text(producer["jobs"]["semantic-core"])
-    for command in (
-        "cargo test --manifest-path core/Cargo.toml",
-        "scripts/build_semantic_core.mjs",
-        "scripts/verify_semantic_core_artifact.py",
-        "upload-artifact",
+    resolution = _command_step(resolve, "resolve_qualified_release_bundle.py resolve")
+    assert "git rev-parse HEAD" in resolution["run"]
+    for option, value in (
+        ("--sha", "$source"),
+        ("--workflow", "release-certification.yml"),
+        ("--branch", "main"),
+        ("--event", "push"),
+        ("--artifact-name", "release-bundle"),
     ):
-        assert command in producer_text
+        assert re.search(rf"{option}\s+['\"]?{re.escape(value)}['\"]?(?=\s|$)", resolution["run"])
+    verify_steps = []
+    for job, source, certification in (
+        (resolve, "${{ steps.resolve.outputs.source }}", "${{ steps.resolve.outputs.run_id }}"),
+        (
+            publish,
+            "${{ needs.resolve-bundle.outputs.source }}",
+            "${{ needs.resolve-bundle.outputs.run_id }}",
+        ),
+    ):
+        download = _command_step(job, "release_authority_promotion.py download")
+        verify = _command_step(job, "release_authority_promotion.py verify")
+        for verb, step in (("download", download), ("verify", verify)):
+            assert step["env"]["SOURCE"] == source
+            assert step["env"]["CERTIFICATION"] == certification
+            line = next(
+                line
+                for line in step["run"].splitlines()
+                if f"release_authority_promotion.py {verb}" in " ".join(line.split())
+            )
+            args = shlex.split(line)
+            for option, value in (
+                ("--source", "$SOURCE"),
+                ("--certification-run", "$CERTIFICATION"),
+                ("--bundle", "release-bundle"),
+            ):
+                assert args[args.index(option) + 1] == value
+        assert job["steps"].index(download) <= job["steps"].index(verify)
+        script = _commands(job)
+        assert not re.search(r"python\s+-m\s+build\b|npm\s+(?:ci|pack|run\s+build)\b", script)
+        assert '"-m", "build"' not in script and '("-m", "build")' not in script
+        verify_steps.append(verify)
+    resolved, independent = verify_steps
+    assert "attestation_digest" in resolved["run"]
+    assert independent["env"]["ATTESTATION"] == "${{ needs.resolve-bundle.outputs.attestation }}"
+    assert re.search(r"--expected-attestation-digest\s+[\"']?\$ATTESTATION\b", independent["run"])
+    assert any(
+        step["with"].get("ref") == independent["env"]["SOURCE"]
+        for step in _actions(publish, "actions/checkout")
+    )
+    (publication,) = _publisher_steps(publish)
+    _required(publication)
+    assert publish["steps"].index(independent) < publish["steps"].index(publication)
+    if registry == "pypi":
+        assert publication["with"]["packages-dir"] == "release-bundle/python-dist"
+        assert "password" not in publication["with"]
+    else:
+        assert "release-bundle/node-dist" in publication["run"]
+        assert "check_npm_publication.py" in publication["run"]
+        assert re.search(r"npm\s+publish\b[^\n]*\s--provenance\b", publication["run"])
 
-    for name, job in jobs.items():
-        text = _job_steps_text(job)
-        assert "release_manifest.py" not in text
-        assert "python -m build" not in text
-        if name != "rust-semantic-core":
-            assert "upload-artifact" not in text
 
-    producer = _load_workflow("semantic-core-qualification.yml")["jobs"]["semantic-core"]
-    assert "actions/upload-artifact@v4" in _job_steps_text(producer)
-    for workflow_name, consumer_jobs in (
-        ("pr-feedback.yml", ("python-semantic", "typescript-consumer", "governance")),
+def test_authority_promotion_requires_the_owner_environment_and_cannot_publish() -> None:
+    workflow = _load_workflow("authority-promotion.yml")
+    assert set(_workflow_trigger(workflow)) == {"workflow_dispatch"}
+    subject = workflow["jobs"]["subject"]
+    attest = workflow["jobs"]["attest"]
+    assert subject["if"] == "github.ref == 'refs/heads/main'"
+    assert "subject" in _needs(attest)
+    assert attest["environment"]["name"] == "semantic-authority-promotion"
+    _required(attest)
+    _command_step(attest, "release_authority_promotion.py attest")
+    assert not any(_publisher_steps(job) for job in workflow["jobs"].values())
+    assert "write" not in workflow["permissions"].values()
+    assert all(
+        "write" not in job.get("permissions", {}).values() for job in workflow["jobs"].values()
+    )
+
+
+def test_codeql_analyzes_python_and_typescript_on_main_and_develop() -> None:
+    workflow = _load_workflow("codeql.yml")
+    trigger = _workflow_trigger(workflow)
+    for event in ("push", "pull_request"):
+        assert set(trigger[event]["branches"]) == {"main", "develop"}
+    assert trigger["schedule"]
+    analyze = workflow["jobs"]["analyze"]
+    _required(analyze)
+    assert set(analyze["strategy"]["matrix"]["language"]) == {"python", "javascript-typescript"}
+    (init,) = _actions(analyze, "github/codeql-action/init")
+    (scan,) = _actions(analyze, "github/codeql-action/analyze")
+    for step in (init, scan):
+        _required(step)
+    assert init["with"]["languages"] == "${{ matrix.language }}"
+    assert init["with"]["queries"] == "security-extended"
+
+
+NATIVE_WORKFLOW = "./.github/workflows/semantic-core-native.yml"
+WASM_WORKFLOW = "./.github/workflows/semantic-core-wasm.yml"
+INTEGRATION_WORKFLOW = "./.github/workflows/integration-assurance.yml"
+PORTABILITY_OS = {"windows-latest", "macos-latest"}
+EVENT_SHA = "${{ github.sha }}"
+GOVERNANCE_COMMANDS = (
+    "adr repair-canonical-ids --check",
+    "adr governance-checks",
+    "adr validate-generated-docs",
+    "adr validate-system-overview",
+)
+
+
+def _artifact_consumer(job: dict[str, Any], source: str, *, additional_downloads: int = 0) -> None:
+    (checkout,) = _actions(job, "actions/checkout")
+    _required(checkout)
+    assert checkout.get("with", {}).get("ref", EVENT_SHA) == source
+    downloads = _actions(job, "actions/download-artifact")
+    assert len(downloads) == 1 + additional_downloads
+    (download,) = (
+        step for step in downloads if step.get("with", {}).get("name") == f"semantic-core-{source}"
+    )
+    _required(download)
+    assert (
+        not {"run-id", "repository", "github-token", "pattern", "artifact-ids"}
+        & download["with"].keys()
+    )
+    consume = _command_step(job, "semantic_core_artifact_bundle.py consume")
+    args = shlex.split(consume["run"])
+    assert args[args.index("--source-commit") + 1] == source
+    assert args[args.index("--bundle-dir") + 1] == download["with"]["path"]
+    verify = _command_step(job, "scripts/verify_semantic_core_artifact.py")
+    steps = job["steps"]
+    assert (
+        steps.index(checkout) < steps.index(download) < steps.index(consume) < steps.index(verify)
+    )
+
+
+def _core_calls(
+    jobs: dict[str, Any], source: str, *, prerequisites: frozenset[str] = frozenset()
+) -> None:
+    for name, workflow in (("native-rust", NATIVE_WORKFLOW), ("semantic-core-wasm", WASM_WORKFLOW)):
+        job = jobs[name]
+        _required(job)
+        assert job["uses"] == workflow
+        assert _needs(job) == prerequisites
+        assert job["with"]["source_ref"] == source
+
+
+def _and_terms(expression: str) -> set[str]:
+    assert expression.startswith("${{") and expression.endswith("}}")
+    return {term.strip() for term in expression[3:-2].split("&&")}
+
+
+def _assurance_gate(
+    job: dict[str, Any], required: set[str], source: str, *, optional_os: bool = False
+) -> None:
+    assert job["if"] == "${{ always() }}"
+    assert job.get("continue-on-error", False) is False
+    optional = {"os-portability"} if optional_os else set()
+    assert _needs(job) == required | optional
+    check = _command_step(job, 'test "$REQUIRED_SUCCEEDED" = true')
+    assert check["shell"] == "bash"
+    env = check["env"]
+    assert _and_terms(env["REQUIRED_SUCCEEDED"]) == {
+        f"needs.{name}.result == 'success'" for name in required
+    }
+    assert _and_terms(env["SOURCE_MATCH"]) == {
+        f"needs.{name}.outputs.source_commit == {source}"
+        for name in ("native-rust", "semantic-core-wasm")
+    }
+    _command_step(job, 'test "$SOURCE_MATCH" = true')
+    if optional_os:
+        assert env["PORTABILITY_SUCCEEDED"] == (
+            "${{ needs.os-portability.result == "
+            "(inputs.full_os_portability && 'success' || 'skipped') }}"
+        )
+        _command_step(job, 'test "$PORTABILITY_SUCCEEDED" = true')
+
+
+def test_pr_and_integration_require_native_rust_and_source_built_wasm() -> None:
+    for filename, consumers in (
+        ("pr-feedback.yml", ("python-semantic", "python-acc", "typescript-consumer", "governance")),
         (
             "integration-assurance.yml",
             ("source-compatibility", "typescript-consumer", "governance", "full-python-coverage"),
         ),
     ):
-        workflow_jobs = _load_workflow(workflow_name)["jobs"]
-        for job_name in consumer_jobs:
-            expected_dependency = (
-                "rust-semantic-core" if workflow_name == "pr-feedback.yml" else "semantic-core"
-            )
-            dependencies = workflow_jobs[job_name].get("needs", [])
-            if isinstance(dependencies, str):
-                dependencies = [dependencies]
-            assert expected_dependency in dependencies
-            text = _job_steps_text(workflow_jobs[job_name])
-            assert "actions/download-artifact@v4" in text
-            assert "semantic_core_artifact_bundle.py consume" in text
-            assert "--source-commit" in text
+        jobs = _load_workflow(filename)["jobs"]
+        _core_calls(jobs, EVENT_SHA)
+        for name in consumers:
+            job = jobs[name]
+            _required(job)
+            assert _needs(job) == {"semantic-core-wasm"}
+            _artifact_consumer(job, EVENT_SHA)
+        _required(jobs["quality-ratchets"])
+        _command_step(jobs["quality-ratchets"], "scripts/check_quality_ratchets.py")
+        node = jobs["typescript-consumer"]
+        for command in ("npm run build", "npm run typecheck", "npm test", "npm run browser:check"):
+            _command_step(node, command)
+        assert all("pytest" not in shlex.split(step.get("run", "")) for step in node["steps"])
+        assert not any(
+            step.get("with", {}).get("name") == "release-bundle"
+            for job in jobs.values()
+            if "steps" in job
+            for step in _actions(job, "actions/upload-artifact")
+        )
+        required = {*consumers, "native-rust", "semantic-core-wasm", "quality-ratchets"}
+        optional_os = filename == "integration-assurance.yml"
+        if optional_os:
+            required.add("dependency-audit")
+            assert _needs(jobs["os-portability"]) == {"semantic-core-wasm"}
+        _assurance_gate(jobs["assurance"], required, "github.sha", optional_os=optional_os)
 
 
-def test_semantic_core_bootstrap_precedes_strict_qualification_and_is_not_consumed() -> None:
-    producer = _load_workflow("semantic-core-qualification.yml")["jobs"]["semantic-core"]
-    steps = producer["steps"]
-    names = [step.get("name", "") for step in steps]
-    build = next(i for i, name in enumerate(names) if "Build WASM without changing" in name)
-    bootstrap = next(i for i, name in enumerate(names) if "UNQUALIFIED" in name)
-    upload = next(
-        i
-        for i, step in enumerate(steps)
-        if step.get("uses") == "actions/upload-artifact@v4"
-        and "bootstrap" in step.get("with", {}).get("name", "")
-    )
-    guard = next(i for i, name in enumerate(names) if "Guard semantic-core source" in name)
-    equality = next(i for i, name in enumerate(names) if "Verify source-built artifact" in name)
-    qualified_bundle = next(
-        i for i, name in enumerate(names) if "Create commit-bound artifact bundle" in name
-    )
-    assert build < bootstrap < upload < guard < equality < qualified_bundle
-    assert steps[build]["run"].endswith("--artifact-only")
-    assert "--built-artifact" in steps[guard]["run"]
-    assert "semantic-core-${{ steps.source.outputs.commit }}" not in steps[upload]["with"]["name"]
-
-    for workflow_name in (
-        "pr-feedback.yml",
-        "integration-assurance.yml",
-        "release-certification.yml",
+def test_core_reusables_validate_exact_source_and_preserve_native_and_wasm_guards() -> None:
+    for filename, name, output in (
+        ("semantic-core-native.yml", "native-rust", "steps.tests.outputs.source_commit"),
+        ("semantic-core-wasm.yml", "semantic-core-wasm", "steps.source.outputs.commit"),
     ):
-        workflow_text = (ROOT / ".github" / "workflows" / workflow_name).read_text(encoding="utf-8")
-        assert "semantic-core-bootstrap-" not in workflow_text
-    assert "semantic_core_artifact_bundle.py consume" in (
-        ROOT / ".github" / "workflows" / "release-certification.yml"
-    ).read_text(encoding="utf-8")
+        workflow = _load_workflow(filename)
+        call = _workflow_trigger(workflow)["workflow_call"]
+        assert call["inputs"]["source_ref"]["required"] is True
+        assert call["outputs"]["source_commit"]["value"] == (
+            f"${{{{ jobs.{name}.outputs.source_commit }}}}"
+        )
+        assert set(workflow["jobs"]) == {name}
+        job = workflow["jobs"][name]
+        _required(job)
+        assert not _needs(job)
+        assert job["outputs"]["source_commit"] == f"${{{{ {output} }}}}"
+        (checkout,) = _actions(job, "actions/checkout")
+        _required(checkout)
+        assert checkout["with"]["ref"] == "${{ inputs.source_ref }}"
+        source = _command_step(job, "git rev-parse HEAD")
+        assert source["env"]["EXPECTED_SOURCE"] == "${{ inputs.source_ref }}"
+        assert '[[ "$commit" == "$EXPECTED_SOURCE" ]]' in source["run"]
+        assert "commit=$commit" in source["run"]
+        toolchain = _command_step(job, "rust-toolchain.toml")
+        (install,) = _actions(job, "dtolnay/rust-toolchain")
+        _required(install)
+        assert re.fullmatch(r"dtolnay/rust-toolchain@[0-9a-f]{40}", install["uses"])
+        assert install["with"]["toolchain"] == "${{ steps.rust-toolchain.outputs.channel }}"
+        if name == "native-rust":
+            test = _command_step(job, "cargo test")
+            cargo = next(line for line in test["run"].splitlines() if "cargo test" in line)
+            assert shlex.split(cargo) == ["cargo", "test", "--manifest-path", "core/Cargo.toml"]
+            assert test["shell"] == "bash"
+            assert test["env"]["TESTED_SOURCE"] == "${{ steps.source.outputs.commit }}"
+            assert '"source_commit=$TESTED_SOURCE" >> "$GITHUB_OUTPUT"' in test["run"]
+            assert job["steps"].index(source) < job["steps"].index(toolchain)
+            assert job["steps"].index(install) < job["steps"].index(test)
+
+    producer = _load_workflow("semantic-core-wasm.yml")["jobs"]["semantic-core-wasm"]
+    assert "cargo test" not in _commands(producer)
+    build = _command_step(producer, "scripts/build_semantic_core.mjs")
+    verify = _command_step(producer, "scripts/verify_semantic_core_artifact.py")
+    guard = _command_step(producer, "scripts/check_semantic_core_artifact_change.py")
+    bundle = _command_step(producer, "semantic_core_artifact_bundle.py create ")
+    bootstrap = _command_step(producer, "semantic_core_artifact_bundle.py create-bootstrap")
+    source_ref = "${{ steps.source.outputs.commit }}"
+    (upload,) = [
+        step
+        for step in _actions(producer, "actions/upload-artifact")
+        if step["with"]["name"] == f"semantic-core-{source_ref}"
+    ]
+    (bootstrap_upload,) = [
+        step
+        for step in _actions(producer, "actions/upload-artifact")
+        if step["with"]["name"] == f"semantic-core-bootstrap-{source_ref}"
+    ]
+    for step in (upload, bootstrap_upload):
+        _required(step)
+        assert step["with"]["if-no-files-found"] == "error"
+    steps = producer["steps"]
+    assert steps.index(build) < steps.index(bootstrap) < steps.index(bootstrap_upload)
+    assert steps.index(bootstrap_upload) < min(steps.index(verify), steps.index(guard))
+    assert max(steps.index(verify), steps.index(guard)) < steps.index(bundle) < steps.index(upload)
+    args = shlex.split(bundle["run"])
+    assert args[args.index("--source-commit") + 1] == source_ref
+    assert args[args.index("--output-dir") + 1] == upload["with"]["path"].rstrip("/")
+    assert "--artifact-only" in build["run"]
+    assert "--built-artifact" in guard["run"]
 
 
-def test_integration_assurance_owns_full_suite_and_develop_runs_it() -> None:
-    workflow = _load_workflow("develop-assurance.yml")
-    trigger = _workflow_trigger(workflow)
-    assert trigger["push"]["branches"] == ["develop"]
-    assert (
-        workflow["jobs"]["integration"]["uses"] == "./.github/workflows/integration-assurance.yml"
+def test_pr_feedback_exercises_fast_semantic_and_source_contracts() -> None:
+    workflow = _load_workflow("pr-feedback.yml")
+    assert set(_workflow_trigger(workflow)["pull_request"]["branches"]) == {"main", "develop"}
+    python = workflow["jobs"]["python-semantic"]
+    fast = _command_step(python, "pytest")
+    args = shlex.split(fast["run"])
+    args = args[args.index("pytest") + 1 :]
+    assert "-m" in args and args[args.index("-m") + 1] == "fast"
+    acc = workflow["jobs"]["python-acc"]
+    for job, selection in ((python, "remaining"), (acc, "acc")):
+        qualification = _command_step(job, "scripts/run_pr_feedback.py")
+        args = shlex.split(qualification["run"])
+        assert args[args.index("--selection") + 1] == selection
+        verify = _command_step(job, "scripts/verify_semantic_core_artifact.py")
+        assert job["steps"].index(verify) < job["steps"].index(qualification)
+    semantic = _command_step(python, "scripts/run_pr_feedback.py")
+    assert semantic["env"]["GH_TOKEN"] == "${{ github.token }}"
+    assert "GH_TOKEN" not in workflow.get("env", {}) | python.get("env", {})
+    assert all(
+        "GH_TOKEN" not in step.get("env", {}) for step in python["steps"] if step is not semantic
     )
-
-    assurance = _load_workflow("integration-assurance.yml")
-    jobs = assurance["jobs"]
-    assert {
-        "full-python-coverage",
-        "os-portability",
-        "dependency-audit",
-        "typescript-consumer",
-    } <= set(jobs)
-    coverage_text = _job_steps_text(jobs["full-python-coverage"])
-    assert "--cov=adr_kit" in coverage_text
-    assert "--cov-fail-under=80" in coverage_text
-    assert "--durations=30" in coverage_text
-    assert '-m "not governance"' in coverage_text
-    governance_text = _job_steps_text(jobs["governance"])
-    assert "python -m pytest -m governance --durations=30" in governance_text
-    assert "adr governance-checks --skip-tests" in governance_text
-    assert "adr repair-canonical-ids --check" in governance_text
-    assert "adr validate-generated-docs" in governance_text
-    assert "adr validate-system-overview" in governance_text
-    os_port = jobs["os-portability"]
-    assert set(os_port["strategy"]["matrix"]["os"]) == {"windows-latest", "macos-latest"}
-    assert "--durations=30" in _job_steps_text(os_port)
-    assert "release-artifacts" not in jobs
-    assert jobs["semantic-core"]["uses"] == "./.github/workflows/semantic-core-qualification.yml"
+    assert python["permissions"] == {
+        "contents": "read",
+        "pull-requests": "read",
+        "actions": "read",
+    }
+    _command_step(python, "scripts/run_source_compat.py")
+    assert acc["permissions"] == {"contents": "read"}
+    (checkout,) = _actions(acc, "actions/checkout")
+    assert checkout["with"]["persist-credentials"] is False
+    for item in (workflow, acc, *acc["steps"]):
+        assert not {"GH_TOKEN", "GITHUB_TOKEN"} & item.get("env", {}).keys()
+    assert all(
+        not {"pytest", "scripts/run_source_compat.py"} & set(shlex.split(step.get("run", "")))
+        for step in acc["steps"]
+    )
+    governance = workflow["jobs"]["governance"]
+    _command_step(governance, "scripts/check_repository_naming.py")
+    assert all(
+        "scripts/check_repository_naming.py" not in step.get("run", "") for step in python["steps"]
+    )
+    for command in GOVERNANCE_COMMANDS:
+        _command_step(governance, command)
 
 
-def test_develop_assurance_enforces_post_release_branch_synchronization() -> None:
+def test_develop_assurance_requires_integration_and_branch_synchronization() -> None:
     workflow = _load_workflow("develop-assurance.yml")
-    sync_job = workflow["jobs"]["release-branch-sync"]
-    sync_text = _job_steps_text(sync_job)
-    assert sync_job["runs-on"] == "ubuntu-latest"
-    assert sync_job["steps"][0]["with"]["fetch-depth"] == 0
-    assert "scripts/verify_release_branch_sync.py" in sync_text
-    assert "origin/main" in sync_text
-    assert "github.sha" in sync_text
-
-    contributing = (ROOT / "CONTRIBUTING.md").read_text(encoding="utf-8")
-    skill = (ROOT / ".agents" / "skills" / "ship-release" / "SKILL.md").read_text(encoding="utf-8")
-    for text in (contributing, skill):
-        assert "post-release" in text
-        assert "verify_release_branch_sync.py" in text
-        assert "Develop Assurance" in text
-
-
-def test_release_certification_owns_retained_artifacts_and_release_only_checks() -> None:
-    workflow = _load_workflow("release-certification.yml")
-    trigger = _workflow_trigger(workflow)
-    assert trigger["push"]["branches"] == ["main"]
-    assert "workflow_dispatch" not in trigger
+    assert _workflow_trigger(workflow)["push"]["branches"] == ["develop"]
     jobs = workflow["jobs"]
-    assert jobs["integration"]["uses"] == "./.github/workflows/integration-assurance.yml"
+    _required(jobs["integration"])
+    assert jobs["integration"]["uses"] == INTEGRATION_WORKFLOW
+    _required(jobs["release-branch-sync"])
+    sync = _command_step(jobs["release-branch-sync"], "scripts/verify_release_branch_sync.py")
+    assert "--main-ref origin/main" in " ".join(sync["run"].split())
+    assert f"--develop-ref {EVENT_SHA}" in " ".join(sync["run"].split())
+
+    integration = _load_workflow("integration-assurance.yml")["jobs"]
+    coverage = _command_step(integration["full-python-coverage"], "pytest")
+    args = shlex.split(coverage["run"])
+    args = args[args.index("pytest") + 1 :]
+    assert {"--cov=adr_kit", "--cov-fail-under=80"} <= set(args)
+    assert "-m" in args and args[args.index("-m") + 1] == "not governance"
+    _command_step(integration["source-compatibility"], "scripts/run_source_compat.py")
+
+    governance = _command_step(integration["governance"], "pytest")
+    args = shlex.split(governance["run"])
+    args = args[args.index("pytest") + 1 :]
+    assert "-m" in args and args[args.index("-m") + 1] == "governance"
+    from tests.test_repository_naming import test_tracked_repository_naming_passes
+
+    marks = getattr(test_tracked_repository_naming_passes, "pytestmark", ())
+    assert any(mark.name == "governance" for mark in marks)
+    assert all(
+        "scripts/check_repository_naming.py" not in step.get("run", "")
+        for job in integration.values()
+        for step in job.get("steps", [])
+    )
+    for command in GOVERNANCE_COMMANDS:
+        _command_step(integration["governance"], command)
+    _required(integration["dependency-audit"])
+    _command_step(integration["dependency-audit"], "pip_audit")
+    portability = integration["os-portability"]
+    assert portability["if"] == "inputs.full_os_portability"
+    assert portability.get("continue-on-error", False) is False
+    assert set(portability["strategy"]["matrix"]["os"]) == PORTABILITY_OS
+    _artifact_consumer(portability, EVENT_SHA)
+    _command_step(portability, "pytest")
+
+
+def test_release_certification_requires_retained_packages_and_portability() -> None:
+    workflow = _load_workflow("release-certification.yml")
+    assert _workflow_trigger(workflow) == {"push": {"branches": ["main"]}}
+    jobs = workflow["jobs"]
+    required = (
+        "integration",
+        "release-artifacts",
+        "wheel-smoke",
+        "os-wheel-smoke",
+        "reproducibility",
+        "benchmark-smoke",
+    )
+    for name in required:
+        _required(jobs[name])
+    assert jobs["integration"]["uses"] == INTEGRATION_WORKFLOW
     assert jobs["integration"]["with"]["full_os_portability"] is True
-    assert jobs["release-artifacts"]["needs"] == "integration"
-    assert jobs["wheel-smoke"]["needs"] == "release-artifacts"
-    assert jobs["os-wheel-smoke"]["needs"] == "release-artifacts"
-    for name in ("release-artifacts", "reproducibility", "benchmark-smoke"):
-        text = _job_steps_text(jobs[name])
-        assert "Record interpreter" in text or name == "benchmark-smoke"
-    release_text = _job_steps_text(jobs["release-artifacts"])
-    assert "normalize-sdist" in release_text
-    assert "release-manifest.json" in release_text
-    assert "upload-artifact" in release_text
-    assert "semantic-core.wasm" in release_text
-    assert "scripts/verify_semantic_core_artifact.py" in release_text
 
-    wheel_text = _job_steps_text(jobs["wheel-smoke"])
-    assert "scripts/test_installed_wheel.py" in wheel_text
-    os_wheel = jobs["os-wheel-smoke"]
-    assert set(os_wheel["strategy"]["matrix"]["os"]) == {"windows-latest", "macos-latest"}
-    assert "download-artifact" in _job_steps_text(os_wheel)
+    executors = jobs["consumer-executors"]
+    _required(executors)
+    (upload_executor,) = _actions(executors, "actions/upload-artifact")
+    _required(upload_executor)
+    assert (
+        upload_executor["with"]["name"]
+        == "consumer-executor-${{ github.sha }}-${{ matrix.platform }}"
+    )
+    assert upload_executor["with"]["if-no-files-found"] == "error"
 
-    portability = _load_workflow("portability-assurance.yml")
-    portability_trigger = _workflow_trigger(portability)
-    assert "schedule" in portability_trigger
-    assert "workflow_dispatch" in portability_trigger
-    resolver = portability["jobs"]["resolve-source"]
-    resolver_ref = resolver["steps"][0]["with"]["ref"]
-    assert "github.event_name == 'schedule'" in resolver_ref
-    assert "refs/heads/develop" in resolver_ref
-    assert "github.sha" in resolver_ref
-    assert "git rev-parse HEAD" in _job_steps_text(resolver)
+    artifacts = jobs["release-artifacts"]
+    assert {"integration", "consumer-executors"} <= _needs(artifacts)
+    _artifact_consumer(artifacts, EVENT_SHA, additional_downloads=1)
+    (download_executors,) = (
+        step
+        for step in _actions(artifacts, "actions/download-artifact")
+        if "pattern" in step["with"]
+    )
+    _required(download_executors)
+    assert download_executors["with"] == {
+        "pattern": "consumer-executor-${{ github.sha }}-*",
+        "path": "consumer-executors",
+    }
+    stage = _command_step(artifacts, "scripts/stage_consumer_executors.py")
+    assert artifacts["steps"].index(download_executors) < artifacts["steps"].index(stage)
+    inventory = _command_step(artifacts, "release_manifest.py inventory")
+    assert shlex.split(inventory["run"])[-2:] == ["--source-commit", "$GITHUB_SHA"]
+    (upload,) = _actions(artifacts, "actions/upload-artifact")
+    _required(upload)
+    assert artifacts["steps"].index(inventory) < artifacts["steps"].index(upload)
+    assert upload["with"]["name"] == "release-bundle"
+    assert upload["with"]["if-no-files-found"] == "error"
+    assert {
+        "python-dist/",
+        "node-dist/",
+        "release-manifest.json",
+        "authority-inventory.json",
+        "authority-manifest.json",
+    } <= set(upload["with"]["path"].split())
+    assert "normalize-sdist" in _commands(artifacts)
+    _command_step(artifacts, "scripts/verify_npm_tarball.py")
+    _command_step(artifacts, "adr_kit/core/semantic-core.wasm")
+    _command_step(artifacts, "package/dist/generated/semantic-core.wasm")
+    for name in ("wheel-smoke", "os-wheel-smoke"):
+        job = jobs[name]
+        assert "release-artifacts" in _needs(job)
+        (download,) = _actions(job, "actions/download-artifact")
+        _required(download)
+        assert download["with"]["name"] == "release-bundle"
+        assert job["steps"].index(download) < job["steps"].index(
+            _command_step(job, "scripts/test_installed_wheel.py")
+        )
+    assert {
+        (row["os"], row["platform"])
+        for row in jobs["os-wheel-smoke"]["strategy"]["matrix"]["include"]
+    } == {
+        ("windows-latest", "win32-x64"),
+        ("macos-latest", "darwin-arm64"),
+        ("macos-15-intel", "darwin-x64"),
+    }
+    _command_step(artifacts, "--archives python-dist/*.tar.gz")
+    reproducibility = jobs["reproducibility"]
+    assert reproducibility["env"]["SOURCE_DATE_EPOCH"]
+    assert "consumer-executors" in _needs(reproducibility)
+    (download,) = _actions(reproducibility, "actions/download-artifact")
+    assert download["with"] == download_executors["with"]
+    _command_step(reproducibility, "scripts/stage_consumer_executors.py")
+    _command_step(reproducibility, "npm pack --pack-destination")
+    _command_step(reproducibility, "hashlib.sha256")
+    _command_step(jobs["benchmark-smoke"], "benchmarks/architecture-workflow.py")
+
+
+def test_scheduled_portability_qualifies_and_consumes_the_resolved_commit() -> None:
+    workflow = _load_workflow("portability-assurance.yml")
+    assert {"schedule", "workflow_dispatch"} <= _workflow_trigger(workflow).keys()
+    jobs = workflow["jobs"]
+    resolver = jobs["resolve-source"]
+    _required(resolver)
+    (checkout,) = _actions(resolver, "actions/checkout")
+    assert (
+        checkout["with"]["ref"]
+        == "${{ github.event_name == 'schedule' && 'refs/heads/develop' || github.sha }}"
+    )
+    _command_step(resolver, "git rev-parse HEAD")
     assert resolver["outputs"]["source_commit"] == "${{ steps.source.outputs.commit }}"
 
-    portability_core = portability["jobs"]["semantic-core"]
-    assert portability_core["needs"] == "resolve-source"
-    assert portability_core["uses"] == ("./.github/workflows/semantic-core-qualification.yml")
-    assert portability_core["with"]["source_ref"] == (
-        "${{ needs.resolve-source.outputs.source_commit }}"
+    source = "needs.resolve-source.outputs.source_commit"
+    _core_calls(jobs, f"${{{{ {source} }}}}", prerequisites=frozenset({"resolve-source"}))
+    suite = jobs["full-os-suite"]
+    _required(suite)
+    assert _needs(suite) == {"semantic-core-wasm"}
+    _artifact_consumer(suite, "${{ needs.semantic-core-wasm.outputs.source_commit }}")
+    assert set(suite["strategy"]["matrix"]["os"]) == PORTABILITY_OS
+    _command_step(suite, "pytest")
+    _assurance_gate(
+        jobs["assurance"],
+        {"resolve-source", "native-rust", "semantic-core-wasm", "full-os-suite"},
+        source,
     )
-    producer = _load_workflow("semantic-core-qualification.yml")
-    producer_trigger = _workflow_trigger(producer)
-    producer_call = producer_trigger["workflow_call"]
-    assert producer_call["inputs"]["source_ref"]["type"] == "string"
-    assert producer_call["outputs"]["source_commit"]["value"] == (
-        "${{ jobs.semantic-core.outputs.source_commit }}"
-    )
-    producer_job = producer["jobs"]["semantic-core"]
-    assert producer_job["steps"][0]["with"]["ref"] == "${{ inputs.source_ref || github.sha }}"
-    producer_text = _job_steps_text(producer_job)
-    assert "git rev-parse HEAD" in producer_text
-    assert "${{ steps.source.outputs.commit }}" in producer_text
-
-    portability_suite = portability["jobs"]["full-os-suite"]
-    assert portability_suite["needs"] == "semantic-core"
-    checkout = next(
-        step for step in portability_suite["steps"] if step.get("uses") == "actions/checkout@v4"
-    )
-    assert checkout["with"]["ref"] == ("${{ needs.semantic-core.outputs.source_commit }}")
-    assert set(portability_suite["strategy"]["matrix"]["os"]) == {
-        "windows-latest",
-        "macos-latest",
-    }
-    portability_text = _job_steps_text(portability_suite)
-    assert "semantic-core-${{ needs.semantic-core.outputs.source_commit }}" in portability_text
-    assert '--source-commit "${{ needs.semantic-core.outputs.source_commit }}"' in portability_text
-    assert "python -m pytest --durations=30" in portability_text
-
-
-def test_publishing_workflows_resolve_main_release_certification() -> None:
-    for filename in ("publish-pypi.yml", "publish-npm.yml"):
-        workflow_text = (ROOT / ".github" / "workflows" / filename).read_text(encoding="utf-8")
-        assert "release-certification.yml" in workflow_text
-        assert "adr-governance.yml" not in workflow_text
 
 
 def test_local_pre_push_checks_include_readme_pypi_portability() -> None:
@@ -662,11 +900,29 @@ def test_local_pre_push_checks_include_v15_attribution_invariants() -> None:
         assert path in script
 
 
-def test_pr_feedback_runner_includes_exact_current_output_byte_golden() -> None:
-    from scripts.run_pr_feedback import SEMANTIC_TESTS
+def test_pr_feedback_runner_enforces_disjoint_semantic_qualification(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from scripts import run_pr_feedback
 
-    assert "tests/test_authoring_construction_v11_contract.py" in SEMANTIC_TESTS
-    assert (
-        "tests/golden/test_current_outputs.py::test_current_outputs_match_expected_bytes"
-        in SEMANTIC_TESTS
-    )
+    selections: dict[str, set[str]] = {}
+
+    def run(command: list[str], *, cwd: Path) -> subprocess.CompletedProcess[bytes]:
+        assert cwd == ROOT
+        args = command[command.index("pytest") + 1 :]
+        assert "-m" in args and args[args.index("-m") + 1] == "not fast"
+        guard = args[args.index("--require-pr-qualification") + 1]
+        paths = args[: args.index("-m")]
+        assert len(paths) == len(set(paths))
+        selections[guard] = set(paths)
+        return subprocess.CompletedProcess(command, 0)
+
+    monkeypatch.setattr(subprocess, "run", run)
+    assert run_pr_feedback.main([]) == 0
+    assert run_pr_feedback.main(["--selection", "acc"]) == 0
+    assert run_pr_feedback.main(["--selection", "remaining"]) == 0
+    assert selections["complete"] == set(run_pr_feedback.SEMANTIC_TESTS)
+    assert selections["acc"] == {run_pr_feedback.ACC_TEST_MODULE}
+    assert selections["remaining"]
+    assert selections["acc"].isdisjoint(selections["remaining"])
+    assert selections["acc"] | selections["remaining"] == selections["complete"]

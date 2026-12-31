@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import json
 from pathlib import Path
 from typing import Any
 
@@ -67,6 +68,36 @@ def test_history_is_exact_and_independent_of_current_nm(monkeypatch: pytest.Monk
         assert validate_semantic_resource_closure(d, bundle).closure_valid
         bundle[0]["content"] = {"forged": True}
         assert not validate_semantic_resource_closure(d, bundle).closure_valid
+
+
+@pytest.mark.parametrize(
+    ("fault", "diagnostic"),
+    [
+        ("altered_resource", "unqualified_historical_closure"),
+        ("missing_member", "missing recorded historical resource"),
+        ("substituted_predecessor", "unqualified_historical_definition"),
+    ],
+)
+def test_active_qualification_rejects_invalid_historical_snapshot(
+    monkeypatch: pytest.MonkeyPatch, fault: str, diagnostic: str
+) -> None:
+    base = "contracts/semantic-contract/v1.0/"
+    archive = assets._historical_files(ROOT, assets.HISTORICAL_REVISION).copy()
+    resource = base + "resources/architecture-interpretation-1.4-required-output-derivations.json"
+    if fault == "altered_resource":
+        changed = json.loads(archive[resource])
+        changed["unexpected"] = True
+        archive[resource] = json.dumps(changed).encode()
+    elif fault == "missing_member":
+        del archive[resource]
+    else:
+        archive[base + "definitions/architecture-interpretation-1.4.json"] = archive[
+            base + "definitions/architecture-interpretation-1.3.json"
+        ]
+    monkeypatch.setattr(assets, "_historical_files", lambda root, revision: archive)
+
+    with pytest.raises(ai.PublicationError, match=diagnostic):
+        ai.qualify(ROOT)
 
 
 @pytest.mark.parametrize("field", ["description", "title"])

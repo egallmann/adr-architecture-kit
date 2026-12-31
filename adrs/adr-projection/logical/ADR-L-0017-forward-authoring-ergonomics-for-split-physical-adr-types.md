@@ -5,8 +5,8 @@ artifact_kind: rendered_adr_markdown
 generator_id: adr-projection-markdown
 generator_version: 3
 hash_algorithm: sha256
-source_hash: 68377fc6565c17916735782ad24228d0245ddf83ac61166b17b8962555bb1993
-rendered_hash: f9c97b631001cdf2ef238db854100376970acc3b8d7afdac2c1990779320b0c7
+source_hash: fc2756b6dfa85d3fff9016fc6b439b3416b866e167c583a84b919d72ccf81123
+rendered_hash: b894e93059b1947e4aefb9ce926a57bc470ba6864db2f7ac95416e5f39290baa
 -->
 
 # ADR-L-0017: Forward Authoring Ergonomics for Split Physical ADR Types
@@ -50,7 +50,7 @@ physical-system and physical-component artifacts.
 | --- | --- | --- |
 | DEC-0071 | Provide scaffold and schema-surface ergonomics for logical, physical-system, and physical-component ADRs only | — |
 | DEC-0072 | Retain legacy ADR-P parsing and validation but exclude it from new creation ergonomics | — |
-| DEC-0074 | Reserve ADR IDs 9000-9999 for exceptional allocation and exclude that range from normal forward allocation | — |
+| DEC-0074 | Use the general numeric allocation sequence for split ADRs | — |
 
 ### DEC-0071 — Provide scaffold and schema-surface ergonomics for logical, physical-system, and physical-component ADRs only
 
@@ -80,21 +80,11 @@ Positive:
 - Existing legacy artifacts remain readable and validatable
 - New ergonomic surfaces do not regress the taxonomy split
 
-### DEC-0074 — Reserve ADR IDs 9000-9999 for exceptional allocation and exclude that range from normal forward allocation
+### DEC-0074 — Use the general numeric allocation sequence for split ADRs
 
 **Rationale**
 
-The high ADR ID range is needed for exceptional cases such as brownfield
-imports, retained legacy artifacts pending migration, and other imported
-records whose identity must be preserved. Normal authoring allocation
-should stay below 9000 so it does not drift into that exceptional space.
-
-**Consequences**
-
-Positive:
-- Normal authoring remains in a predictable ID range below 9000
-- The reserved high range stays available for exceptional/manual use
-- Imported or retained legacy identities do not advance normal allocation counters
+Apply ADR-L-0016 DEC-0075 to successor authoring for logical, physical-system and physical-component ADRs. Existing exceptional-band aliases remain valid under their applicable authority. Historical allocation retains its pinned behavior.
 
 
 
@@ -105,7 +95,7 @@ Positive:
 | Invariant | Requirement | Enforcement | Verification |
 | --- | --- | --- | --- |
 | INV-0068 | Forward authoring ergonomics in adr-architecture-kit MUST target logical, physical-system, and physical-component… | MUST / design | automated |
-| INV-0070 | ADR IDs `9000-9999` MUST be treated as a reserved exceptional allocation range for cases such as brownfield imports,… | MUST / design | automated |
+| INV-0070 | Successor allocation for supported split ADR types MUST follow the numeric progression and preservation rules of… | MUST / design | automated |
 
 ### INV-0068
 
@@ -129,10 +119,7 @@ accidentally reopening the legacy flat physical path for new authoring.
 
 **Statement**
 
-ADR IDs `9000-9999` MUST be treated as a reserved exceptional allocation
-range for cases such as brownfield imports, retained legacy artifacts
-pending migration, and other imported records requiring preserved
-identity. Standard forward authoring allocation MUST exclude that range.
+Successor allocation for supported split ADR types MUST follow the numeric progression and preservation rules of ADR-L-0016 INV-0071.
 
 **Scope:** global
 
@@ -141,8 +128,7 @@ identity. Standard forward authoring allocation MUST exclude that range.
 
 **Rationale**
 
-The allocator must remain aware of the reserved namespace so normal
-authoring does not collide with imported or exceptional identities.
+The split ADR taxonomy has no separate successor allocation band.
 
 
 

@@ -1,6 +1,6 @@
 {
   "name": "@system-of-thought/adr-kit",
-  "version": "0.13.0",
+  "version": "0.14.0",
   "description": "ADR-Kit TypeScript host and browser binding with explicit execution profiles.",
   "repository": {
     "type": "git",
@@ -44,6 +44,10 @@
     "./node/governance": {
       "types": "./dist/node/governance.d.ts",
       "import": "./dist/node/governance.js"
+    },
+    "./node/curated": {
+      "types": "./dist/node/curated.d.ts",
+      "import": "./dist/node/curated.js"
     },
     "./node/materialization": {
       "types": "./dist/node/materialization.d.ts",

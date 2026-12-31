@@ -3,7 +3,7 @@ import test from "node:test";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { verifySemanticContract, validateSemanticResourceClosure, loadSemanticResource as loadPackagedSemanticResource } from "../dist/node/semantic-contract.js";
-import { getContractForQualification as getSemanticContract, getResourceForQualification as loadSemanticResource } from "./candidate-authority-source.mjs";
+import { getContractForQualification as getSemanticContract, getResourceForHistoricalQualification as loadSemanticResource } from "./candidate-authority-source.mjs";
 
 test("AI 1.3 exact publication is available without selection or execution", async () => {
   const definition = getSemanticContract("architecture-interpretation", "1.3");
@@ -15,6 +15,7 @@ test("AI 1.3 exact publication is available without selection or execution", asy
   assert.equal(keys.filter((key) => key.startsWith("architecture-interpretation/1.3/")).length, 12);
   assert.equal((await verifySemanticContract(definition)).success, true);
   for (const key of keys) {
+    if (key.startsWith("normalized-model/2.5/")) continue;
     let bytes;
     try {
       bytes = await readFile(resolve("../../contracts/semantic-contract/v1.0/resources", key.replaceAll("/", "-") + ".json"), "utf8");

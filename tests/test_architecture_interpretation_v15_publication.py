@@ -37,14 +37,20 @@ def resource(name: str) -> Any:
     )
 
 
+@pytest.fixture(scope="module")
+def snapshot_baseline() -> dict[str, Any]:
+    values = {P + n: resource(n) for n in (*publication.NAMES, *publication.EXPANDED_RESOURCES)}
+    values[P + "contract"] = publication.read(ROOT, P + "contract")
+    return values
+
+
 @pytest.fixture
-def snapshot(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
+def snapshot(monkeypatch: pytest.MonkeyPatch, snapshot_baseline: dict[str, Any]) -> dict[str, Any]:
     original = publication.read
-    values = {P + n: resource(n) for n in publication.NAMES}
-    values[P + "contract"] = original(ROOT, P + "contract")
+    values = copy.deepcopy(snapshot_baseline)
 
     def read(root: Path, key: str) -> Any:
-        return values[key] if key in values else original(root, key)
+        return values[key] if root == ROOT and key in values else original(root, key)
 
     monkeypatch.setattr(publication, "read", read)
     return values
@@ -64,6 +70,7 @@ def test_independent_authority_and_derived_accounting() -> None:
         "semantic_types": 27,
         "output_branches": 6,
         "output_accounting": {"QUALIFIED": 240, "BLOCKED": 215},
+        "expanded_envelope_definitions": 77,
         "transitions": {"/alias_ref": 18, "/created_at": 18, "/uri": 18},
         "literal_string_copy_rules": 26,
         "active_blocker_categories": 11,
@@ -94,6 +101,8 @@ TYPES = [t["semantic_type"] for t in resource(publication.CATALOG)["types"]]
 def test_every_inherited_declaration_and_type_is_preserved(semantic_type: str) -> None:
     previous = load_semantic_resource(B + publication.CATALOG)
     old = next(t for t in previous["types"] if t["semantic_type"] == semantic_type)
+    # The qualified same-version NM revision refreshes exact selector digests.
+    old = publication.current_nm_qualifications(ROOT, old)
     current = next(
         t for t in resource(publication.CATALOG)["types"] if t["semantic_type"] == semantic_type
     )
@@ -324,8 +333,9 @@ def test_recomputed_valid_closure_cannot_authorize_an_invalid_recipe(
                 refresh(v)
 
     for _ in range(4):
-        for key in [P + n for n in publication.NAMES]:
-            refresh(snapshot[key])
+        for key, value in snapshot.items():
+            if key != P + "contract":
+                refresh(value)
     original = snapshot[P + "contract"]
     manifest = []
     for member in original["resourceManifest"]:
@@ -379,20 +389,27 @@ def test_current_candidate_mirrors_match_canonical_inputs() -> None:
         ).read_bytes() == expected
 
 
-def test_deterministic_version_isolated_generation() -> None:
-    before = {
-        p: p.read_bytes()
-        for directory in ("contracts", "src/adr_kit/semantic_contract")
-        for p in (ROOT / directory).rglob("*.json")
-    }
+def test_deterministic_version_isolated_generation(publication_workspace: Path) -> None:
+    def json_outputs(root: Path) -> dict[Path, bytes]:
+        return {
+            path.relative_to(root): path.read_bytes()
+            for directory in ("contracts", "src/adr_kit/semantic_contract")
+            for path in (root / directory).rglob("*.json")
+        }
+
+    before = json_outputs(ROOT)
+    (
+        publication_workspace
+        / "src/adr_kit/semantic_contract/v1_0/architecture-interpretation-1.5.json"
+    ).unlink()
     result = subprocess.run(
         [sys.executable, "scripts/generate_semantic_contract_assets.py", "--publish-ai15-only"],
-        cwd=ROOT,
+        cwd=publication_workspace,
         capture_output=True,
         text=True,
     )
     assert result.returncode == 0, result.stdout + result.stderr
-    assert {p: (ROOT / p).read_bytes() for p in before} == before
+    assert json_outputs(publication_workspace) == before
 
 
 def test_exact_discovery_rejects_missing_versions_keys_and_resources() -> None:
@@ -459,18 +476,19 @@ def test_candidate_authority_is_unavailable_from_installed_wheel(tmp_path: Path)
 import pathlib,sys
 sys.path.insert(0,sys.argv[1])
 import adr_kit
-from adr_kit.semantic_contract import get_semantic_contract,load_semantic_resource,validate_semantic_resource_closure
+from adr_kit.semantic_contract import get_semantic_contract,load_semantic_resource
 assert pathlib.Path(adr_kit.__file__).is_relative_to(sys.argv[1])
-for load in (
-    lambda: get_semantic_contract('architecture-interpretation','1.5'),
-    lambda: load_semantic_resource('architecture-interpretation/1.5/contract'),
-):
-    try:
-        load()
-    except LookupError:
-        pass
-    else:
-        raise AssertionError('unreleased authority is available from the installed wheel')
+for version in ('1.3', '1.4', '1.5'):
+    for load in (
+        lambda: get_semantic_contract('architecture-interpretation', version),
+        lambda: load_semantic_resource(f'architecture-interpretation/{version}/contract'),
+    ):
+        try:
+            load()
+        except LookupError:
+            pass
+        else:
+            raise AssertionError(f'unreleased architecture-interpretation/{version} is available from the installed wheel')
 """
     checked = subprocess.run(
         [sys.executable, "-I", "-c", code, str(installed), SCF],

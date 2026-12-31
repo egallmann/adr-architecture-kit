@@ -121,26 +121,13 @@ to AI 1.4; wrong-version/SCF cases retain their Unavailable oracle. Lifecycle,
 ownership, context and structural fixtures remain historical case evidence,
 never relabeled as executable successor requests or full Constructed examples.
 
-## Qualification and durable tests
+## Historical qualification
 
-```powershell
-python scripts/generate_semantic_contract_assets.py --publish-acc14-only
-python -m scripts.qualify_acc14_publication
-python -m pytest tests/test_authoring_construction_v14_publication.py
-python tests/pr_scoped/qualify_acc14_publication.py --base <actual-base> --head <actual-head>
-```
-
-Generation qualifies resources before writing manifests/mirrors and uses the
-existing canonical dependency discovery, RFC 8785 fingerprinting and Rust-backed
-closure verification. It never invokes ordinary historical/SCS generation.
-
-Permanent tests pin immutable SCF/closure/bytes, package parity, negative
-mutations and deterministic generation against a snapshot of the current tree.
-They do not pin future work to this PR's Git base or require perpetual
-nonselection/unavailability of successor versions. The explicit base/head gate
-owns this publication PR's file boundary, historical Git-blob and selected-set
-preservation. Narrow historical ACC 1.3 discovery assertions use a genuinely
-missing version rather than forbidding ACC 1.4 forever.
+ACC 1.4 is retained as historical development evidence. ACC 1.5 qualification
+reads its recorded Git definition and exact resource closure, and independently
+checks inherited case identities, schema constraints and rule semantics.
+The original standalone publication commands belong to the completed ACC 1.4
+checkpoint.
 
 No Rust/WASM, protocol, capability, current SCS, persistence, admission or
 promotion changes occur here. Complete interpretation, materialization, expected

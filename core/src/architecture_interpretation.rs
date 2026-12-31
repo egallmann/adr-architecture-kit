@@ -1217,6 +1217,19 @@ fn normalized_schema_resources() -> Result<BTreeMap<String, Json>, String> {
     .collect()
 }
 
+pub(crate) fn unresolved_topology_projection(
+    fragment: &Json,
+    components: &[Json],
+    context: &InterpretationSourceContext,
+) -> Result<Json, String> {
+    let basis = object([("components", Json::Array(components.to_vec()))]);
+    let result = topology_relationship(fragment, &basis, context)?;
+    if result.disposition != InterpretationDisposition::Unresolved {
+        return Err("topology outcome is not a qualified unresolved relationship".into());
+    }
+    unresolved_from_result(&result, context)
+}
+
 fn unresolved_from_result(
     result: &InterpretationResult,
     context: &InterpretationSourceContext,

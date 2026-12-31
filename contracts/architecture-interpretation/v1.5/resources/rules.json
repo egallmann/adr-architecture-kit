@@ -1,11 +1,18 @@
 {
   "resource": "architecture-interpretation/1.5/rules",
   "semanticDependencies": [
+    "architecture-interpretation/1.3/contextual-facts",
     "architecture-interpretation/1.3/rules",
+    "architecture-interpretation/1.5/expanded-lifecycle-provenance.schema",
+    "architecture-interpretation/1.5/expanded-normalized-envelope",
+    "architecture-interpretation/1.5/expanded-source-coverage",
+    "architecture-interpretation/1.5/expanded-source-ownership",
     "architecture-interpretation/1.5/identity-representation-recipes",
     "architecture-interpretation/1.5/required-output-derivations",
     "architecture-interpretation/1.5/required-output-derivations.schema",
-    "normalized-model/2.5/contract"
+    "authoring/1.8/schema/types.schema",
+    "normalized-model/2.5/contract",
+    "normalized-model/2.5/schema/normalized-entity.schema"
   ],
   "inherits": {
     "definition": {
@@ -46,19 +53,19 @@
   "destination_authority": {
     "definition": {
       "canonical_resource_key": "normalized-model/2.5/contract",
-      "content_digest": "sha256:5e23c8b20c0a34f7904fe6aa58af3252cf837bcca12aed97731b5a729bc61349",
+      "content_digest": "sha256:a953c2a32b4a9edd2285e3a5f7113224bcf614a6d93f74a5c04ee3fda4b64c7d",
       "schema_pointer": ""
     },
-    "semantic_contract_fingerprint": "scf:v1:sha256:bb48720502668e434d378445004aec7783346a0e74254c9e0d3cb01a8798d9d7"
+    "semantic_contract_fingerprint": "scf:v1:sha256:4af408b7328392e9542d1209f11f8e193280f63abb6eb4ee8aa971ac1e8f23ef"
   },
   "required_output_catalog": {
     "canonical_resource_key": "architecture-interpretation/1.5/required-output-derivations",
-    "content_digest": "sha256:3bafde2bdf265e86902f6e09e2c9b63c87ac8b7b9e73b4209852e2300dcd2168",
+    "content_digest": "sha256:c75525859dac44b16a3672124077deb2eb50554a2b46e71a951e5deab08c6ab8",
     "schema_pointer": ""
   },
   "recipe_authority": {
     "canonical_resource_key": "architecture-interpretation/1.5/identity-representation-recipes",
-    "content_digest": "sha256:a61923525e43a856de605c8390bfd08e6539e85a293009445260996ecf29ea18",
+    "content_digest": "sha256:c48d82310b6a7b9644ac2253cdbfc27c2165b8a2a4c39236a21fbf9f5f71abe1",
     "schema_pointer": ""
   },
   "required_output_coverage": {
@@ -109,5 +116,57 @@
     "semantic_equality_substitutes_for_representation_verification": false
   },
   "whole_ledger": "all_original_semantic_values_context_identity_ordering_and_multiplicity_still_require_independent_complete_equality",
-  "v0_13_objective": "complete_end_to_end_semantic_execution_for_all_27_types_after_all_BLOCKED_prerequisites_are_resolved"
+  "v0_13_objective": "complete_end_to_end_semantic_execution_for_all_27_types_after_all_BLOCKED_prerequisites_are_resolved",
+  "expanded_envelope": {
+    "canonical_resource_key": "architecture-interpretation/1.5/expanded-normalized-envelope",
+    "content_digest": "sha256:4e853552022c909f1009ee101c6a8f05167027e5b707f5ae905fd7c077bd4c53",
+    "schema_pointer": ""
+  },
+  "expanded_source_ownership": {
+    "canonical_resource_key": "architecture-interpretation/1.5/expanded-source-ownership",
+    "content_digest": "sha256:8a8d3b1dbc3bf48bb811225626e09b3dfadfe3b93336fa133e0a1a34160c1ee9",
+    "schema_pointer": ""
+  },
+  "expanded_lifecycle": {
+    "root_status": "canonical_field_placement/exact_typed_value",
+    "authored_to_normalized": {
+      "proposed": "proposed",
+      "accepted": "accepted",
+      "deprecated": "deprecated",
+      "superseded": "superseded"
+    },
+    "inverse_domain": "exact_image_of_authored_status_values_only",
+    "active": "permitted_by_NM_2.5_but_not_an_Authoring_1.8_status_or_inverse",
+    "ownership_resource": "architecture-interpretation/1.5/expanded-source-ownership",
+    "carrier_schema": "architecture-interpretation/1.5/expanded-lifecycle-provenance.schema",
+    "contextual_fact_catalog": "architecture-interpretation/1.3/contextual-facts",
+    "output_qualification": {
+      "family": "normalized-model",
+      "version": "2.5",
+      "semantic_contract_fingerprint": "scf:v1:sha256:4af408b7328392e9542d1209f11f8e193280f63abb6eb4ee8aa971ac1e8f23ef"
+    },
+    "source_status_schema": {
+      "canonical_resource_key": "authoring/1.8/schema/types.schema",
+      "content_digest": "sha256:ec2a15728c6355a6bc51d101cc08fb0ac7482047d519e7155215fe55a499e333",
+      "schema_pointer": "/definitions/status"
+    },
+    "carrier_qualification": "instance_AI_SCF_and_rule_digest_verified_after_publication_never_self_embedded",
+    "missing_lifecycle_provenance": "Unavailable",
+    "authored_status": "semantic_never_ceremony_no_default_no_conversion",
+    "destination_schema": {
+      "canonical_resource_key": "normalized-model/2.5/schema/normalized-entity.schema",
+      "content_digest": "sha256:12bec643c63057d12a1071040d55efb07244496e843686396bea21726a3ba532",
+      "schema_pointer": "/oneOf/0/properties/lifecycle_stage"
+    }
+  },
+  "expanded_source_coverage": {
+    "canonical_resource_key": "architecture-interpretation/1.5/expanded-source-coverage",
+    "content_digest": "sha256:841e03336f98c8a41fdd34e0f0bd83973b59e302e1da97bf0c7cba014ae9d9e3",
+    "schema_pointer": ""
+  },
+  "retained_lifecycle_destination": {
+    "canonical_resource_key": "normalized-model/2.5/schema/normalized-entity.schema",
+    "content_digest": "sha256:12bec643c63057d12a1071040d55efb07244496e843686396bea21726a3ba532",
+    "schema_pointer": "/oneOf/0/properties/lifecycle_stage"
+  }
 }

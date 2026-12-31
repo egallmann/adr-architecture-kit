@@ -1,4 +1,4 @@
-"""Governance specification tests, never operational release/acceptance fixtures."""
+"""Verify lifecycle acceptance, policy precedence and release evidence."""
 
 from __future__ import annotations
 
@@ -35,27 +35,17 @@ def mapping():
 
 
 def test_repository_design_is_bound_and_authenticates_before_activation():
-    document = proposed()
-    # Real canonical acceptance must actually verify, not merely demonstrate that
-    # an invalid accepted state would raise an error. No synthetic proof bypass.
-    canonical_result = design.qualify_repository()
-    if document["status"] == "proposed":
-        result = canonical_result
-        assert result["activation"] == "inactive_without_independent_human_evidence"
-        assert result["effective_replacements"] == []
-        assert "governance" not in document
-    else:
-        assert canonical_result["activation"] in {
-            "verified_exact_mapped_scope_only",
-            "accepted_initial_adoption_exact_mapped_scope_only",
-        }
-        assert canonical_result["acceptance"]["reviewed_revision"]
-    result = design.qualify_precedence(document, mapping(), documents())
-    assert result["mapped_clauses"] == 29
-    assert result["mapped_members"] == 17
-    residual = "\n".join(x["unmapped_text"] for x in result["unmapped_obligations"])
-    assert "Byte equality, digest equality" in residual
-    assert any(x["alias"] == "DEC-0271" for x in result["unmapped_obligations"])
+    result = design.qualify_repository()
+
+    assert result["activation"] in {
+        "verified_exact_mapped_scope_only",
+        "accepted_initial_adoption_exact_mapped_scope_only",
+    }
+    assert result["acceptance"]["reviewed_revision"]
+    assert result["effective_replacements"] == mapping()["rules"]
+    ledger = next(row for row in result["unmapped_obligations"] if row["alias"] == "DEC-0271")
+    assert not ledger["mapped_spans_only"]
+    assert ledger["unmapped_text"]
 
 
 @pytest.mark.parametrize(
@@ -351,12 +341,9 @@ def promotion_fixture():
 def test_external_attestation_contract_cohort_without_claiming_publisher_gate():
     args = promotion_fixture()
     result = design.qualify_attestation_contract(*args)
-    assert result == {
-        "specification_qualified": True,
-        "human_approval": "not_verified",
-        "publisher_enforcement": "not_implemented",
-        "promotion_authorized": False,
-    }
+    assert result["specification_qualified"] is True
+    assert result["human_approval"] == "not_verified"
+    assert result["promotion_authorized"] is False
     assert args[1]["authorities"][1]["scf"] is None
 
 

@@ -1,6 +1,6 @@
 [project]
 name = "adr-architecture-kit"
-version = "0.13.0"
+version = "0.14.0"
 description = "Authoring-time STE toolkit: validate structured ADR YAML, emit discovery outputs and Architecture IR fragments (ste-spec). Pre-1.0 Alpha."
 authors = [{name = "Erik Gallmann"}]
 maintainers = [{name = "Erik Gallmann"}]
@@ -61,7 +61,7 @@ where = ["src"]
 include-package-data = false
 
 [tool.setuptools.package-data]
-"adr_kit" = ["py.typed"]
+"adr_kit" = ["py.typed", "curated_data/*.yaml"]
 "adr_kit.schema.v1_0" = ["*.json"]
 "adr_kit.schema.v1_1" = ["*.json"]
 "adr_kit.schema.v1_2" = ["*.json"]
@@ -84,6 +84,7 @@ include-package-data = false
 "adr_kit.promotion.schemas" = ["*.json"]
 "adr_kit.compatibility" = ["*.json"]
 "adr_kit.core" = ["*.wasm", "*.json"]
+"adr_kit.integrity" = ["consumer-executors/*"]
 "adr_kit.semantic_contract" = ["*.json"]
 "adr_kit.semantic_contract.v1_0" = ["*.json", "profiles/*.json", "definitions/*.json", "sets/*.json", "qualifications/*.json", "catalog/*.json", "policy/*.json", "current/*.json"]
 "adr_kit.semantic_contract.v1_0.resources" = ["*.json"]
@@ -124,6 +125,7 @@ include-package-data = false
     "authoring-construction-1.4-*.json",
     "authoring-construction-1.5-*.json",
     "normalized-model-2.5-*.json",
+    "authoring-1.8-schema-*.json",
     "custom-entity-1.0-*.json",
 ]
 

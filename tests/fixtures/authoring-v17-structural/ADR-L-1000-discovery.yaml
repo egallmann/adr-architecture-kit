@@ -1,0 +1,16 @@
+schema_version: '1.7'
+adr_type: logical
+id: 019109a0-b1c2-7def-8a00-112233445566
+alias_id: ADR-L-1000
+alias_name: discovery-fixture
+title: Discovery fixture
+status: proposed
+created_date: '2026-01-01'
+authors: [fixture]
+context: Verify version-aware authoring validation.
+decisions:
+  - id: 019109a0-b1c2-7def-8a00-112233445567
+    alias_id: DEC-1000
+    alias_name: qualified-authoring-version
+    summary: Select the authored schema version.
+    rationale: Structural and complete validation use the declared source schema.

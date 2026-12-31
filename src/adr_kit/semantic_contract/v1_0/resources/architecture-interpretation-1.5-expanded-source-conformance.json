@@ -1,0 +1,96 @@
+{
+  "resource": "architecture-interpretation/1.5/expanded-source-conformance",
+  "semanticDependencies": [
+    "architecture-interpretation/1.5/expanded-normalized-envelope",
+    "authoring/1.8/schema/adr-logical.schema",
+    "authoring/1.8/schema/adr-common.schema",
+    "authoring/1.8/schema/adr-physical-system.schema",
+    "authoring/1.8/schema/adr-physical-component.schema"
+  ],
+  "required_scope": [
+    "adr/logical",
+    "entity/decision",
+    "entity/invariant",
+    "entity/normative_proposition",
+    "entity/capability",
+    "entity/boundary",
+    "entity/contract",
+    "entity/gap",
+    "entity/evidence_expectation",
+    "adr/physical-system",
+    "adr/physical-component",
+    "entity/system",
+    "entity/component",
+    "entity/interface",
+    "entity/system_boundary",
+    "entity/data_flow",
+    "entity/implementation_decision",
+    "entity/extension"
+  ],
+  "alias_cases": {
+    "accepted": [
+      "0001",
+      "8999",
+      "9000",
+      "9999",
+      "10000",
+      "9007199254740991"
+    ],
+    "rejected": [
+      "1",
+      "0000",
+      "00001",
+      "01000",
+      "1000a",
+      "１０００",
+      "١٠٠٠",
+      "9007199254740992",
+      "10000\n",
+      "10000\r\n",
+      "10000\r",
+      "10000",
+      "10000 ",
+      "10000 ",
+      "10000 ",
+      "10000\t",
+      " 10000",
+      "10000 "
+    ]
+  },
+  "literal_lifecycle": [
+    "accepted",
+    "proposed"
+  ],
+  "envelope": {
+    "canonical_resource_key": "architecture-interpretation/1.5/expanded-normalized-envelope",
+    "content_digest": "sha256:4e853552022c909f1009ee101c6a8f05167027e5b707f5ae905fd7c077bd4c53",
+    "schema_pointer": ""
+  },
+  "root_schema": {
+    "canonical_resource_key": "authoring/1.8/schema/adr-logical.schema",
+    "content_digest": "sha256:c3ce54c64219674269ee94305262c94a8d2ca02f8348b5fd78e5c3900c8c7043",
+    "schema_pointer": ""
+  },
+  "proposition_schema": {
+    "canonical_resource_key": "authoring/1.8/schema/adr-common.schema",
+    "content_digest": "sha256:e7306a240c76531fc2ff5f3c1e3819ca79428cc3fb933ab3a136914b17373be0",
+    "schema_pointer": "/definitions/normative_proposition"
+  },
+  "physical_root_schemas": [
+    {
+      "canonical_resource_key": "authoring/1.8/schema/adr-physical-system.schema",
+      "content_digest": "sha256:cc6f4a49ade86159172ee3342b267ef70ace926febcdb6d0c5dd29659a4c45d8",
+      "schema_pointer": ""
+    },
+    {
+      "canonical_resource_key": "authoring/1.8/schema/adr-physical-component.schema",
+      "content_digest": "sha256:1ab12556b2ec81578d0d3b18c6ef0aa67be9930005ecde6199357db50a481e5a",
+      "schema_pointer": ""
+    }
+  ],
+  "canonical_relationship_schema": {
+    "canonical_resource_key": "authoring/1.8/schema/adr-common.schema",
+    "content_digest": "sha256:e7306a240c76531fc2ff5f3c1e3819ca79428cc3fb933ab3a136914b17373be0",
+    "schema_pointer": "/definitions/custom_relationship"
+  }
+}

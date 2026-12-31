@@ -86,11 +86,15 @@ decisions:
 - id: 019fee89-e617-7a42-973f-626f9aa8c2c4
   summary: Migration preserves the existing type-prefixed identifier as repository-local
     governed `alias_id`
-  rationale: Migration preserves the existing type-prefixed identifier as repository-local
-    governed `alias_id`; admitted aliases are unique, stable by default, changed only
-    by recorded review, never reused after retirement, and never alter UUID identity,
-    with allocation/remap history distinguishing active, retired, reserved, and historical
-    aliases.
+  rationale: >-
+    Migration preserves existing repository-local governed aliases and its pinned
+    rules for history and reviewed remaps. Admitted aliases are unique and stable by
+    default. A change to a valid admitted alias requires recorded review. An authorized
+    successor apply enables mechanical repair by default and permits a repair-disabled
+    apply. It may repair missing or malformed aliases, or reallocate an unadmitted
+    claimant under DEC-0102, when qualified evidence establishes a unique disposition.
+    Record repairs in the write set and preserve valid admitted owners and the exact
+    admitted revision. A changed working revision gains no admission from the repair.
   alias_id: DEC-0091
   alias_name: migration-preserves-the-existing-type-prefixed-identifier-as-repository-local-governed-alias-id
 - id: 019fee89-e617-7861-a53f-f050b9452bcf
@@ -204,11 +208,14 @@ decisions:
   alias_name: dec-0101-decision-migrated
 - id: 019fee89-e617-74e8-862b-b5a6013a306e
   summary: Distinct entities claiming one UUID fail closed as integrity corruption
-  rationale: Distinct entities claiming one UUID fail closed as integrity corruption;
-    distinct UUIDs contesting one local alias preserve an admitted incumbent or otherwise
-    fail pending explicit reviewed allocation, never reuse historical aliases, never
-    change UUIDs or UUID endpoints, and never treat cross-namespace overlap as a repairable
-    collision.
+  rationale: >-
+    Distinct entities claiming the same canonical identity within its namespace are
+    an integrity failure. For a local alias conflict, preserve a demonstrable admitted
+    incumbent and reallocate the unadmitted claimant only when repair is authorized and
+    the disposition is unique. Otherwise report the ownership conflict for review under
+    INV-0091. Keep separate namespaces distinct. Apply ADR-L-0016's historical non-reuse
+    guarantee for the selected allocation policy. Preserve UUIDs and UUID endpoints.
+    Read-only checks and released validation never persist repairs.
   alias_id: DEC-0102
   alias_name: distinct-entities-claiming-one-uuid-fail-closed-as-integrity-corruption
 - id: 019fee89-e617-7cb0-ba1c-d370072adc7c

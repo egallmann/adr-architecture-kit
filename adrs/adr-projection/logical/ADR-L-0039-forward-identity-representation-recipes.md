@@ -5,8 +5,8 @@ artifact_kind: rendered_adr_markdown
 generator_id: adr-projection-markdown
 generator_version: 3
 hash_algorithm: sha256
-source_hash: 71c4bc1b440c916f252cc0e9c10b8abde55ddc8d45f0c61d9087f7dcac0c22ab
-rendered_hash: 1b1dbcd0579868ce3bd04c2e9ac8a58f1137875c6b7050897d04b2defb293fed
+source_hash: d8e80dc598902f0a60dfd4bd4fd9750dd4dd7a3059c85f156ae3f189c9727106
+rendered_hash: 36d791c3c04feb01b96148daefdb7ea604194e87d8208b130d37d035c9d13981
 -->
 
 # ADR-L-0039: Forward Identity Representation Recipes
@@ -257,9 +257,17 @@ the alias, URI or time decision above respectively. Their potential removal
 requires accepted successor publication and independent instance qualification;
 this ADR removes none. Other current blockers are not discharged.
 
-Regular custom entity/extension needs exact current CEC qualification and retains
-its independent custom lifecycle gap. Shared System identity must resolve to one
+Regular custom entity/extension needs exact current CEC qualification. For the
+separately qualified successor, only the embedded rule in ADR-L-0037 DEC-9003
+can close the applicable custom lifecycle gap. The retained exact selections
+and unqualified occurrences retain their existing dispositions.
+Shared System identity must resolve to one
 unit/producer before recipe applicability; no second system descriptor is created.
+A separately qualified local defining occurrence follows ADR-L-0041 DEC-9033
+under ADR-L-0037 DEC-9006 and INV-0298. It uses the same applicable representation
+recipes after local role, identity and ownership qualify. A canonical reference alone
+supplies no defining occurrence. Retain the shared-reuse evidence obligations and
+all historical selections.
 Normative propositions may receive these three common representation fields but
 retain their separate declaration/source requirements and MUST NOT gain lifecycle,
 independent approval, applicability or admission. The seven relationship types
@@ -1184,6 +1192,28 @@ AI 1.5 and ACC 1.5 remain unpublished; every frozen AI 1.4 BLOCKED entry remains
 Successor publication and runtime recipe execution require separate work.
 No NM change, materialization, semantic_equivalent, Constructed, public protocol,
 WASM, SDK capability, current SCS, persistence, admission or promotion is enabled.
+
+The owner approved this amendment for architectural admission and merge in
+the Codex task "ADR-Kit v0.14 — System Authority Admission, SEM-06 and Curated
+Content Refinement", PR #223 reviewed head
+9e2eb843627a56453faac6a963ce5bb7206252dd. The attached instruction says
+"The owner supports the local System definition and proposed revision
+authority as written." Approval source is this repository task in
+codex://threads/01a2378d-5d44-74e2-b50a-e7e129134807, attached request SHA-256
+f41df14868cde0efe144c046d629e3e6df2bbc882be25a758c4cf77370153537.
+The repository approver identity egallmann was verified. This records the
+scoped amendment approval. Historical approvals remain in place.
+
+The owner approved this amendment for architectural admission and merge in
+the Codex task "ADR-Kit v0.14 — Final Authority Admission and Public
+Capability Convergence", PR #231 architectural revision
+efdd52599ec67c2d19d301edf4dc8143ddd92f75. The attached instruction states
+"Joint review supports all three reviewed drafts" and directs authentic
+architectural admission for this revision. Approval source is this task in
+codex://threads/01a2378d-5d44-74e2-b50a-e7e129134807, attached request SHA-256
+891225b2257ee0bd7dc28264490b77d96d480e2431206ff86c5ef5a41f14fede.
+The repository approver and authenticated repository owner are egallmann.
+This records scoped amendment approval. Historical approvals remain in place.
 
 
 ---

@@ -102,3 +102,6 @@ docs/design-journal/*
 
 
 .tmp-release-bundle/
+
+# Staged native consumer executor package data
+/src/adr_kit/integrity/consumer-executors/

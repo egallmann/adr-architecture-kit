@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -90,6 +91,18 @@ export function getContractForQualification(family, version) {
   return candidates.has(`${family}/${version}`)
     ? canonicalCandidateResource(`${family}/${version}/contract`)
     : getSemanticContract(family, version);
+}
+
+export function getResourceForHistoricalQualification(key) {
+  if (!key.startsWith("normalized-model/2.5/")) return getResourceForQualification(key);
+  const revision = "6ddc8c2b6d66531ff3ecefb0bba7b15616ac4f0c";
+  const path = key.endsWith("/contract")
+    ? "contracts/semantic-contract/v1.0/definitions/normalized-model-2.5.json"
+    : `contracts/semantic-contract/v1.0/resources/${key.replaceAll("/", "-")}.json`;
+  return JSON.parse(execFileSync("git", ["show", `${revision}:${path}`], {
+    cwd: repositoryRoot,
+    encoding: "utf8",
+  }));
 }
 
 export function getResourceForQualification(key) {

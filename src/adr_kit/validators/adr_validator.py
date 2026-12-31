@@ -105,7 +105,7 @@ class ADRValidator:
         return sorted(path.resolve() for path in review_dir.glob("*.yaml"))
 
     def _schema_name_for_data(self, data: dict) -> str:
-        """Map adr_type to parser schema names."""
+        """Select the declared authoring schema for the ADR type."""
         adr_type = data.get("adr_type")
         mapping = {
             "logical": "logical",
@@ -116,7 +116,7 @@ class ADRValidator:
         schema_name = mapping.get(adr_type)
         if schema_name is None:
             raise ADRParseError(f"Unknown adr_type: {adr_type}")
-        return schema_name
+        return self.parser._authoring_schema_name(data, schema_name)
 
     @implements_adr("ADR-L-0001", "ADR-L-0015", "ADR-PC-0002")
     def validate_file(self, file_path: Union[str, Path], mode: str = "complete") -> ValidationResult:

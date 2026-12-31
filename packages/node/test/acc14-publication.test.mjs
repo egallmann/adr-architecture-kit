@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { verifySemanticContract, validateSemanticResourceClosure } from "../dist/node/semantic-contract.js";
 import { getSemanticContract as getPackagedSemanticContract, loadSemanticResource as loadPackagedSemanticResource } from "../dist/node/semantic-contract.js";
-import { getContractForQualification as getSemanticContract, getResourceForQualification as loadSemanticResource } from "./candidate-authority-source.mjs";
+import { getContractForQualification as getSemanticContract, getResourceForHistoricalQualification as loadSemanticResource } from "./candidate-authority-source.mjs";
 
 test("ACC 1.4 exact immutable publication qualifies its complete packaged authority", async () => {
   const definition = getSemanticContract("authoring-construction", "1.4");

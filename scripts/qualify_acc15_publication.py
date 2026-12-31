@@ -24,10 +24,11 @@ from scripts.generate_semantic_contract_assets import (
     discovered_dependencies,
     relative_resource_key,
 )
-from scripts.qualify_ai13_publication import PublicationError, pointer
 from scripts.qualify_ai15_publication import qualify as qualify_ai15
 from scripts.qualify_ai15_publication import selected_nm_fingerprint, read as selected_read
 from scripts.candidate_contract_assets import (
+    PublicationError,
+    pointer,
     canonical_resource,
     historical_resource,
     dependency_closure,
@@ -41,6 +42,7 @@ AI = "architecture-interpretation/1.5/"
 CATALOG = AI + "required-output-derivations"
 RECIPES = AI + "identity-representation-recipes"
 LEDGER = "authoring-construction/1.3/ledger.schema"
+EXPANDED_BINDING = "expanded-composition-binding"
 NAMES = (
     "schema",
     "rules",
@@ -49,6 +51,7 @@ NAMES = (
     "composition-bindings.schema",
     "conformance",
     "conformance.schema",
+    EXPANDED_BINDING,
 )
 CHECKS = (
     "source_and_identity",
@@ -607,6 +610,85 @@ def qualify_binding(
         )
 
 
+def qualify_expanded_binding(root: Path, value: dict[str, Any]) -> None:
+    table = PREFIX + "composition-bindings"
+    coverage = AI + "expanded-source-coverage"
+    parent = "authoring/1.8/schema/adr-logical.schema"
+    child = "authoring/1.8/schema/adr-common.schema"
+    property_name = "normative_propositions"
+    child_pointer = "/definitions/normative_proposition"
+    inherited = read(root, table)["rows"][0]
+    row = value["binding"]
+    delta: dict[str, Any] = {
+        "binding_id": "adr-logical.normative-propositions.contains.entity-normative-proposition",
+        "child_semantic_type": "entity/normative_proposition",
+        "parent_property": property_name,
+        "parent_pointer": "/" + property_name,
+        "parent_schema": qualification(root, parent),
+        "child_schema": qualification(root, child, child_pointer),
+        "semantic_field_key": "adr/logical#/" + property_name,
+        "declaring_context": "contained_np_declaring_identity_without_inherited_lifecycle",
+    }
+    adc_key = inherited["adc_authority"]["canonical_resource_key"]
+    proposition = next(
+        t
+        for t in read(root, adc_key)["types"]
+        if t["key"] == {"kind": "entity", "name": "normative_proposition"}
+    )
+    delta["required_adc_policy"] = {
+        "parent": inherited["required_adc_policy"]["parent"],
+        "child": {name: proposition[name] for name in inherited["adc_policies_consulted"]},
+    }
+    expected = {k: v for k, v in inherited.items() if k != "ai_ownership_authority"} | delta
+    fields = inherited["ai_authority"]["canonical_resource_key"]
+    field: dict[str, Any] = next(
+        (
+            f
+            for t in read(root, fields)["semantic_types"]
+            if t["semantic_type"] == "adr/logical"
+            for f in t["field_dispositions"]
+            if f["semantic_field_key"] == row["semantic_field_key"]
+        ),
+        {},
+    )
+    require(
+        row == expected
+        and all(field.get(key) == rule for key, rule in row["required_ai_disposition"].items())
+        and read(root, parent)["properties"][property_name]["items"]
+        == {"$ref": "adr-common.schema.json#" + child_pointer}
+        and "status" not in pointer(read(root, child), child_pointer)["properties"]
+        and "lifecycle_stage" not in pointer(read(root, child), child_pointer)["properties"],
+        "changed_expanded_np_composition_semantics",
+    )
+    require(
+        read(root, AI + "expanded-normalized-envelope")["local_system_definition"]["source_pointer"] == "/system"
+        and read(root, "authoring/1.8/schema/adr-physical-system.schema")["properties"]["system"]
+        == {"$ref": "adr-common.schema.json#/definitions/system"},
+        "missing_exact_local_system_occurrence",
+    )
+    system_role = AI + "expanded-normalized-envelope"
+    system_parent = "authoring/1.8/schema/adr-physical-system.schema"
+    require(
+        value == {
+            "resource": PREFIX + EXPANDED_BINDING,
+            "profile": "expanded-alias-candidate",
+            "source_coverage": qualification(root, coverage),
+            "inherited_binding": qualification(root, table, "/rows/0"),
+            "source_transition": {"from": "accepted", "to": "proposed", "identity": "preserve"},
+            "binding": row,
+            "local_system_revision": {
+                "defining_role": qualification(root, system_role, "/local_system_definition"),
+                "parent_schema": qualification(root, system_parent),
+                "child_schema": qualification(root, child, "/definitions/system"),
+                "parent_property": "system",
+                "composition": "replace_exact_direct_system_preserving_identity_and_owner",
+            },
+            "semanticDependencies": sorted({table, coverage, parent, child, adc_key, fields, system_role, system_parent}),
+        },
+        "changed_expanded_composition_profile",
+    )
+
+
 def qualify_rules(root: Path, raw: dict[str, Any]) -> None:
     value, old = raw["rules"], read(root, BASE + "rules")
     changed = (
@@ -663,13 +745,13 @@ def qualify_rules(root: Path, raw: dict[str, Any]) -> None:
         "inherited_rule_qualification_weakened",
     )
     ledger = copy.deepcopy(old["ledger"])
-    ledger["expected_side"][
-        "field_meaning_source"
-    ] = "actual qualified AI 1.3 dispositions inherited through exact AI 1.5; required-output authority and identity representations are separately qualified"
+    ledger["expected_side"]["field_meaning_source"] = (
+        "actual qualified AI 1.3 dispositions inherited through exact AI 1.5; required-output authority and identity representations are separately qualified"
+    )
     ledger["observed_side"]["source_chain"][3] = "exact Architecture Interpretation 1.5"
-    ledger["observed_side"]["source_chain"][
-        5
-    ] = "actual inherited AI 1.3 semantic projection qualified through AI 1.5"
+    ledger["observed_side"]["source_chain"][5] = (
+        "actual inherited AI 1.3 semantic projection qualified through AI 1.5"
+    )
     require(value["ledger"] == ledger, "independent_ledger_semantics_weakened")
     eq = value["equivalence"]
     same_except(
@@ -768,9 +850,9 @@ def qualify_rules(root: Path, raw: dict[str, Any]) -> None:
         "wrong_recipe_failure_classification",
     )
     evidence = copy.deepcopy(old["qualification_evidence"])
-    evidence["required_for_constructed"][
-        -2
-    ] = "all applicable AI 1.5 required-output destinations independently qualified with no BLOCKED or competing producer"
+    evidence["required_for_constructed"][-2] = (
+        "all applicable AI 1.5 required-output destinations independently qualified with no BLOCKED or competing producer"
+    )
     evidence["required_for_constructed"].append(
         "each selected identity recipe independently verified against original sealed source aliases established UUID and exact qualified provider context; no asserted namespace receipt or changed digest substitutes"
     )
@@ -1457,6 +1539,7 @@ def _qualify(root: Path, *, published: bool) -> dict[str, Any]:
             "unselected_or_missing_dependency",
         )
     qualify_binding(root, raw)
+    qualify_expanded_binding(root, raw[EXPANDED_BINDING])
     producer_counts = qualify_schema(root, raw)
     qualify_rules(root, raw)
     qualify_compatibility(root, raw["compatibility"])
@@ -1526,7 +1609,9 @@ def _qualify(root: Path, *, published: bool) -> dict[str, Any]:
                 else (
                     "source-contract-schema"
                     if n == "schema" or n.endswith(".schema")
-                    else "normative-definition" if n == "compatibility" else "interpretation-rule"
+                    else "normative-definition"
+                    if n == "compatibility"
+                    else "interpretation-rule"
                 )
             )
         for m in manifest:
@@ -1535,7 +1620,14 @@ def _qualify(root: Path, *, published: bool) -> dict[str, Any]:
             require(
                 content == canonical_resource(root, key), "selected_resource_canonical_mismatch"
             )
-            if not key.startswith((PREFIX, AI, "normalized-model/2.5/")):
+            # The widened source belongs to the exact AI closure already qualified
+            # above. All remaining inherited resources still compare to history.
+            expanded_ai_source = key.startswith("authoring/1.8/schema/") and any(
+                member["canonicalResourceKey"] == key
+                and member["contentDigest"] == m["contentDigest"]
+                for member in predecessors[1]["resourceManifest"]
+            )
+            if not key.startswith((PREFIX, AI, "normalized-model/2.5/")) and not expanded_ai_source:
                 require(
                     content == historical_resource(root, key),
                     "changed_historical_selected_resource",
@@ -1574,6 +1666,7 @@ def _qualify(root: Path, *, published: bool) -> dict[str, Any]:
         "output_branches": ai_report["output_branches"],
         "qualified_producer_definitions": sum(producer_counts.values()),
         "BLOCKED_definitions": ai_report["output_accounting"]["BLOCKED"],
+        "expanded_envelope_definitions": ai_report["expanded_envelope_definitions"],
         "literal_copy_label_rules": ai_report["literal_string_copy_rules"],
         "identity_recipe_transitions": sum(ai_report["transitions"].values()),
         "active_blocker_categories": ai_report["active_blocker_categories"],

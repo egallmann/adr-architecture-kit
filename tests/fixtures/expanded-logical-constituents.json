@@ -1,0 +1,59 @@
+{
+  "capabilities": [
+    {
+      "id": "019109a0-b1c2-7def-8a00-1122334455a1",
+      "alias_id": "CAP-10000",
+      "alias_name": "trace-engineering-evidence",
+      "name": "Trace engineering evidence",
+      "description": "Locate the decision governing a verification result.",
+      "enabled_by_decisions": ["01a237d4-37a3-74b3-8e77-caf26a1b7684"]
+    }
+  ],
+  "architectural_boundaries": [
+    {
+      "id": "019109a0-b1c2-7def-8a00-1122334455a2",
+      "alias_id": "BOUND-10000",
+      "alias_name": "verification-evidence",
+      "name": "Verification evidence",
+      "description": "The evidence exchanged by architectural and engineering reviewers.",
+      "rationale": "Keep the assessment separate from the evidence supplied for it."
+    }
+  ],
+  "contracts": [
+    {
+      "id": "019109a0-b1c2-7def-8a00-1122334455a3",
+      "alias_id": "CONTRACT-10000",
+      "alias_name": "exchange-verification-evidence",
+      "parties": [
+        "019109a0-b1c2-7def-8a00-1122334455a1",
+        "019109a0-b1c2-7def-8a00-1122334455a2"
+      ],
+      "protocol": "Supply the result alongside its canonical decision reference.",
+      "guarantees": "The evidence retains the declared decision reference."
+    }
+  ],
+  "gaps": [
+    {
+      "id": "019109a0-b1c2-7def-8a00-1122334455a4",
+      "alias_id": "GAP-10000",
+      "alias_name": "assessment-retention",
+      "question": "How long must an assessment remain discoverable?",
+      "impact": "low",
+      "blocking": false,
+      "affects": ["019109a0-b1c2-7def-8a00-1122334455a3"]
+    }
+  ],
+  "evidence_expectations": [
+    {
+      "id": "019109a0-b1c2-7def-8a00-1122334455a5",
+      "alias_id": "EVID-CANONICAL-TRACE",
+      "alias_name": "canonical-trace-evidence",
+      "kind": "trace",
+      "description": "Verification evidence identifies the decision and the exchange contract.",
+      "related_entities": [
+        "01a237d4-37a3-74b3-8e77-caf26a1b7684",
+        "019109a0-b1c2-7def-8a00-1122334455a3"
+      ]
+    }
+  ]
+}

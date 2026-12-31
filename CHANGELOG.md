@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.14.0] — 2026-12-31
+
+### Added
+
+- Ship eight Curated Architectural Intent ADRs in the Python and Node packages.
+  Use the `foundations` and `operational` selections for offline discovery,
+  retrieve exact YAML by namespace and UUID, and export the verified source to a
+  new file.
+
+### Fixed
+
+- Python structural validation selects the declared authoring schema.
+- Both provider registries reject a mismatch between the authored and compiled
+  architecture namespaces.
+
+### Release scope
+
+- Curated distribution follows ADR-L-0044. Expanded-alias execution, curated
+  adoption, initialization, restoration, admission custody, and the Forward
+  Semantic Execution Completion milestone retain their separate qualification
+  obligations under ADR-L-0027, ADR-L-0044, and ADR-L-0042.
+
 ## [0.13.0] — 2026-11-23
 
 ### Changed

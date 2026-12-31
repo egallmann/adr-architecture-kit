@@ -2057,3 +2057,157 @@ fn is_uuid_v7(value: &str) -> bool {
             .enumerate()
             .all(|(index, byte)| [8, 13, 18, 23].contains(&index) || byte.is_ascii_hexdigit())
 }
+
+/// Select the one definition qualified by the source occurrence and independent CEC registry.
+#[cfg(any(test, feature = "expanded-alias-candidate"))]
+pub(crate) fn select_embedded_custom_definition(
+    schema: &Json,
+    custom_basis: &Json,
+    namespace: &str,
+    kind: &str,
+    ty: &str,
+    qualification: &Json,
+) -> Result<Json, &'static str> {
+    if ty.split_once(':').map(|(owner, _)| owner) != Some(namespace)
+        || qualification
+            .get("consumer_namespace")
+            .and_then(Json::as_str)
+            != Some(namespace)
+        || qualification.get("semantic_kind").and_then(Json::as_str) != Some(kind)
+    {
+        return Err(
+            "Custom occurrence belongs to a different qualified namespace or semantic kind",
+        );
+    }
+    if serde_json::from_str::<Json>(CUSTOM_ENTITY_SCHEMA)
+        .ok()
+        .as_ref()
+        != Some(schema)
+    {
+        return Err("Selected CEC schema differs from the exact inherited authority");
+    }
+    let matches_type = |candidate: &Json| {
+        [
+            "semantic_kind",
+            "semantic_type",
+            "consumer_namespace",
+            "contract_version",
+        ]
+        .iter()
+        .all(|field| candidate.get(*field) == qualification.get(*field))
+    };
+    let descriptor = custom_basis
+        .get("registry_source")
+        .and_then(Json::as_object)
+        .filter(|source| source_descriptor_integrity(source))
+        .ok_or("Invalid CEC registry source descriptor")?;
+    let bytes = descriptor
+        .get("source_bytes")
+        .and_then(Json::as_str)
+        .and_then(decode_base64)
+        .ok_or("Invalid CEC registry source bytes")?;
+    let registry: Json = serde_json::from_slice(&bytes).map_err(|_| "Invalid CEC registry")?;
+    for selected in [
+        registry.get("definitions"),
+        custom_basis.get("selected_definitions"),
+    ] {
+        let count = selected
+            .and_then(Json::as_array)
+            .into_iter()
+            .flatten()
+            .filter(|candidate| matches_type(candidate))
+            .count();
+        if count != 1 {
+            return Err("Missing or competing exact CEC definitions");
+        }
+    }
+    let request_basis = BTreeMap::from([(
+        "basis".into(),
+        object([("custom_entity".into(), custom_basis.clone())]),
+    )]);
+    custom_definition_for(&request_basis, ty, Some(qualification))
+        .ok_or("No unique exact registry definition matches the authored qualification")
+}
+
+#[cfg(any(test, feature = "expanded-alias-candidate"))]
+pub(crate) fn qualify_embedded_custom_fields(
+    schema: &Json,
+    custom_basis: &Json,
+    namespace: &str,
+    declaring_type: &str,
+    source: &Json,
+    occurrences: u64,
+) -> Result<(), &'static str> {
+    let ty = source
+        .get("entity_type")
+        .and_then(Json::as_str)
+        .ok_or("Missing custom type")?;
+    let qualification = source
+        .get("qualification")
+        .ok_or("Missing custom qualification")?;
+    let definition = select_embedded_custom_definition(
+        schema,
+        custom_basis,
+        namespace,
+        "entity",
+        ty,
+        qualification,
+    )?;
+    let policy = definition
+        .get("composition_policy")
+        .ok_or("Missing CEC parent policy")?;
+    if !policy
+        .get("allowed_parents")
+        .and_then(Json::as_array)
+        .is_some_and(|parents| {
+            parents
+                .iter()
+                .any(|parent| parent.as_str() == Some(declaring_type))
+        })
+    {
+        return Err("Declaring ADR type is outside the exact CEC parent policy");
+    }
+    let minimum = policy
+        .get("minimum")
+        .and_then(Json::as_u64)
+        .ok_or("CEC composition minimum is not representable")?;
+    let maximum = match policy.get("maximum") {
+        Some(Json::Null) => None,
+        Some(value) => Some(
+            value
+                .as_u64()
+                .ok_or("CEC composition maximum is not representable")?,
+        ),
+        None => return Err("Missing CEC composition maximum"),
+    };
+    if occurrences < minimum || maximum.is_some_and(|maximum| occurrences > maximum) {
+        return Err("Declared custom occurrence count violates the exact CEC composition policy");
+    }
+    let mut fields = source
+        .get("properties")
+        .and_then(Json::as_object)
+        .ok_or("Missing custom property payload")?
+        .clone();
+    for key in ["id", "alias_id", "alias_name", "existence_state"] {
+        if let Some(value) = source.get(key) {
+            if fields.insert(key.into(), value.clone()).is_some() {
+                return Err("Custom payload shadows an identity or existence field");
+            }
+        }
+    }
+    check_embedded_custom_fields(ty, &fields, &definition)
+}
+
+#[cfg(any(test, feature = "expanded-alias-candidate"))]
+pub(crate) fn check_embedded_custom_fields(
+    ty: &str,
+    fields: &BTreeMap<String, Json>,
+    definition: &Json,
+) -> Result<(), &'static str> {
+    let mut diagnostics = Vec::new();
+    validate_custom_fields(ty, fields, definition, "update", None, 0, &mut diagnostics);
+    if !diagnostics.is_empty() {
+        return Err("Authored custom fields violate the exact CEC definition");
+    }
+    Ok(())
+}

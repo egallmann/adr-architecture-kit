@@ -69,8 +69,8 @@ def test_current_canonical_inputs_reproduce_their_qualified_definition(family: s
 def candidate(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     if os.name == "nt" and not str(tmp_path).startswith("\\\\?\\"):
         tmp_path = Path("\\\\?\\" + str(tmp_path.resolve()))
-    source = "contracts/architecture-interpretation/v1.5"
-    shutil.copytree(ROOT / source, tmp_path / source)
+    for source in ("contracts/architecture-interpretation/v1.5", "schema/authoring/v1.8"):
+        shutil.copytree(ROOT / source, tmp_path / source)
     real = assets.canonical_resource
     monkeypatch.setattr(assets, "canonical_resource", lambda _, key: real(ROOT, key))
     return tmp_path

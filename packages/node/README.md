@@ -68,6 +68,30 @@ identity, persist, or write repositories. ACC 1.0 construction is available
 through the Node entry point as a detached, read-only candidate operation; its
 version is independent of ADR persistence-schema versions.
 
+## Browse and export curated ADRs offline
+
+The Node SDK includes the `foundations` and `operational` selections. Each
+entry identifies its source namespace, root UUID, description, and content
+digest through the catalog.
+
+```ts
+import {
+  exportCuratedSource,
+  getCuratedSource,
+  listCuratedEntries,
+} from "@system-of-thought/adr-kit/node/curated";
+
+const catalog = await listCuratedEntries();
+const [entryId] = catalog.selections.foundations ?? [];
+if (!entryId) throw new Error("The foundations selection is empty");
+const source = await getCuratedSource(catalog.namespace, entryId);
+await exportCuratedSource(catalog.namespace, entryId, "foundation.yaml");
+```
+
+Retrieval returns the verified original YAML as a `Uint8Array`. Export writes
+those bytes to a new file and rejects an existing destination with `EEXIST`.
+Use your consumer repository's own adoption and approval process for exported ADRs.
+
 ## Construct detached authoring candidates
 
 Pass the exact ACC 1.0 payload and qualified basis supplied by the consumer.

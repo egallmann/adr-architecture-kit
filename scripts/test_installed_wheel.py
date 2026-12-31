@@ -27,6 +27,7 @@ PROBES = (
     "sdk-consumer",
     "sdk-version-parity",
     "sdk-operations",
+    "curated-distribution",
     "compiler-containment",
     "v1.2-schemas",
     "v1.2-compilation",
@@ -99,6 +100,53 @@ from adr_kit.compiler.backend.coverage_registry import collect_schema_field_poin
 assert collect_schema_field_pointers("logical")
 assert disposition_for(adr_type="logical", pointer="/capabilities/acceptance_criteria") == "RENDER_DETAIL"
 print(adr_kit.__version__)
+"""
+
+CURATED_PROBE = """
+from importlib.resources import files
+from os import environ
+from pathlib import Path
+from adr_kit.curated import export_curated_source, get_curated_source, list_curated_entries
+
+canonical = Path(environ["ADR_KIT_CURATED_SOURCE_DIR"])
+catalog = list_curated_entries()
+namespace = catalog["namespace"]
+entries = catalog["entries"]
+assert {entry["filename"] for entry in entries} == {path.name for path in canonical.glob("ADR-*.yaml")}
+for selection, classification in (("foundations", "foundation"), ("operational", "operational")):
+    assert set(catalog["selections"][selection]) == {
+        entry["id"] for entry in entries if entry["classification"] == classification
+    }
+    assert catalog["selections"][selection]
+
+for entry in entries:
+    expected = (canonical / entry["filename"]).read_bytes()
+    assert get_curated_source(namespace, entry["id"]) == expected
+    destination = Path(entry["filename"])
+    export_curated_source(namespace, entry["id"], destination)
+    assert destination.read_bytes() == expected
+    try:
+        export_curated_source(namespace, entry["id"], destination)
+    except FileExistsError:
+        assert destination.read_bytes() == expected
+    else:
+        raise AssertionError("curated export overwrote an existing file")
+
+entry = entries[0]
+installed = files("adr_kit").joinpath("curated_data", entry["filename"])
+original = installed.read_bytes()
+destination = Path("tampered-export.yaml")
+try:
+    installed.write_bytes(original + b"# smoke-test corruption")
+    try:
+        export_curated_source(namespace, entry["id"], destination)
+    except ValueError as error:
+        assert "digest mismatch" in str(error)
+        assert not destination.exists()
+    else:
+        raise AssertionError("curated export accepted corrupt source bytes")
+finally:
+    installed.write_bytes(original)
 """
 PUBLIC_API_PROBE = """
 from adr_kit.api import (
@@ -336,6 +384,10 @@ def run_harness(wheel: Path, python: Path) -> None:
         consumer_script = consumer / "test_sdk_consumer.py"
         shutil.copy2(ROOT / "scripts" / "test_sdk_consumer.py", consumer_script)
         _run([str(venv_python), "-c", PROBE], consumer, isolated_environment)
+        curated = root / "curated"
+        curated.mkdir()
+        isolated_environment["ADR_KIT_CURATED_SOURCE_DIR"] = str(ROOT / "src/adr_kit/curated_data")
+        _run([str(venv_python), "-c", CURATED_PROBE], curated, isolated_environment)
         isolated_environment["ADR_WHEEL_FIXTURE"] = str(fixture)
         _run([str(venv_python), "-c", PUBLIC_API_PROBE], consumer, isolated_environment)
         _run([str(venv_python), "-c", COVERAGE_PROBE], consumer, isolated_environment)

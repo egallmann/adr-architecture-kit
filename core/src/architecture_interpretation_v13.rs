@@ -123,6 +123,8 @@ pub(crate) struct Authority {
     sealed: BTreeMap<String, Json>,
     evaluation: BTreeMap<String, Json>,
     types: BTreeMap<String, Json>,
+    source_version: &'static str,
+    current_candidate: bool,
 }
 
 fn error(e: schema_validation::SchemaError) -> String {
@@ -143,6 +145,22 @@ fn source_selector(
     let (key, node) = resolve(sealed, "authoring/1.7/schema/adr-common.schema", selector)?;
     if !key.starts_with("authoring/1.7/schema/") {
         return Err("Source selector escaped exact Authoring 1.7 schema authority".into());
+    }
+    Ok((key, node))
+}
+
+fn selected_source_selector(
+    sealed: &BTreeMap<String, Json>,
+    version: &str,
+    selector: &str,
+) -> Result<(String, Json), String> {
+    if version == "1.7" {
+        return source_selector(sealed, selector);
+    }
+    let prefix = format!("authoring/{version}/schema/");
+    let (key, node) = resolve(sealed, &format!("{prefix}adr-common.schema"), selector)?;
+    if !key.starts_with(&prefix) {
+        return Err("Source selector escaped the selected Authoring schema authority".into());
     }
     Ok((key, node))
 }
@@ -191,7 +209,9 @@ fn properties(
 /// keyword. Qualify every declared edge before projecting schema documents into
 /// the existing evaluator. Original bytes remain the authority for all digests.
 /// Private successors may reuse this pure projection; the evaluator is unchanged.
-pub(crate) fn qualified_schema_map(sealed: &BTreeMap<String, Json>) -> Result<BTreeMap<String, Json>, String> {
+pub(crate) fn qualified_schema_map(
+    sealed: &BTreeMap<String, Json>,
+) -> Result<BTreeMap<String, Json>, String> {
     let mut evaluation = sealed.clone();
     for (key, value) in &mut evaluation {
         if !(key.contains("/schema/") || key.ends_with("/schema") || key.ends_with(".schema")) {
@@ -260,19 +280,42 @@ impl Authority {
             return Err("Exact ACC 1.3 / AI 1.3 / NM 2.5 authority unavailable".into());
         }
         let sealed = manifest_resources(definition, resources);
-        Self::from_resources(sealed)
+        Self::from_resources(sealed, "1.7", false)
     }
 
     /// Only a genuinely qualified current selection can open the shared engine.
     /// Qualification fields are private to the candidate authority boundary.
-    pub(crate) fn from_candidate(q: &crate::candidate_authority::Qualification) -> Result<Self, String> {
+    pub(crate) fn from_candidate(
+        q: &crate::candidate_authority::Qualification,
+    ) -> Result<Self, String> {
+        Self::from_candidate_source(q, "1.7")
+    }
+
+    pub(crate) fn from_candidate_source(
+        q: &crate::candidate_authority::Qualification,
+        selected_version: &str,
+    ) -> Result<Self, String> {
         if q.status() != crate::candidate_authority::Status::AuthorityQualified {
             return Err("Current enclosing authority is not independently qualified".into());
         }
-        Self::from_resources(q.resources().clone())
+        let version = match selected_version {
+            "1.7" => "1.7",
+            "1.8"
+                if q.resources()
+                    .contains_key("architecture-interpretation/1.5/expanded-source-coverage") =>
+            {
+                "1.8"
+            }
+            _ => return Err("Unsupported exact candidate source version".into()),
+        };
+        Self::from_resources(q.resources().clone(), version, true)
     }
 
-    fn from_resources(sealed: BTreeMap<String, Json>) -> Result<Self, String> {
+    fn from_resources(
+        sealed: BTreeMap<String, Json>,
+        source_version: &'static str,
+        current_candidate: bool,
+    ) -> Result<Self, String> {
         let evaluation = qualified_schema_map(&sealed)?;
         for (value, schema) in [
             ("field-dispositions-1.7-to-2.5", "field-dispositions.schema"),
@@ -294,7 +337,8 @@ impl Authority {
             if types.insert(name.into(), ty.clone()).is_some() {
                 return Err("duplicate semantic type".into());
             }
-            let (key, schema) = source_selector(&sealed, text(ty, "source_schema"))?;
+            let (key, schema) =
+                selected_source_selector(&sealed, source_version, text(ty, "source_schema"))?;
             let mut covered = BTreeSet::new();
             for field in array(ty, "field_dispositions") {
                 let fk = text(field, "semantic_field_key");
@@ -304,7 +348,7 @@ impl Authority {
                 if !keys.insert(fk.to_owned()) || !covered.insert(pointer.to_owned()) {
                     return Err("duplicate field disposition".into());
                 }
-                source_selector(&sealed, text(field, "schema_selector"))?;
+                selected_source_selector(&sealed, source_version, text(field, "schema_selector"))?;
                 let dest = destinations
                     .get(text(field, "destination_ref"))
                     .ok_or("unknown destination")?;
@@ -391,6 +435,8 @@ impl Authority {
             sealed,
             evaluation,
             types,
+            source_version,
+            current_candidate,
         };
         for ty in [
             "adr/logical",
@@ -419,16 +465,70 @@ impl Authority {
         {
             return Err("literal lifecycle placement required".into());
         }
-        let (key, schema) = source_selector(&self.sealed, text(field, "schema_selector"))?;
-        let (_, source) = deref(&self.sealed, key, schema)?;
+        let (key, schema) = selected_source_selector(
+            &self.sealed,
+            self.source_version,
+            text(field, "schema_selector"),
+        )?;
+        let (source_key, source) = deref(&self.sealed, key, schema)?;
         let values = array(&source, "enum");
         if values.is_empty() {
             return Err("finite source status domain unavailable".into());
         }
-        let destination = at(
-            &self.sealed[&format!("{AI}rules")],
-            &["lifecycle_authority", "destination_schema"],
-        );
+        let lifecycle = if self.source_version == "1.7" {
+            at(
+                &self.sealed[&format!("{AI}rules")],
+                &["lifecycle_authority"],
+            )
+        } else {
+            at(
+                &self.sealed["architecture-interpretation/1.5/rules"],
+                &["expanded_lifecycle"],
+            )
+        };
+        if self.source_version != "1.7" {
+            let reference = at(lifecycle, &["source_status_schema"]);
+            let key = text(reference, "canonical_resource_key");
+            let (_, declared) = resolve(
+                &self.sealed,
+                key,
+                &format!("#{}", text(reference, "schema_pointer")),
+            )?;
+            if key != source_key
+                || declared != source
+                || text(reference, "content_digest")
+                    != format!("sha256:{}", digest(&self.sealed[key]))
+                || text(
+                    at(lifecycle, &["output_qualification"]),
+                    "semantic_contract_fingerprint",
+                ) != text(
+                    &self.sealed["normalized-model/2.5/contract"],
+                    "semanticContractFingerprint",
+                )
+            {
+                return Err("lifecycle source or output qualification mismatch".into());
+            }
+        }
+        let historic_destination = at(lifecycle, &["destination_schema"]);
+        let candidate = &self.sealed.get("architecture-interpretation/1.5/rules");
+        let destination = if self.current_candidate && self.source_version == "1.7" {
+            if let Some(selected) =
+                candidate.and_then(|rules| rules.get("retained_lifecycle_destination"))
+            {
+                if text(selected, "canonical_resource_key")
+                    != text(historic_destination, "canonical_resource_key")
+                    || text(selected, "schema_pointer")
+                        != text(historic_destination, "schema_pointer")
+                {
+                    return Err("Retained lifecycle destination differs from the qualified historical placement".into());
+                }
+                selected
+            } else {
+                historic_destination
+            }
+        } else {
+            historic_destination
+        };
         let target_key = text(destination, "canonical_resource_key");
         if self
             .sealed
@@ -447,11 +547,8 @@ impl Authority {
                 value,
             )
             .map_err(error)?;
-            if at(
-                &self.sealed[&format!("{AI}rules")],
-                &["lifecycle_authority", "authored_to_normalized"],
-            )
-            .get(value.as_str().ok_or("non-string status")?)
+            if at(lifecycle, &["authored_to_normalized"])
+                .get(value.as_str().ok_or("non-string status")?)
                 != Some(value)
             {
                 return Err("nonliteral lifecycle rule".into());
@@ -481,6 +578,25 @@ fn escape(s: &str) -> String {
     s.replace('~', "~0").replace('/', "~1")
 }
 
+pub(crate) fn source_fields(source: &Json, expanded_system: bool) -> Vec<(String, &Json)> {
+    let mut fields = Vec::new();
+    for (name, value) in source.as_object().into_iter().flatten() {
+        let path = format!("/{}", escape(name));
+        if expanded_system && name == "component_topology" {
+            if let Some(nested) = value.as_object().filter(|object| !object.is_empty()) {
+                fields.extend(
+                    nested
+                        .iter()
+                        .map(|(key, value)| (format!("{path}/{}", escape(key)), value)),
+                );
+                continue;
+            }
+        }
+        fields.push((path, value));
+    }
+    fields
+}
+
 fn project_fields(
     authority: &Authority,
     ty: &str,
@@ -492,9 +608,7 @@ fn project_fields(
 
 /// Same inherited field-disposition engine for verified native occurrences.
 /// This broadens mechanics, never the historical ACC 1.3 entry point.
-pub(crate) fn project_native_fields(
-    authority: &Authority, ty: &str, source: &Json,
-) -> Projection {
+pub(crate) fn project_native_fields(authority: &Authority, ty: &str, source: &Json) -> Projection {
     let mut result = Projection::new();
     if let Some(unit) = project_fields_mode(authority, ty, source, &mut result, true) {
         result.units.push(unit);
@@ -502,19 +616,39 @@ pub(crate) fn project_native_fields(
     result.finish()
 }
 
+pub(crate) fn normalized_placement_schema(branch: &str, path: &str) -> String {
+    if let Some(property) = path.strip_prefix("/extension/") {
+        format!("/definitions/custom_extension/properties/{property}")
+    } else {
+        format!("{branch}/properties{path}")
+    }
+}
+
 fn project_fields_mode(
-    authority: &Authority, ty: &str, source: &Json, result: &mut Projection, native: bool,
+    authority: &Authority,
+    ty: &str,
+    source: &Json,
+    result: &mut Projection,
+    native: bool,
 ) -> Option<Unit> {
-    let proposition = native && text(
-        at(&authority.sealed[&format!("{AI}source-mapping-1.7-to-2.5")], &["mappings", ty]),
-        "output",
-    ) == "normative_proposition";
+    let proposition = native
+        && text(
+            at(
+                &authority.sealed[&format!("{AI}source-mapping-1.7-to-2.5")],
+                &["mappings", ty],
+            ),
+            "output",
+        ) == "normative_proposition";
     let branch = if proposition { "/oneOf/1" } else { "/oneOf/0" };
     let Some(t) = authority.types.get(ty) else {
         result.issue(Status::Unavailable, ty, "Unimplemented semantic type");
         return None;
     };
-    let (key, _) = match source_selector(&authority.sealed, text(t, "source_schema")) {
+    let (key, _) = match selected_source_selector(
+        &authority.sealed,
+        authority.source_version,
+        text(t, "source_schema"),
+    ) {
         Ok(v) => v,
         Err(e) => {
             result.issue(Status::Unavailable, ty, e);
@@ -536,7 +670,7 @@ fn project_fields_mode(
         semantic_type: ty.into(),
         source_qualification: object([
             ("family".into(), string("authoring")),
-            ("version".into(), string("1.7")),
+            ("version".into(), string(authority.source_version)),
             ("canonical_resource_key".into(), string(&key)),
             (
                 "content_digest".into(),
@@ -554,7 +688,15 @@ fn project_fields_mode(
         &authority.sealed[&format!("{AI}source-mapping-1.7-to-2.5")],
         &["mappings", ty],
     );
-    let entity_type = at(mapping, &["output"]).clone();
+    let expanded_custom = cfg!(any(test, feature = "expanded-alias-candidate"))
+        && native
+        && authority.source_version == "1.8"
+        && text(mapping, "output") == "custom_extension_entity";
+    let entity_type = if expanded_custom {
+        at(source, &["entity_type"]).clone()
+    } else {
+        at(mapping, &["output"]).clone()
+    };
     if let Err(e) = schema_validation::validate_fragment(
         &authority.evaluation,
         NM,
@@ -564,12 +706,15 @@ fn project_fields_mode(
         result.issue(Status::Unavailable, ty, error(e));
     }
     unit.placements.insert("/entity_type".into(), entity_type);
-    let Some(fields) = source.as_object() else {
+    if source.as_object().is_none() {
         result.issue(Status::Rejected, ty, "Object source required");
         return None;
-    };
-    for (name, value) in fields {
-        let pointer = format!("/{}", escape(name));
+    }
+    let expanded_system = cfg!(any(test, feature = "expanded-alias-candidate"))
+        && native
+        && authority.source_version == "1.8"
+        && ty == "adr/physical-system";
+    for (pointer, value) in source_fields(source, expanded_system) {
         let f = match authority.field(ty, &pointer) {
             Ok(f) => f,
             Err(e) => {
@@ -581,9 +726,15 @@ fn project_fields_mode(
             .get(text(f, "destination_ref"))
             .unwrap();
         let fk = text(f, "semantic_field_key");
-        match (text(f, "disposition"), text(dest, "kind")) {
+        let kind = match text(dest, "kind") {
+            "normalized_custom_extension" if expanded_custom => "normalized_entity",
+            kind => kind,
+        };
+        match (text(f, "disposition"), kind) {
             ("canonical_field_placement", "normalized_entity")
-            | ("direct_semantic_value", "normalized_normative_proposition") if native || text(f, "disposition") == "canonical_field_placement" => {
+            | ("direct_semantic_value", "normalized_normative_proposition")
+                if native || text(f, "disposition") == "canonical_field_placement" =>
+            {
                 if text(dest, "path") == "/lifecycle_stage" {
                     if let Err(e) = authority.lifecycle(ty, value) {
                         result.issue(Status::Rejected, fk, e);
@@ -593,15 +744,18 @@ fn project_fields_mode(
                 if let Err(e) = schema_validation::validate_fragment(
                     &authority.evaluation,
                     NM,
-                    &format!("{branch}/properties{}", text(dest, "path")),
+                    &if expanded_custom {
+                        normalized_placement_schema(branch, text(dest, "path"))
+                    } else {
+                        format!("{branch}/properties{}", text(dest, "path"))
+                    },
                     value,
                 ) {
                     result.issue(Status::Rejected, fk, error(e));
                 }
-                if unit
-                    .placements
-                    .insert(text(dest, "path").into(), value.clone())
-                    .is_some()
+                let path = text(dest, "path");
+                if !(expanded_custom && path == "/entity_type")
+                    && unit.placements.insert(path.into(), value.clone()).is_some()
                 {
                     result.issue(
                         Status::Rejected,
@@ -614,19 +768,30 @@ fn project_fields_mode(
                 unit.semantic_extensions.insert(fk.into(), value.clone());
             }
             ("direct_semantic_value", "child_membership") => {
+                let direct_system_membership =
+                    cfg!(any(test, feature = "expanded-alias-candidate"))
+                        && native
+                        && authority.source_version == "1.8"
+                        && fk == "adr/physical-system#/system"
+                        && value.as_object().is_some();
+                let members = if direct_system_membership {
+                    std::slice::from_ref(value)
+                } else {
+                    value.as_array().map(Vec::as_slice).unwrap_or(&[])
+                };
                 let mut ids = vec![];
                 let mut unique = BTreeSet::new();
-                for child in value.as_array().into_iter().flatten() {
+                for child in members {
                     let id = text(child, "id");
                     if id.is_empty() || !unique.insert(id) {
                         result.issue(Status::Rejected, fk, "Missing or duplicated child identity");
                     }
                     ids.push(string(id));
                 }
-                if value.as_array().is_none() {
+                if value.as_array().is_none() && !direct_system_membership {
                     result.issue(Status::Rejected, fk, "Child membership is not an array");
                 }
-                if !native && name != "decisions" && !ids.is_empty() {
+                if !native && pointer != "/decisions" && !ids.is_empty() {
                     result.issue(
                         Status::Unavailable,
                         fk,
@@ -636,6 +801,8 @@ fn project_fields_mode(
                 unit.semantic_extensions.insert(fk.into(), Json::Array(ids));
             }
             ("deterministic_ceremony", "no_normalized_value") => {}
+            ("compatibility_projection", "compatibility_projection")
+                if expanded_system && pointer == "/component_topology/relationships" => {}
             _ => result.issue(
                 Status::Unavailable,
                 fk,
@@ -795,7 +962,28 @@ pub(crate) fn interpret(
 /// Shared exact carrier representation. This pure function grants no authority;
 /// both callers independently prove source ownership and validate its result.
 pub(crate) fn lifecycle_carrier(
-    rule: &Json, parent_id: &Json, governing_scf: &str, ownership_digest: &str,
+    rule: &Json,
+    parent_id: &Json,
+    governing_scf: &str,
+    ownership_digest: &str,
+) -> Json {
+    lifecycle_carrier_for(
+        rule,
+        parent_id,
+        governing_scf,
+        ownership_digest,
+        "1.3",
+        OWNER,
+    )
+}
+
+pub(crate) fn lifecycle_carrier_for(
+    rule: &Json,
+    parent_id: &Json,
+    governing_scf: &str,
+    ownership_digest: &str,
+    authority_version: &str,
+    ownership_key: &str,
 ) -> Json {
     object([
         ("declaring_adr_id".into(), parent_id.clone()),
@@ -815,16 +1003,13 @@ pub(crate) fn lifecycle_carrier(
             "ownership_rule".into(),
             object([
                 ("family".into(), string("architecture-interpretation")),
-                ("version".into(), string("1.3")),
+                ("version".into(), string(authority_version)),
                 (
                     "semantic_contract_fingerprint".into(),
                     string(governing_scf),
                 ),
-                ("canonical_resource_key".into(), string(OWNER)),
-                (
-                    "content_digest".into(),
-                    string(ownership_digest),
-                ),
+                ("canonical_resource_key".into(), string(ownership_key)),
+                ("content_digest".into(), string(ownership_digest)),
                 ("rule_id".into(), at(rule, &["rule_id"]).clone()),
             ]),
         ),
@@ -948,7 +1133,9 @@ fn ownership(
     a.root_lifecycle("adr/logical", parent)
         .map_err(|e| (Status::Rejected, e))?;
     let carrier = lifecycle_carrier(
-        rule, at(parent, &["id"]), Profile::Acc13.expected().ai_scf,
+        rule,
+        at(parent, &["id"]),
+        Profile::Acc13.expected().ai_scf,
         &format!("sha256:{}", digest(&a.sealed[OWNER])),
     );
     schema_validation::validate(&a.evaluation, CARRIER, &carrier)

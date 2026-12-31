@@ -97,6 +97,26 @@ discovery is descriptive, while ACC 1.0 construction is a detached,
 read-only candidate operation. Neither API persists files, mutates Git, or
 writes a repository.
 
+## Browse and export curated ADRs offline
+
+The installed catalog includes four foundations and four operational ADRs. Use
+the `foundations` or `operational` selection to discover entries by name and
+description, then retrieve or export one by its source namespace and root UUID.
+
+```python
+from pathlib import Path
+from adr_kit.curated import export_curated_source, get_curated_source, list_curated_entries
+
+catalog = list_curated_entries()
+entry_id = catalog["selections"]["foundations"][0]
+source = get_curated_source(catalog["namespace"], entry_id)
+export_curated_source(catalog["namespace"], entry_id, Path("foundation.yaml"))
+```
+
+Retrieval returns the verified original YAML bytes. Export writes those bytes to
+a new file and raises `FileExistsError` when the destination already exists.
+Use your consumer repository's own adoption and approval process for exported ADRs.
+
 ## Construct detached authoring candidates
 
 Both public hosts accept the exact governed ACC 1.0 request and return the

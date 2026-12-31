@@ -8,7 +8,7 @@ high_water_marks:
   DEC: 9038
   IFACE: 36
   IMPL: 29
-  INV: 330
+  INV: 332
 allocations:
 - id: BOUND-0001
   entity_type: boundary
@@ -2170,6 +2170,30 @@ allocations:
   source_pointer: /decisions/5/alias_id
   state: active
   adr_id: 01a1514b-805c-75ff-a7ee-e98ccfcf73e7
+- id: DEC-0280
+  entity_type: decision
+  file_path: adrs/logical/ADR-L-0044-curated-architectural-intent.yaml
+  source_pointer: /decisions/0/alias_id
+  state: active
+  adr_id: 01a237fd-7d4d-77a7-842c-96810e560311
+- id: DEC-0281
+  entity_type: decision
+  file_path: adrs/logical/ADR-L-0044-curated-architectural-intent.yaml
+  source_pointer: /decisions/1/alias_id
+  state: active
+  adr_id: 01a237fd-7d4d-77a7-842c-96810e560311
+- id: DEC-0282
+  entity_type: decision
+  file_path: adrs/logical/ADR-L-0044-curated-architectural-intent.yaml
+  source_pointer: /decisions/2/alias_id
+  state: active
+  adr_id: 01a237fd-7d4d-77a7-842c-96810e560311
+- id: DEC-0283
+  entity_type: decision
+  file_path: adrs/logical/ADR-L-0044-curated-architectural-intent.yaml
+  source_pointer: /decisions/3/alias_id
+  state: active
+  adr_id: 01a237fd-7d4d-77a7-842c-96810e560311
 - id: DEC-9000
   entity_type: decision
   adr_id: ADR-L-9000
@@ -4576,3 +4600,15 @@ allocations:
   source_pointer: /invariants/3/alias_id
   state: active
   adr_id: 01a1e61a-6a95-773d-a36e-019e51b9a8e1
+- id: INV-0331
+  entity_type: invariant
+  file_path: adrs/logical/ADR-L-0044-curated-architectural-intent.yaml
+  source_pointer: /invariants/0/alias_id
+  state: active
+  adr_id: 01a237fd-7d4d-77a7-842c-96810e560311
+- id: INV-0332
+  entity_type: invariant
+  file_path: adrs/logical/ADR-L-0044-curated-architectural-intent.yaml
+  source_pointer: /invariants/1/alias_id
+  state: active
+  adr_id: 01a237fd-7d4d-77a7-842c-96810e560311

@@ -131,6 +131,30 @@ async function assertPeer(root, operation, nodeValue, normalize) {
   assert.deepEqual(normalize(nodeValue), normalize(pythonResult(root, operation)), operation);
 }
 
+test("Python and Node select the declared authoring 1.7 schema in both modes", async () => {
+  const root = await mkdtemp(resolve(tmpdir(), "adr-kit-v17-structural-"));
+  const logical = resolve(root, "adrs/logical");
+  await mkdir(logical, { recursive: true });
+  const fixtures = resolve(repoRoot, "tests/fixtures");
+  const metadata = await readFile(resolve(fixtures, "external-consumer-sdk/PROJECT.yaml"));
+  await writeFile(resolve(root, "PROJECT.yaml"), metadata);
+
+  const name = "ADR-L-1000-discovery.yaml";
+  const valid = await readFile(resolve(fixtures, "authoring-v17-structural", name), "utf8");
+  for (const [source, complete, structural] of [
+    [valid, true, true],
+    [valid.replace("alias_id: ADR-L-1000", "alias_id: ADR-L-10000"), false, false],
+    [valid.replace(/\ndecisions:\n[\s\S]*$/, "\ndecisions: []\n"), false, true],
+  ]) {
+    await writeFile(resolve(logical, name), source, "utf8");
+    for (const [mode, expected] of [["complete", complete], ["structural", structural]]) {
+      const result = await validateArchitecture({ project_root: root, mode });
+      assert.equal(result.success, expected, mode);
+      await assertPeer(root, `architecture:${mode}:false`, result, normalizeArchitecture);
+    }
+  }
+});
+
 test("Python and Node public governance hosts produce equivalent normalized results", async () => {
   const root = await mkdtemp(resolve(tmpdir(), "adr-kit-public-parity-"));
   await mkdir(resolve(root, "adrs/logical"), { recursive: true });

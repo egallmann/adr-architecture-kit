@@ -87,9 +87,11 @@ Generic TDD tutorials are intentionally not maintained in this repository.
 CI stratifies these checks by lifecycle. Pull requests run the explicit
 developer/TDD fast suite, the broader semantic and SDK contract collection,
 Rust source qualification, Node/TypeScript checks, governance, and quality
-ratchets in **`.github/workflows/pr-feedback.yml`**. A
-single producer job tests the Rust core, builds the source WASM, verifies its
-identity, and publishes a commit-bound artifact for dependent jobs. Pushes to
+ratchets in **`.github/workflows/pr-feedback.yml`**. Native Rust tests and
+WASM production check out the same exact commit and run independently. Host
+jobs can start once the source-built WASM matches both tracked copies. Overall
+assurance requires successful native tests, WASM production, and the required
+consumer checks. The Windows developer bootstrap remains unqualified. Pushes to
 `develop` run **`.github/workflows/develop-assurance.yml`**: the non-governance
 behavioral/integration/cross-host Python suite with canonical coverage, plus the
 governance-marked pytest assertions in the governance job. Together these lanes
@@ -125,22 +127,39 @@ python -m pytest --durations=30
 # Full suite with canonical coverage gate
 python -m pytest --durations=30 --cov=adr_kit --cov-report=term-missing --cov-fail-under=80
 
-# PR fast/TDD plus semantic/source collections
+# Both PR Python selections, or inspect the semantic selection
 python -m pytest -m fast --durations=10
 python scripts/run_pr_feedback.py
+python scripts/run_pr_feedback.py --collect-only
 
 # Governance pytest assertions and repository-state checks
 python -m pytest -m governance --durations=30
 adr governance-checks --skip-tests
 ```
 
-Pytest registers `fast`, `integration`, `governance`, `crosshost`, and
-`benchmark` assurance layers. Tests without an explicit layer remain in the
-complete suite as `integration`; accidental multiple-layer classification fails
-collection. Use `-m fast` only for the TDD loop, not as a replacement for the
-complete suite or lifecycle gates. PR Feedback reports the fast suite's count,
-slowest tests, and duration separately. CI reports test counts and slowest tests;
-workflow job durations provide the lane-level timing record.
+Choose one assurance layer. Use `fast` for isolated developer feedback,
+`integration` for component, repository and candidate-authority behavior,
+`governance` for repository-state checks, `crosshost` for peer-host behavior,
+and `benchmark` for performance or determinism checks. Unmarked tests default to
+`integration`. Use a module marker for a uniform file and case markers for mixed
+responsibilities. Collection rejects multiple layers.
+
+PR membership is separate from the assurance layer. Keep new semantic and
+public-contract cases in the owning PR module, or add a new module or focused
+case to `SEMANTIC_TESTS` in `scripts/run_pr_feedback.py`. The fast pass already
+runs every `fast` case. PR Feedback runs ACC 1.5 publication as one module
+alongside the remaining semantic tests. The local runner defaults to both.
+Add `--selection acc` or `--selection remaining` to run or collect either job's
+selection. Each selection checks for its required qualification families.
+Repository-wide naming runs in
+PR governance and in the integration governance collection.
+
+Native Rust owns semantic implementation behavior. The Python and Node
+bindings each qualify host behavior with shared vectors. Python-only corpus
+checks belong to the Python lane. Keep the Node tests that compare real Python
+and Node behavior, and keep browser checks in the Node lane. The source/SDK
+compatibility harness exercises installation modes in an external project.
+Release certification separately verifies installed retained packages.
 
 ---
 

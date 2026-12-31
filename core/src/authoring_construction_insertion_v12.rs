@@ -270,17 +270,12 @@ pub(crate) fn insert_for(
     let mut composed = expected.clone();
     // Binding order is produced exclusively by the existing qualifier.
     for b in &q.bindings {
-        let fields = composed
-            .get_mut(&b.parent_request_key)
-            .unwrap()
-            .as_object_mut()
-            .unwrap();
-        fields
-            .entry(text(&b.binding, "parent_property").into())
-            .or_insert_with(|| Json::Array(Vec::new()))
-            .as_array_mut()
-            .unwrap()
-            .push(expected[&b.child_request_key].clone());
+        append_prepared_child(
+            composed.get_mut(&b.parent_request_key).unwrap(),
+            text(&b.binding, "parent_property"),
+            expected[&b.child_request_key].clone(),
+        )
+        .expect("the qualified binding selects a repeated composition property");
     }
     let mut materials = BTreeMap::new();
     for (key, source) in &composed {
@@ -356,6 +351,23 @@ pub(crate) fn insert_for(
             .collect();
     }
     result
+}
+
+/// Insert prepared content at a composition destination already qualified by the caller.
+pub(crate) fn append_prepared_child(
+    parent: &mut Json,
+    property: &str,
+    child: Json,
+) -> Result<(), &'static str> {
+    parent
+        .as_object_mut()
+        .ok_or("expected prepared parent object")?
+        .entry(property.into())
+        .or_insert_with(|| Json::Array(Vec::new()))
+        .as_array_mut()
+        .ok_or("expected repeated composition property")?
+        .push(child);
+    Ok(())
 }
 
 /// Recheck the actual material and exact proof set against insertion's private

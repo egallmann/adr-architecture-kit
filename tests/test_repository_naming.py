@@ -5,6 +5,8 @@ from __future__ import annotations
 import importlib.util
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = importlib.util.spec_from_file_location(
     "check_repository_naming", ROOT / "scripts" / "check_repository_naming.py"
@@ -14,6 +16,7 @@ MODULE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(MODULE)
 
 
+@pytest.mark.fast
 def test_delivery_stage_path_variants_are_rejected() -> None:
     paths = (
         "core/semantic-contract-slice-c.rs",
@@ -26,6 +29,7 @@ def test_delivery_stage_path_variants_are_rejected() -> None:
     assert len(violations) == len(paths)
 
 
+@pytest.mark.fast
 def test_domain_and_provenance_paths_are_accepted() -> None:
     paths = (
         "core/src/semantic_contract_set.rs",
@@ -36,12 +40,14 @@ def test_domain_and_provenance_paths_are_accepted() -> None:
     assert MODULE.path_violations(paths) == []
 
 
+@pytest.mark.fast
 def test_local_adr_kit_state_is_rejected_when_tracked() -> None:
     violations = MODULE.path_violations((".adr-kit/promotion/prepared.json",))
     assert len(violations) == 1
     assert "ignored and untracked" in violations[0]
 
 
+@pytest.mark.fast
 def test_active_identifiers_are_rejected_but_historical_prose_is_ignored(tmp_path: Path) -> None:
     active = tmp_path / "contracts" / "active.py"
     active.parent.mkdir()
@@ -52,6 +58,7 @@ def test_active_identifiers_are_rejected_but_historical_prose_is_ignored(tmp_pat
     assert MODULE.content_violations(tmp_path, ("historical.md",)) == []
 
 
+@pytest.mark.fast
 def test_broad_generated_directory_prefixes_do_not_hide_active_violations(tmp_path: Path) -> None:
     active = tmp_path / "tests" / "golden" / "expected" / "active.py"
     active.parent.mkdir(parents=True)
@@ -59,5 +66,6 @@ def test_broad_generated_directory_prefixes_do_not_hide_active_violations(tmp_pa
     assert MODULE.content_violations(tmp_path, ("tests/golden/expected/active.py",))
 
 
+@pytest.mark.governance
 def test_tracked_repository_naming_passes() -> None:
     assert MODULE.find_violations(ROOT) == []

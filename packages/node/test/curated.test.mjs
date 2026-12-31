@@ -23,7 +23,7 @@ test("offline discovery and export use the canonical curated bytes", async () =>
       .filter(entry => entry.classification === classification).map(entry => entry.id).sort());
   }
   for (const entry of entries) {
-    const canonical = new URL(`../../../src/adr_kit/curated_data/${entry.filename}`, import.meta.url);
+    const canonical = new URL(entry.filename, sources);
     assert.deepEqual(await getCuratedSource(namespace, entry.id), await readFile(canonical));
   }
   const directory = await mkdtemp(join(tmpdir(), "adr-curated-"));

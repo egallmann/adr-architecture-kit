@@ -5,8 +5,8 @@ artifact_kind: rendered_adr_markdown
 generator_id: adr-projection-markdown
 generator_version: 3
 hash_algorithm: sha256
-source_hash: bb54a75dac66b27b97aae6aaffcf7273ccb885a1104d72a1dca964452a738714
-rendered_hash: f2e28c74fe1c69a9d7c14de74b9bfcd9d3bc4b58b1310bc9d975d098df57bd34
+source_hash: a74e2d868a3f52360d87902a9b355d461f231c2da913de38a70c0f0c20c1c52e
+rendered_hash: 492c9717cdefd14112b50e30a4d3c643b9a9d182b0a47e30da02a7d553d73c7c
 -->
 
 # ADR-L-0027: Public Binding Construction and Release Parity
@@ -120,8 +120,9 @@ result and records the exact profile and normalized authority needed for reopeni
 Repository consumers validate the compiled bundle against that same selection
 before exposing it. Both installed hosts qualify each advertised operation and
 its handoff. Source-only acceptance does not establish a supported expanded-alias
-route. The v0.14 scope requires the end-to-end route, with release qualification
-separate from the forward semantic execution milestone in ADR-L-0042.
+route. A release that advertises expanded-alias execution requires qualification
+of the end-to-end route. ADR-L-0042 governs release qualification separately
+from the Forward Semantic Execution Completion milestone.
 
 **Traceability**
 - Related invariants: INV-0239

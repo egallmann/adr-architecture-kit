@@ -97,8 +97,9 @@ decisions:
     Repository consumers validate the compiled bundle against that same selection
     before exposing it. Both installed hosts qualify each advertised operation and
     its handoff. Source-only acceptance does not establish a supported expanded-alias
-    route. The v0.14 scope requires the end-to-end route, with release qualification
-    separate from the forward semantic execution milestone in ADR-L-0042.
+    route. A release that advertises expanded-alias execution requires qualification
+    of the end-to-end route. ADR-L-0042 governs release qualification separately
+    from the Forward Semantic Execution Completion milestone.
   related_invariants:
   - 01a09cf0-179e-71cc-b150-d4c93cee08c0
 invariants:

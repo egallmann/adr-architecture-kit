@@ -148,6 +148,16 @@ jobs:
           tarball="$(find node-dist -maxdepth 1 -type f -name '*.tgz' -print -quit)"
           test -n "$tarball"
           python scripts/verify_npm_tarball.py --tarball "$tarball"
+      - name: Exercise curated SDK from the retained npm package
+        run: |
+          tarball="$(find "$PWD/node-dist" -maxdepth 1 -type f -name '*.tgz' -print -quit)"
+          consumer="$(mktemp -d)"
+          package="$consumer/node_modules/@system-of-thought/adr-kit"
+          mkdir -p "$package"
+          tar -xzf "$tarball" -C "$package" --strip-components=1
+          cp -R packages/node/node_modules/yaml "$consumer/node_modules/"
+          cp packages/node/test/curated.test.mjs "$consumer/"
+          ADR_KIT_CURATED_SOURCE_DIR="$PWD/src/adr_kit/curated_data" node --test "$consumer/curated.test.mjs"
       - name: Verify packaged executor and WASM identities across Python and Node
         run: |
           python - <<'PY'
